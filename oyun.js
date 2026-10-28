@@ -5140,6 +5140,7 @@ function drawDetective() {
   // araçlar ve büro
   DET_TOOLS.forEach((t, i) => uiButton(x + 24 + i * 180, y + 434, 170, 32, D.tools[t.id] ? `${t.name} ✓` : `${t.name} · ${t.price} TL`,
     () => { if (D.tools[t.id]) return; if (pay(t.price, 'Dedektif')) { D.tools[t.id] = true; showMsg(`${t.name} aldın!`); save(); } }, { bg: D.tools[t.id] ? '#2e7d32' : '#5d4037', font: 'bold 12px system-ui, sans-serif' }));
+  uiButton(x + 600, y + 48, 220, 26, '🚂 DOĞU EKSPRESİ GİZEMİ', () => { ensureOrient(); overlay = 'orient'; }, { bg: '#b71c1c', font: 'bold 11px system-ui, sans-serif' });
   const nx = DET_OFFICE[D.office + 1];
   if (nx) uiButton(x + 390, y + 434, 260, 32, `BÜROYU BÜYÜT → ${nx.name} · ${nx.cost} TL`, () => { if (pay(nx.cost, 'Dedektif')) { D.office++; showMsg(`🏢 Büron büyüdü: ${nx.name}! Davalardan daha çok ödül.`); snapPhoto(nx.name); save(); } },
     { bg: '#6a1b9a', font: 'bold 11px system-ui, sans-serif' });
@@ -5273,6 +5274,483 @@ function drawSpy() {
     uiButton(rx, y + 300, 270, 40, 'ALETSİZ DENE (%40 şans)', () => { if (Math.random() < 0.4) spyWin(); else spyFail('Aletsiz olmadı, yakalandın!'); }, { bg: '#b71c1c', font: 'bold 13px system-ui, sans-serif' });
   }
   uiButton(rx + rw - 160, y + 400, 150, 32, '◀ GÖREVDEN ÇEKİL', () => { spyUI.sel = -1; M.stage = 0; }, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+}
+
+// ===================== Megaprojeler: Marmaray ve Çanakkale 1915 Köprüsü (3B şehir: Megaproje Ofisi) =====================
+// Marmaray: Avrupa'dan Asya'ya denizin altından tünel kazılır, bitince trenle Üsküdar'a (Asya Yakası) geçilir.
+// Köprü: dünyanın en uzun asma köprüsü parça parça yapılır, bitince açılış töreni ve havai fişek.
+const TUNNEL_LEN = 20, TUNNEL_RING = 250, BRIDGE_PRIZE = 20000, TUNNEL_PRIZE = 5000;
+const BRIDGE_PARTS = [
+  { id: 'k1', name: 'Avrupa Kulesi', need: { iron: 20 }, money: 3000 }, { id: 'k2', name: 'Asya Kulesi', need: { iron: 20 }, money: 3000 },
+  { id: 'c', name: 'Ana Kablolar', need: { iron: 25, gold: 10 }, money: 4000 }, { id: 'h', name: 'Askı Halatları', need: { gold: 10 }, money: 2500 },
+  { id: 't1', name: 'Tabliye 1 (Avrupa)', need: { iron: 12 }, money: 2000 }, { id: 't2', name: 'Tabliye 2', need: { iron: 12 }, money: 2000 },
+  { id: 't3', name: 'Tabliye 3', need: { iron: 12 }, money: 2000 }, { id: 't4', name: 'Tabliye 4 (Asya)', need: { iron: 12, diamond: 2 }, money: 2000 },
+];
+const megaUI = { tab: 'marmaray', fw: 0, last: 0 };
+function ensureMega() { if (!game.mega) game.mega = { tunnel: 0, dig: 0, leak: false, parts: {}, opened: false }; return game.mega; }
+function advDt(S) { const now = performance.now(), dt = Math.min(0.1, (now - (S.last || now)) / 1000); S.last = now; return dt; } // pencerelerde gerçek zaman
+function digTunnel() {
+  const M = ensureMega();
+  if (M.tunnel >= TUNNEL_LEN) return;
+  if (M.leak) { showMsg('💦 Su sızıyor! Önce TAMİR ET.'); sadSound(); return; }
+  M.dig += 0.25; beep(120 + Math.random() * 50, 0.08, 'sawtooth', 0.04);
+  if (M.dig < 1) return;
+  if (!pay(TUNNEL_RING, 'Tünel halkası')) { M.dig = 0.75; return; }
+  M.dig = 0; M.tunnel++;
+  if (M.tunnel >= TUNNEL_LEN) {
+    earn(TUNNEL_PRIZE); happySound(); snapPhoto('Marmaray tamamlandı');
+    newsLog('Madencimiz Marmaray tünelini bitirdi! İki kıta denizin altından birleşti.');
+    showMsg(`🚇 MARMARAY TAMAM! +${TUNNEL_PRIZE} TL · Asya Yakası açıldı: MARMARAY'A BİN!`);
+  } else if (Math.random() < 0.15) { M.leak = true; showMsg('💦 Deniz suyu sızıyor! TAMİR ET düğmesine bas.'); beep(220, 0.3, 'square', 0.05); }
+  save();
+}
+function rideMarmaray() {
+  if (ensureMega().tunnel < TUNNEL_LEN) return;
+  if (game.robotOn || player.mount || player.inSub !== null || player.inRocket !== null || train) { showMsg('Önce bindiğin şeyden in.'); return; }
+  closeTextAsk(); overlay = null; city.bubble = null;
+  fastRide = { to: 'il:asya', from: 'earth', t: 4, total: 4, mode: 'train' };
+  showMsg('🚇 Marmaray kalkıyor: denizin altından Asya\'ya!'); beep(300, 0.6, 'sawtooth', 0.04, 900);
+}
+function buildBridgePart(i) {
+  const M = ensureMega(), P = BRIDGE_PARTS[i];
+  if (M.parts[P.id]) return;
+  const before = BRIDGE_PARTS.slice(0, i).find(q => !M.parts[q.id]);
+  if (before) { showMsg(`Önce ${before.name} yapılmalı.`); sadSound(); return; }
+  const miss = Object.entries(P.need).filter(([k, n]) => (game.inv[k] || 0) < n);
+  if (miss.length) { showMsg(`Malzeme eksik: ${miss.map(([k, n]) => `${n - (game.inv[k] || 0)} ${ITEM_NAMES[k] || k}`).join(', ')}`); sadSound(); return; }
+  if (!pay(P.money, 'Köprü')) return;
+  for (const [k, n] of Object.entries(P.need)) game.inv[k] -= n;
+  M.parts[P.id] = true; beep(500, 0.15, 'square', 0.05);
+  showMsg(BRIDGE_PARTS.every(q => M.parts[q.id]) ? '🌉 Köprü tamamlandı! AÇILIŞ TÖRENİ düğmesine bas!' : `🏗 ${P.name} yapıldı!`);
+  save();
+}
+function openBridge() {
+  const M = ensureMega();
+  if (M.opened || !BRIDGE_PARTS.every(q => M.parts[q.id])) return;
+  M.opened = true; megaUI.fw = 12; earn(BRIDGE_PRIZE); happySound();
+  game.inv.firework = (game.inv.firework || 0) + 18; // 1915 köprüsü için 18 havai fişek hediye
+  snapPhoto('Çanakkale 1915 Köprüsü açıldı');
+  newsLog('Çanakkale 1915 Köprüsü görkemli bir törenle açıldı! Dünyanın en uzun asma köprüsü madencimizin eseri.');
+  game.newsHeadline = { text: 'DÜNYANIN EN UZUN ASMA KÖPRÜSÜ AÇILDI!', photo: 'Çanakkale 1915 Köprüsü açıldı' };
+  showMsg(`🎆 AÇILIŞ TÖRENİ! Kurdele kesildi, havai fişekler patlıyor! +${BRIDGE_PRIZE.toLocaleString('tr-TR')} TL`);
+  save();
+}
+function drawFireworksShow(x, y, w, h, t) { // tören: gökte açılan renkli havai fişekler
+  for (let k = 0; k < 7; k++) {
+    const life = (t * 0.7 + k * 0.37) % 1.6, cx = x + 60 + (strHash('fw' + k + Math.floor(t * 0.7 + k * 0.37)) % (w - 120)), cy = y + 40 + (k * 53) % (h * 0.5);
+    if (life > 1.1) continue;
+    const col = ['#ff1744', '#ffd600', '#00e5ff', '#76ff03', '#e040fb', '#ff9100', '#ffffff'][k];
+    ctx.fillStyle = col;
+    for (let s = 0; s < 14; s++) { const a = s / 14 * Math.PI * 2, r = life * 60; ctx.globalAlpha = Math.max(0, 1 - life); ctx.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r + life * life * 20, 3, 3); }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawMega() {
+  const M = ensureMega(), T2 = performance.now() / 1000;
+  const { x, y } = cityRoom(920, 500, '🏗 MEGAPROJE OFİSİ', '#ffb300', '#14202b');
+  [['marmaray', '🚇 MARMARAY'], ['bridge', '🌉 ÇANAKKALE 1915 KÖPRÜSÜ']].forEach(([id, l], i) => uiButton(x + 24 + i * 210, y + 50, 200, 30, l, () => { megaUI.tab = id; }, { bg: megaUI.tab === id ? '#e65100' : '#37474f', font: 'bold 12px system-ui, sans-serif' }));
+  const sx = x + 20, sw = 880, top = y + 90;
+  if (megaUI.tab === 'marmaray') {
+    // kesit: gökyüzü, boğaz, deniz tabanı, tünel
+    ctx.fillStyle = '#90caf9'; ctx.fillRect(sx, top, sw, 40);
+    ctx.fillStyle = '#1565c0'; ctx.fillRect(sx + 150, top + 40, sw - 300, 120);
+    ctx.fillStyle = '#6d4c41'; ctx.fillRect(sx, top + 160, sw, 120); ctx.fillRect(sx, top + 40, 150, 120); ctx.fillRect(sx + sw - 150, top + 40, 150, 120);
+    ctx.fillStyle = '#4caf50'; ctx.fillRect(sx, top + 36, 150, 6); ctx.fillRect(sx + sw - 150, top + 36, 150, 6);
+    text('AVRUPA', sx + 75, top + 26, 'bold 14px system-ui, sans-serif', '#0d47a1', 'center');
+    text('ASYA', sx + sw - 75, top + 26, 'bold 14px system-ui, sans-serif', '#0d47a1', 'center');
+    text('İSTANBUL BOĞAZI', sx + sw / 2, top + 70, 'bold 14px system-ui, sans-serif', '#bbdefb', 'center');
+    for (let k = 0; k < 6; k++) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(sx + 170 + ((k * 97 + T2 * 30) % (sw - 340)), top + 48 + (k % 3) * 30, 30, 2); }
+    const ty = top + 210, tx0 = sx + 150, tx1 = sx + sw - 150, f = (M.tunnel + M.dig) / TUNNEL_LEN, front = tx0 + (tx1 - tx0) * f;
+    ctx.fillStyle = '#3e2723'; ctx.fillRect(tx0 - 20, top + 40, 20, ty - top - 30); // giriş kuyusu
+    if (M.tunnel >= TUNNEL_LEN) ctx.fillRect(tx1, top + 40, 20, ty - top - 30);
+    ctx.fillStyle = '#212121'; ctx.fillRect(tx0 - 20, ty - 20, front - tx0 + 20, 40);
+    ctx.strokeStyle = '#9e9e9e'; ctx.lineWidth = 2; for (let px = tx0; px < front - 6; px += 22) { ctx.beginPath(); ctx.moveTo(px, ty - 20); ctx.lineTo(px, ty + 20); ctx.stroke(); } // tünel halkaları
+    if (M.tunnel < TUNNEL_LEN) { // tünel açma makinesi
+      ctx.fillStyle = '#fbc02d'; ctx.fillRect(front - 50, ty - 18, 46, 36);
+      ctx.save(); ctx.translate(front, ty); ctx.rotate(T2 * 6); ctx.fillStyle = '#757575'; ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#212121'; ctx.lineWidth = 3; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(k * 1.57) * 18, Math.sin(k * 1.57) * 18); ctx.stroke(); }
+      ctx.restore();
+      if (M.leak) for (let k = 0; k < 5; k++) { ctx.fillStyle = '#4fc3f7'; ctx.fillRect(front - 30 + k * 8, ty - 18 + ((T2 * 80 + k * 13) % 36), 3, 6); }
+    } else { ctx.fillStyle = '#eceff1'; const tr = tx0 + ((T2 * 120) % (tx1 - tx0)); roundRect(tr - 50, ty - 12, 100, 24, 10); ctx.fill(); ctx.fillStyle = '#e53935'; ctx.fillRect(tr - 50, ty, 100, 4); }
+    text(`Tünel: ${M.tunnel}/${TUNNEL_LEN} bölüm · her bölümün beton halkası ${TUNNEL_RING} TL`, sx, top + 302, 'bold 14px system-ui, sans-serif', '#fff');
+    if (M.tunnel < TUNNEL_LEN) {
+      uiButton(sx, top + 316, 260, 50, '⛏ KAZ!', digTunnel, { bg: '#e65100', font: 'bold 20px system-ui, sans-serif' });
+      if (M.leak) uiButton(sx + 280, top + 316, 220, 50, '🔧 TAMİR ET', () => { M.leak = false; showMsg('Sızıntı kapatıldı, kazmaya devam!'); beep(700, 0.1, 'triangle', 0.05); save(); }, { bg: '#0277bd', font: 'bold 16px system-ui, sans-serif' });
+      text('Gerçekte de Marmaray denizin 60 metre altından geçer!', sx + 520, top + 346, '12px system-ui, sans-serif', '#b0bec5');
+    } else uiButton(sx, top + 316, 420, 50, '🚇 MARMARAY\'A BİN → ÜSKÜDAR (Asya Yakası)', rideMarmaray, { bg: '#c62828', font: 'bold 16px system-ui, sans-serif' });
+    return;
+  }
+  // köprü: boğazın iki yakası, kırmızı kuleler, kablolar ve tabliye parça parça
+  const g = ctx.createLinearGradient(0, top, 0, top + 220); g.addColorStop(0, M.opened ? '#0d1b4a' : '#81d4fa'); g.addColorStop(1, M.opened ? '#311b92' : '#e1f5fe');
+  ctx.fillStyle = g; ctx.fillRect(sx, top, sw, 220);
+  if (M.opened) drawFireworksShow(sx, top, sw, 200, T2);
+  ctx.fillStyle = '#1565c0'; ctx.fillRect(sx, top + 190, sw, 30);
+  ctx.fillStyle = '#7cb342'; ctx.fillRect(sx, top + 160, 110, 60); ctx.fillRect(sx + sw - 110, top + 160, 110, 60);
+  text('LAPSEKİ', sx + 55, top + 214, 'bold 11px system-ui, sans-serif', '#fff', 'center'); text('GELİBOLU', sx + sw - 55, top + 214, 'bold 11px system-ui, sans-serif', '#fff', 'center');
+  const P = M.parts, deckY = top + 150, k1 = sx + 250, k2 = sx + sw - 250, tTop = top + 20;
+  ctx.fillStyle = '#d32f2f';
+  if (P.k1) { ctx.fillRect(k1 - 8, tTop, 6, 190); ctx.fillRect(k1 + 2, tTop, 6, 190); ctx.fillRect(k1 - 8, tTop + 40, 16, 5); ctx.fillRect(k1 - 8, tTop + 100, 16, 5); }
+  if (P.k2) { ctx.fillRect(k2 - 8, tTop, 6, 190); ctx.fillRect(k2 + 2, tTop, 6, 190); ctx.fillRect(k2 - 8, tTop + 40, 16, 5); ctx.fillRect(k2 - 8, tTop + 100, 16, 5); }
+  const cab = px => { // kablonun yüksekliği: kulelerin arasında sarkar
+    if (px < k1) return tTop + (k1 - px) / (k1 - sx - 110) * (deckY - tTop - 10);
+    if (px > k2) return tTop + (px - k2) / (sx + sw - 110 - k2) * (deckY - tTop - 10);
+    const m = (px - k1) / (k2 - k1); return tTop + 4 * m * (1 - m) * (deckY - tTop - 14);
+  };
+  if (P.c) { ctx.strokeStyle = '#424242'; ctx.lineWidth = 2; ctx.beginPath(); for (let px = sx + 110; px <= sx + sw - 110; px += 6) ctx.lineTo(px, cab(px)); ctx.stroke(); }
+  if (P.h) { ctx.strokeStyle = '#757575'; ctx.lineWidth = 1; for (let px = sx + 130; px < sx + sw - 120; px += 16) { ctx.beginPath(); ctx.moveTo(px, cab(px)); ctx.lineTo(px, deckY); ctx.stroke(); } }
+  const span = (sw - 220) / 4;
+  ['t1', 't2', 't3', 't4'].forEach((id, i) => { if (P[id]) { ctx.fillStyle = '#ffb300'; ctx.fillRect(sx + 110 + i * span, deckY, span + 1, 8); ctx.fillStyle = '#5d4037'; ctx.fillRect(sx + 110 + i * span, deckY + 8, span + 1, 3); } });
+  if (M.opened) { const cx = sx + ((T2 * 90) % sw); ctx.fillStyle = '#e53935'; ctx.fillRect(cx, deckY - 6, 14, 6); ctx.fillStyle = '#1e88e5'; ctx.fillRect((cx + 300) % sw + sx, deckY - 6, 14, 6); }
+  BRIDGE_PARTS.forEach((p, i) => {
+    const bx = sx + (i % 4) * 222, by = top + 232 + Math.floor(i / 4) * 52, done = M.parts[p.id];
+    const need = Object.entries(p.need).map(([k, n]) => `${n} ${ITEM_NAMES[k] || k}`).join(' + ');
+    uiButton(bx, by, 214, 46, done ? `✓ ${p.name}` : `${p.name}`, () => buildBridgePart(i), { bg: done ? '#2e7d32' : '#5d4037', font: 'bold 12px system-ui, sans-serif' });
+    if (!done) text(fitText(`${need} · ${p.money} TL`, '10px system-ui, sans-serif', 206), bx + 107, by + 40, '10px system-ui, sans-serif', '#ffe0b2', 'center');
+  });
+  if (M.opened) text('🎆 Köprü açıldı! 2023 metrelik orta açıklığıyla dünyanın en uzun asma köprüsü.', sx, top + 356, 'bold 14px system-ui, sans-serif', '#ffd54f');
+  else if (BRIDGE_PARTS.every(q => M.parts[q.id])) uiButton(sx + 230, top + 340, 420, 44, '🎉 AÇILIŞ TÖRENİ', openBridge, { bg: '#c62828', font: 'bold 18px system-ui, sans-serif' });
+  else text('Parçaları sırayla yap. Malzemeyi madenden kaz, parayı ödemeyi unutma!', sx, top + 356, '13px system-ui, sans-serif', '#b0bec5');
+}
+
+// ===================== Bilim ve Uzay Merkezi: Antarktika Bilim Üssü ve Uzay İstasyonu =====================
+const ANT_FEE = 2000;
+const ANT_MODS = [{ name: 'Kamp Çadırı', price: 500 }, { name: 'Isıtmalı Kubbe', price: 1500 }, { name: 'Buzul Laboratuvarı', price: 4000 }, { name: 'Gözlem Kulesi ve Bayrak', price: 2500 }];
+const ANT_FINDS = [[150, '☄️', 'Donmuş göktaşı', 800], [400, '🧊', 'Antik buz kristali', 600], [750, '🌿', '1 milyon yıllık donmuş bitki', 1200], [1100, '🧭', 'Kayıp seferin pusulası', 1500],
+  [1600, '🔴', 'Mars göktaşı', 3000], [2200, '💎', 'Buzul elması', 4000], [3000, '👑', 'Buzulun altındaki antik hazine', 10000]];
+const SPACE_Q = [
+  ['İlk Türk astronot kimdir?', ['Alper Gezeravcı', 'Neil Armstrong', 'Yuri Gagarin']],
+  ['Uzay istasyonu Dünya\'nın çevresini yaklaşık kaç dakikada döner?', ['90 dakika', '1 gün', '1 hafta']],
+  ['Uzay istasyonunda neden süzülürsün?', ['Sürekli serbest düşüşte olduğun için', 'İçeride hava olmadığı için', 'Mıknatıslar yüzünden']],
+  ['Türkiye Uzay Ajansı\'nın kısa adı nedir?', ['TUA', 'NASA', 'ESA']],
+  ['Ay\'a ilk ayak basan insan kimdir?', ['Neil Armstrong', 'Alper Gezeravcı', 'Galileo']],
+];
+const SAT_PRICE = 10000, ISS_EXPS = [{ id: 'plant', name: 'Uzayda bitki', x: 0.18 }, { id: 'water', name: 'Su damlası deneyi', x: 0.5 }, { id: 'crystal', name: 'Kristal büyütme', x: 0.82 }];
+const sciUI = { tab: 'ant', mode: 'lobby', t: 0, last: 0, hits: 0, wait: 0, green: false, rt: 0, quiz: null, qi: 0, ax: 0, ay: 0, vx: 0, vy: 0, o2: 0, panels: [], sledT: 0 };
+function ensureAnt() { if (!game.ant) game.ant = { joined: false, mods: 0, depth: 0, found: {}, sledNext: 0 }; return game.ant; }
+function ensureSpace() { if (!game.space) game.space = { tests: {}, astro: false, visits: 0, exps: {}, eva: false, sat: false }; return game.space; }
+function polarNight() { const m = new Date().getMonth(); return m >= 3 && m <= 8; } // güney yarımkürede Nisan-Eylül: 6 ay kutup gecesi
+function antDrill() {
+  const A = ensureAnt();
+  if (A.mods < 1) { showMsg('Önce Kamp Çadırı kur.'); return; }
+  if (A.depth >= 3000) { showMsg('Buzulun dibine ulaştın: 3000 metre!'); return; }
+  const d0 = A.depth; A.depth = Math.min(3000, A.depth + 10 + A.mods * 10);
+  beep(300 + Math.random() * 80, 0.05, 'square', 0.03);
+  for (const [at, icon, name, money] of ANT_FINDS) if (d0 < at && A.depth >= at && !A.found[name]) {
+    A.found[name] = true; earn(money); happySound(); snapPhoto(`Antarktika: ${name}`);
+    showMsg(`${icon} ${at} metrede ${name} buldun! +${money} TL`);
+    newsLog(`Antarktika'daki Türk bilim üssünde ${name} bulundu!`);
+  }
+  if (Math.random() < (polarNight() ? 0.08 : 0.04)) { earn(150); showMsg('☄️ Küçük bir göktaşı parçası! +150 TL'); }
+  save();
+}
+function spaceQuizStart() {
+  const qs = [...SPACE_Q].sort(() => Math.random() - 0.5).slice(0, 3).map(([q, opts]) => ({ q, right: opts[0], opts: [...opts].sort(() => Math.random() - 0.5) }));
+  sciUI.quiz = qs; sciUI.qi = 0; sciUI.mode = 'quiz';
+}
+function spaceTestPassed(id, label) {
+  const S = ensureSpace(); S.tests[id] = true; sciUI.mode = 'lobby'; happySound(); showMsg(`✅ ${label} geçildi!`);
+  if (S.tests.g && S.tests.react && S.tests.quiz && !S.astro) {
+    S.astro = true; snapPhoto('Astronot oldum!'); newsLog(`${profile.name || 'Madencimiz'} astronot eğitimini bitirdi! Alper Gezeravcı'dan sonra uzaya gidecek.`);
+    showMsg('🧑‍🚀 TEBRİKLER, ASTRONOTSUN! Artık uzay istasyonuna gidebilirsin.');
+  }
+  save();
+}
+function issPush() { // dokunulan yere doğru itilir (telefonda da süzülmek için)
+  const dx = mouse.x - sciUI.ax, dy = mouse.y - sciUI.ay, d = Math.hypot(dx, dy) || 1;
+  sciUI.vx += dx / d * 110; sciUI.vy += dy / d * 110; beep(400, 0.04, 'sine', 0.02);
+}
+function issFloat(dt, x0, y0, x1, y1) { // yer çekimi yok: hız korunur, duvardan seker
+  const sp = 160 * dt;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) sciUI.vx -= sp; if (keys.has('KeyD') || keys.has('ArrowRight')) sciUI.vx += sp;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) sciUI.vy -= sp; if (keys.has('KeyS') || keys.has('ArrowDown')) sciUI.vy += sp;
+  const v = Math.hypot(sciUI.vx, sciUI.vy); if (v > 220) { sciUI.vx *= 220 / v; sciUI.vy *= 220 / v; }
+  sciUI.ax += sciUI.vx * dt; sciUI.ay += sciUI.vy * dt;
+  if (sciUI.ax < x0) { sciUI.ax = x0; sciUI.vx = Math.abs(sciUI.vx) * 0.6; } if (sciUI.ax > x1) { sciUI.ax = x1; sciUI.vx = -Math.abs(sciUI.vx) * 0.6; }
+  if (sciUI.ay < y0) { sciUI.ay = y0; sciUI.vy = Math.abs(sciUI.vy) * 0.6; } if (sciUI.ay > y1) { sciUI.ay = y1; sciUI.vy = -Math.abs(sciUI.vy) * 0.6; }
+}
+function drawAstronaut(x, y, t) { // beyaz uzay giysisi, altın vizör, Türk bayrağı yaması
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.3) * 0.25);
+  ctx.fillStyle = '#eceff1'; roundRect(-11, -6, 22, 26, 6); ctx.fill(); ctx.fillRect(-16, -2, 6, 16); ctx.fillRect(10, -2, 6, 16); ctx.fillRect(-9, 18, 7, 12); ctx.fillRect(2, 18, 7, 12);
+  ctx.beginPath(); ctx.arc(0, -14, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffb300'; ctx.beginPath(); ctx.arc(0, -14, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e30a17'; ctx.fillRect(-8, 0, 7, 5);
+  ctx.restore();
+}
+function startEva() {
+  sciUI.mode = 'eva'; sciUI.o2 = 60; sciUI.ax = 480; sciUI.ay = 300; sciUI.vx = sciUI.vy = 0;
+  sciUI.panels = [[170, 150], [790, 160], [480, 430]].map(([px, py]) => ({ x: px, y: py, fixed: false }));
+  showMsg('🧑‍🚀 Uzay yürüyüşü! Bozuk 3 güneş panelini onar. Oksijenin 60 saniye. (WASD ya da dokun)');
+}
+function drawScience() {
+  const S = ensureSpace(), A = ensureAnt(), dt = advDt(sciUI), T2 = performance.now() / 1000;
+  sciUI.t += dt;
+  // uzay sahneleri tam ekran
+  if (sciUI.mode === 'launch' || sciUI.mode === 'iss' || sciUI.mode === 'eva') { drawSpaceScene(S, dt, T2); return; }
+  const { x, y } = cityRoom(920, 500, '🔬 BİLİM VE UZAY MERKEZİ', '#90caf9', '#0f1c2e');
+  [['ant', '🐧 ANTARKTİKA ÜSSÜ'], ['space', '🛰️ UZAY İSTASYONU']].forEach(([id, l], i) => uiButton(x + 24 + i * 210, y + 50, 200, 30, l, () => { sciUI.tab = id; sciUI.mode = 'lobby'; }, { bg: sciUI.tab === id ? '#1565c0' : '#37474f', font: 'bold 12px system-ui, sans-serif' }));
+  const sx = x + 20, sw = 880, top = y + 90;
+  if (sciUI.tab === 'ant') {
+    if (!A.joined) {
+      text('Türkiye her yıl Antarktika\'ya gerçekten bilim seferi düzenliyor!', sx + 440, top + 80, 'bold 18px system-ui, sans-serif', '#fff', 'center');
+      text('Buzlarla kaplı kıtada kendi üssünü kur, buzulu del, donmuş göktaşları ve hazineler bul.', sx + 440, top + 112, '14px system-ui, sans-serif', '#bbdefb', 'center');
+      text('🐧 🦭 🛷 🧊', sx + 440, top + 190, '50px system-ui, sans-serif', '#fff', 'center');
+      uiButton(sx + 290, top + 240, 300, 50, `SEFERE KATIL · ${ANT_FEE} TL`, () => { if (pay(ANT_FEE, 'Antarktika')) { A.joined = true; showMsg('🚢 Antarktika\'ya vardın! Önce Kamp Çadırı kur.'); snapPhoto('Antarktika seferi'); save(); } }, { bg: '#0277bd', font: 'bold 16px system-ui, sans-serif' });
+      return;
+    }
+    const night = polarNight(), g = ctx.createLinearGradient(0, top, 0, top + 250);
+    g.addColorStop(0, night ? '#020617' : '#b3e5fc'); g.addColorStop(1, night ? '#1e3a5f' : '#e1f5fe');
+    ctx.fillStyle = g; ctx.fillRect(sx, top, sw, 250);
+    if (night) { // kutup gecesi: güney ışıkları
+      for (let b = 0; b < 3; b++) { ctx.strokeStyle = `rgba(${b ? 186 : 105},${b ? 104 : 240},${b ? 200 : 174},0.35)`; ctx.lineWidth = 14; ctx.beginPath(); for (let px = 0; px <= sw; px += 20) ctx.lineTo(sx + px, top + 40 + b * 22 + Math.sin(px / 70 + T2 + b) * 14); ctx.stroke(); }
+    } else { ctx.fillStyle = '#fff59d'; ctx.beginPath(); ctx.arc(sx + 120, top + 70, 22, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#eceff1'; ctx.beginPath(); ctx.moveTo(sx, top + 180); for (let px = 0; px <= sw; px += 40) ctx.lineTo(sx + px, top + 170 + Math.sin(px * 0.05) * 10); ctx.lineTo(sx + sw, top + 250); ctx.lineTo(sx, top + 250); ctx.fill();
+    // üs modülleri
+    if (A.mods >= 1) { ctx.fillStyle = '#ff7043'; ctx.beginPath(); ctx.moveTo(sx + 200, top + 180); ctx.lineTo(sx + 230, top + 140); ctx.lineTo(sx + 260, top + 180); ctx.fill(); }
+    if (A.mods >= 2) { ctx.fillStyle = '#cfd8dc'; ctx.beginPath(); ctx.arc(sx + 320, top + 182, 34, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#ffeb3b'; ctx.fillRect(sx + 314, top + 160, 12, 8); }
+    if (A.mods >= 3) { ctx.fillStyle = '#ef5350'; ctx.fillRect(sx + 380, top + 140, 80, 42); ctx.fillStyle = '#b3e5fc'; for (let k = 0; k < 3; k++) ctx.fillRect(sx + 388 + k * 24, top + 150, 14, 10); text('LAB', sx + 420, top + 176, 'bold 11px system-ui, sans-serif', '#fff', 'center'); }
+    if (A.mods >= 4) { ctx.fillStyle = '#90a4ae'; ctx.fillRect(sx + 480, top + 90, 6, 92); drawTurkFlag(sx + 486, top + 90, 36, T2 * 3); }
+    // sondaj kulesi
+    ctx.fillStyle = '#ffb300'; ctx.fillRect(sx + 600, top + 100, 8, 80); ctx.fillRect(sx + 630, top + 100, 8, 80); ctx.fillRect(sx + 596, top + 96, 46, 8);
+    ctx.fillStyle = '#546e7a'; ctx.fillRect(sx + 617, top + 104, 4, 76 + Math.sin(T2 * 20) * 2);
+    // penguenler ve foklar
+    for (let k = 0; k < 4; k++) { const px = sx + 60 + ((k * 170 + T2 * (12 + k * 3)) % 520), py = top + 196 + (k % 2) * 16; ctx.fillStyle = '#212121'; roundRect(px - 7, py - 20, 14, 22, 6); ctx.fill(); ctx.fillStyle = '#fff'; roundRect(px - 4, py - 15, 8, 16, 4); ctx.fill(); ctx.fillStyle = '#ffa000'; ctx.fillRect(px - 2, py - 16, 5, 2); ctx.fillRect(px - 6, py + 1, 5, 2); ctx.fillRect(px + 1, py + 1, 5, 2); }
+    for (const fx of [700, 790]) { ctx.fillStyle = '#78909c'; ctx.beginPath(); ctx.ellipse(sx + fx, top + 210, 28, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(sx + fx + 24, top + 203, 8, 0, Math.PI * 2); ctx.fill(); }
+    if (sciUI.sledT > 0) { sciUI.sledT -= dt; const px = sx + sw - (5 - sciUI.sledT) / 5 * (sw + 100); for (let k = 0; k < 4; k++) { ctx.fillStyle = '#8d6e63'; ctx.fillRect(px + k * 18, top + 228 + (k % 2), 14, 8); } ctx.fillStyle = '#6d4c41'; ctx.fillRect(px + 76, top + 220, 34, 14); drawPerson(px + 96, top + 222, { shirt: '#e53935', legs: '#37474f' }, 0.8); }
+    // derinlik göstergesi
+    const gx = sx + 830; ctx.fillStyle = '#263238'; ctx.fillRect(gx, top + 10, 30, 230); ctx.fillStyle = '#4fc3f7'; ctx.fillRect(gx, top + 10, 30, 230 * A.depth / 3000);
+    text(`${A.depth} m`, gx - 6, top + 22, 'bold 12px system-ui, sans-serif', night ? '#fff' : '#0d47a1', 'right');
+    text(night ? '🌌 KUTUP GECESİ (6 ay) · göktaşı şansı 2 kat' : '☀ Kutup yazı: güneş hiç batmıyor', sx + 10, top + 20, 'bold 13px system-ui, sans-serif', night ? '#b39ddb' : '#01579b');
+    const nm = ANT_MODS[A.mods];
+    if (nm) uiButton(sx, top + 262, 260, 40, `🏗 ${nm.name} · ${nm.price} TL`, () => { if (pay(nm.price, 'Üs')) { A.mods++; showMsg(`${nm.name} kuruldu! Sondaj daha hızlı.`); happySound(); save(); } }, { bg: '#5d4037', font: 'bold 13px system-ui, sans-serif' });
+    else text('✓ Üs tamam!', sx, top + 288, 'bold 15px system-ui, sans-serif', '#69f0ae');
+    uiButton(sx + 280, top + 262, 260, 40, `🧊 BUZULU DEL (${A.depth}/3000 m)`, antDrill, { bg: '#0277bd', font: 'bold 13px system-ui, sans-serif' });
+    uiButton(sx + 560, top + 262, 260, 40, '🛷 KÖPEK KIZAĞI TURU', () => {
+      if (sciUI.sledT > 0) return; sciUI.sledT = 5;
+      if (Date.now() > A.sledNext) { A.sledNext = Date.now() + 120000; earn(150); showMsg('🛷 Haskiler koşuyor! Penguenleri saydın: +150 TL'); } else showMsg('🛷 Kızak turu! (ödül 2 dakikada bir)');
+      beep(660, 0.1, 'triangle', 0.04); save();
+    }, { bg: '#6d4c41', font: 'bold 13px system-ui, sans-serif' });
+    text('Bulunanlar:', sx, top + 330, 'bold 13px system-ui, sans-serif', '#fff');
+    ANT_FINDS.forEach(([at, icon, name], i) => text(A.found[name] ? `${icon} ${name}` : `❔ ${at} m`, sx + (i % 4) * 220, top + 352 + Math.floor(i / 4) * 22, '12px system-ui, sans-serif', A.found[name] ? '#69f0ae' : '#78909c'));
+    return;
+  }
+  // ---- uzay: eğitim, fırlatma, uydu ----
+  if (sciUI.mode === 'g') { // santrifüj: ibre yeşil bölgedeyken bas
+    const a = Math.sin(sciUI.t * 2.4) * 1.2;
+    text('SANTRİFÜJ: kalkışta vücuduna 4 kat ağırlık biner! İbre YEŞİLDEYKEN bas (3 kez üst üste).', sx + 440, top + 40, 'bold 14px system-ui, sans-serif', '#fff', 'center');
+    ctx.lineWidth = 22; for (const [from, to, c] of [[-1.2, -0.25, '#e53935'], [-0.25, 0.25, '#43a047'], [0.25, 1.2, '#e53935']]) { ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(sx + 440, top + 250, 140, -Math.PI / 2 + from, -Math.PI / 2 + to); ctx.stroke(); }
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx + 440, top + 250); ctx.lineTo(sx + 440 + Math.sin(a) * 130, top + 250 - Math.cos(a) * 130); ctx.stroke();
+    text(`${sciUI.hits}/3`, sx + 440, top + 290, 'bold 28px system-ui, sans-serif', '#ffd54f', 'center');
+    uiButton(sx + 340, top + 320, 200, 44, 'DAYAN!', () => {
+      if (Math.abs(a) < 0.25) { sciUI.hits++; beep(880, 0.08, 'triangle', 0.05); if (sciUI.hits >= 3) spaceTestPassed('g', 'Santrifüj testi'); }
+      else { sciUI.hits = 0; showMsg('Başın döndü! Baştan.'); sadSound(); }
+    }, { bg: '#2e7d32', font: 'bold 18px system-ui, sans-serif' });
+    return;
+  }
+  if (sciUI.mode === 'react') { // tepki testi: ışık yeşile dönünce hemen bas
+    if (!sciUI.green) { sciUI.wait -= dt; if (sciUI.wait <= 0) { sciUI.green = true; sciUI.rt = 0; } } else sciUI.rt += dt;
+    ctx.fillStyle = sciUI.green ? '#43a047' : '#c62828'; ctx.beginPath(); ctx.arc(sx + 440, top + 160, 80, 0, Math.PI * 2); ctx.fill();
+    text(sciUI.green ? 'ŞİMDİ!' : 'Bekle...', sx + 440, top + 170, 'bold 28px system-ui, sans-serif', '#fff', 'center');
+    text('TEPKİ TESTİ: ışık yeşile dönünce yarım saniyeden hızlı bas.', sx + 440, top + 40, 'bold 14px system-ui, sans-serif', '#fff', 'center');
+    uiButton(sx + 340, top + 280, 200, 50, 'BAS!', () => {
+      if (!sciUI.green) { showMsg('Erken bastın! Tekrar.'); sciUI.wait = 1 + Math.random() * 2; sadSound(); return; }
+      if (sciUI.rt < 0.5) spaceTestPassed('react', `Tepki testi (${Math.round(sciUI.rt * 1000)} ms)`);
+      else { showMsg(`${Math.round(sciUI.rt * 1000)} ms: biraz yavaş, tekrar dene.`); sciUI.green = false; sciUI.wait = 1 + Math.random() * 2; }
+    }, { bg: '#1565c0', font: 'bold 20px system-ui, sans-serif' });
+    return;
+  }
+  if (sciUI.mode === 'quiz') {
+    const Q = sciUI.quiz[sciUI.qi];
+    text(`Soru ${sciUI.qi + 1}/3`, sx + 440, top + 40, 'bold 14px system-ui, sans-serif', '#90caf9', 'center');
+    text(Q.q, sx + 440, top + 90, 'bold 18px system-ui, sans-serif', '#fff', 'center');
+    Q.opts.forEach((o, i) => uiButton(sx + 240, top + 130 + i * 60, 400, 48, o, () => {
+      if (o !== Q.right) { showMsg(`Yanlış! Doğrusu: ${Q.right}. Sınav baştan.`); sadSound(); spaceQuizStart(); return; }
+      beep(880, 0.08, 'triangle', 0.05);
+      if (++sciUI.qi >= sciUI.quiz.length) spaceTestPassed('quiz', 'Bilgi sınavı');
+    }, { bg: '#37474f', font: 'bold 15px system-ui, sans-serif' }));
+    return;
+  }
+  text('2024\'te ilk Türk astronot Alper Gezeravcı uzaya gitti! Sıra sende.', sx + 440, top + 20, 'bold 16px system-ui, sans-serif', '#fff', 'center');
+  const tests = [['g', '🌀 Santrifüj testi', () => { sciUI.mode = 'g'; sciUI.hits = 0; sciUI.t = 0; }], ['react', '⚡ Tepki testi', () => { sciUI.mode = 'react'; sciUI.green = false; sciUI.wait = 1 + Math.random() * 2; }], ['quiz', '📚 Bilgi sınavı', spaceQuizStart]];
+  text('ASTRONOT EĞİTİMİ', sx, top + 60, 'bold 15px system-ui, sans-serif', '#90caf9');
+  tests.forEach(([id, l, fn], i) => uiButton(sx + i * 230, top + 72, 220, 44, S.tests[id] ? `✓ ${l}` : l, fn, { bg: S.tests[id] ? '#2e7d32' : '#455a64', font: 'bold 13px system-ui, sans-serif' }));
+  text(S.astro ? '🧑‍🚀 Astronotsun!' : 'Üç testi geçince astronot olursun.', sx + 700, top + 100, 'bold 14px system-ui, sans-serif', S.astro ? '#69f0ae' : '#b0bec5');
+  // istasyon resmi
+  ctx.fillStyle = '#020617'; ctx.fillRect(sx, top + 130, sw, 170);
+  for (let k = 0; k < 40; k++) { ctx.fillStyle = '#fff'; ctx.fillRect(sx + (k * 97) % sw, top + 135 + (k * 41) % 160, 2, 2); }
+  ctx.fillStyle = '#1e88e5'; ctx.beginPath(); ctx.arc(sx + 120, top + 330, 120, Math.PI, 0); ctx.fill();
+  const ix = sx + 520 + Math.sin(T2 / 3) * 40, iy = top + 200;
+  ctx.fillStyle = '#cfd8dc'; ctx.fillRect(ix - 70, iy - 6, 140, 12); ctx.fillRect(ix - 16, iy - 18, 32, 36);
+  ctx.fillStyle = '#1a237e'; for (const s of [-1, 1]) for (const q of [-1, 1]) ctx.fillRect(ix + s * 80 - 18, iy + q * 26 - 10, 36, 20);
+  uiButton(sx, top + 316, 280, 48, S.astro ? '🚀 UZAY İSTASYONUNA FIRLAT' : '🚀 Önce eğitimi bitir', () => { if (!S.astro) return; sciUI.mode = 'launch'; sciUI.t = 0; beep(80, 3, 'sawtooth', 0.06, 400); }, { bg: S.astro ? '#c62828' : '#455a64', font: 'bold 14px system-ui, sans-serif' });
+  uiButton(sx + 300, top + 316, 300, 48, S.sat ? '🛰️ UYDUN YÖRÜNGEDE' : `🛰️ UYDU FIRLAT · ${SAT_PRICE.toLocaleString('tr-TR')} TL`, () => {
+    if (S.sat) return; if (!S.astro) { showMsg('Uydu fırlatmak için önce astronot ol.'); return; }
+    if (!pay(SAT_PRICE, 'Uydu')) return; S.sat = true; happySound(); snapPhoto('Uydum yörüngede');
+    newsLog(`${profile.name || 'Madencimiz'} kendi uydusunu fırlattı!`); showMsg('🛰️ Uydun yörüngede! Dünya\'da sağ üstte hava durumunu ve en yakın elmasın yerini gösterir.'); save();
+  }, { bg: S.sat ? '#2e7d32' : '#4527a0', font: 'bold 14px system-ui, sans-serif' });
+  text(`Uzay yolculuğun: ${S.visits} · Deneyler: ${Object.keys(S.exps).length}/${ISS_EXPS.length} · Uzay yürüyüşü: ${S.eva ? '✓' : '—'}`, sx + 620, top + 346, '12px system-ui, sans-serif', '#b0bec5');
+}
+function drawSpaceScene(S, dt, T2) {
+  ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  button(0, 0, VIEW_W, VIEW_H, () => {});
+  for (let k = 0; k < 90; k++) { ctx.fillStyle = k % 7 ? '#ffffff' : '#90caf9'; ctx.fillRect((k * 137) % VIEW_W, (k * 71) % VIEW_H, 2, 2); }
+  if (sciUI.mode === 'launch') { // geri sayım ve kalkış
+    const t = sciUI.t, ry = VIEW_H - 120 - Math.max(0, t - 3) * Math.max(0, t - 3) * 120;
+    ctx.fillStyle = '#1e88e5'; ctx.beginPath(); ctx.arc(VIEW_W / 2, VIEW_H + 900 - Math.max(0, t - 3) * 200, 1000, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#eceff1'; roundRect(VIEW_W / 2 - 16, ry - 90, 32, 100, 12); ctx.fill(); ctx.fillStyle = '#e30a17'; ctx.fillRect(VIEW_W / 2 - 16, ry - 50, 32, 8);
+    if (t > 2.5) { ctx.fillStyle = '#ff9800'; ctx.beginPath(); ctx.moveTo(VIEW_W / 2 - 12, ry + 10); ctx.lineTo(VIEW_W / 2, ry + 40 + Math.random() * 30); ctx.lineTo(VIEW_W / 2 + 12, ry + 10); ctx.fill(); }
+    text(t < 3 ? `${3 - Math.floor(t)}...` : 'KALKIŞ! 🚀', VIEW_W / 2, 80, 'bold 40px system-ui, sans-serif', '#ffd54f', 'center');
+    if (t > 7) { sciUI.mode = 'iss'; sciUI.ax = 200; sciUI.ay = 280; sciUI.vx = sciUI.vy = 0; showMsg('🛰️ Uzay istasyonuna kenetlendin! Yer çekimi yok: WASD ya da dokunarak süzül, deneylere dokun.'); }
+    return;
+  }
+  if (sciUI.mode === 'iss') {
+    const x0 = 60, y0 = 150, x1 = VIEW_W - 60, y1 = 420;
+    ctx.fillStyle = '#cfd8dc'; roundRect(x0 - 20, y0 - 30, x1 - x0 + 40, y1 - y0 + 60, 30); ctx.fill();
+    ctx.fillStyle = '#eceff1'; ctx.fillRect(x0, y0 - 10, x1 - x0, y1 - y0 + 20);
+    for (const wx of [250, 480, 710]) { ctx.fillStyle = '#263238'; ctx.beginPath(); ctx.arc(wx, y0 + 4, 26, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1e88e5'; ctx.beginPath(); ctx.arc(wx + 6, y0 + 12, 20, Math.PI, 0); ctx.fill(); }
+    ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 2; for (let px = x0 + 100; px < x1; px += 140) { ctx.beginPath(); ctx.moveTo(px, y0 - 10); ctx.lineTo(px, y1 + 10); ctx.stroke(); }
+    ISS_EXPS.forEach(e => {
+      const ex = x0 + (x1 - x0) * e.x, ey = y1 - 30, done = S.exps[e.id];
+      ctx.fillStyle = done ? '#a5d6a7' : '#ffe082'; roundRect(ex - 34, ey - 24, 68, 40, 8); ctx.fill();
+      text(e.id === 'plant' ? '🌱' : e.id === 'water' ? '💧' : '💎', ex, ey + 6, '24px system-ui, sans-serif', '#fff', 'center');
+      text(e.name, ex, ey + 32, 'bold 11px system-ui, sans-serif', '#263238', 'center');
+      if (!done && Math.hypot(sciUI.ax - ex, sciUI.ay - ey) < 40) { S.exps[e.id] = true; earn(500); happySound(); showMsg(`🔬 ${e.name} tamamlandı! +500 TL`); save(); }
+    });
+    issFloat(dt, x0 + 14, y0 + 20, x1 - 14, y1 - 10);
+    button(x0, y0, x1 - x0, y1 - y0, issPush);
+    drawAstronaut(sciUI.ax, sciUI.ay, T2);
+    text('ULUSLARARASI UZAY İSTASYONU · yer çekimi yok, süzülüyorsun!', VIEW_W / 2, 60, 'bold 18px system-ui, sans-serif', '#fff', 'center');
+    text('WASD / oklar ya da gitmek istediğin yere dokun', VIEW_W / 2, 84, '13px system-ui, sans-serif', '#90caf9', 'center');
+    uiButton(VIEW_W / 2 - 320, 470, 300, 44, S.eva ? '🧑‍🚀 UZAY YÜRÜYÜŞÜ (yapıldı ✓)' : '🧑‍🚀 UZAY YÜRÜYÜŞÜNE ÇIK', startEva, { bg: '#4527a0', font: 'bold 14px system-ui, sans-serif' });
+    uiButton(VIEW_W / 2 + 20, 470, 300, 44, '🌍 DÜNYA\'YA DÖN', () => {
+      const first = !S.visits; S.visits++; if (first) { earn(2000); snapPhoto('Uzay istasyonu'); newsLog(`${profile.name || 'Madencimiz'} uzay istasyonundan döndü!`); }
+      sciUI.mode = 'lobby'; showMsg(first ? '🪂 Kapsülle denize indin! İlk uzay yolculuğun: +2000 TL' : '🪂 Dünya\'ya döndün!'); save();
+    }, { bg: '#1565c0', font: 'bold 14px system-ui, sans-serif' });
+    return;
+  }
+  // uzay yürüyüşü: istasyonun dışı, ip ve bozuk paneller
+  sciUI.o2 -= dt;
+  ctx.fillStyle = '#1e88e5'; ctx.beginPath(); ctx.arc(VIEW_W / 2, VIEW_H + 700, 820, 0, Math.PI * 2); ctx.fill();
+  const hx = VIEW_W / 2, hy = 300;
+  ctx.fillStyle = '#cfd8dc'; ctx.fillRect(hx - 220, hy - 10, 440, 20); ctx.fillRect(hx - 30, hy - 40, 60, 80);
+  sciUI.panels.forEach(p => {
+    ctx.fillStyle = p.fixed ? '#1a237e' : '#455a64'; ctx.fillRect(p.x - 40, p.y - 22, 80, 44);
+    ctx.strokeStyle = '#90caf9'; ctx.lineWidth = 1; for (let k = -30; k <= 30; k += 15) { ctx.beginPath(); ctx.moveTo(p.x + k, p.y - 22); ctx.lineTo(p.x + k, p.y + 22); ctx.stroke(); }
+    if (!p.fixed) { text('⚠', p.x, p.y + 8, '22px system-ui, sans-serif', '#ffd54f', 'center'); if (Math.hypot(sciUI.ax - p.x, sciUI.ay - p.y) < 44) { p.fixed = true; beep(1200, 0.1, 'square', 0.04); showMsg('🔧 Panel onarıldı!'); } }
+  });
+  issFloat(dt, 30, 110, VIEW_W - 30, VIEW_H - 40);
+  const tl = Math.hypot(sciUI.ax - hx, sciUI.ay - hy); // güvenlik ipi: istasyondan çok uzaklaşamazsın
+  if (tl > 380) { sciUI.ax = hx + (sciUI.ax - hx) * 380 / tl; sciUI.ay = hy + (sciUI.ay - hy) * 380 / tl; sciUI.vx *= -0.4; sciUI.vy *= -0.4; }
+  ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo((hx + sciUI.ax) / 2, (hy + sciUI.ay) / 2 + 40, sciUI.ax, sciUI.ay); ctx.stroke();
+  button(0, 100, VIEW_W, VIEW_H - 100, issPush);
+  drawAstronaut(sciUI.ax, sciUI.ay, T2);
+  const left = sciUI.panels.filter(p => !p.fixed).length;
+  text(`UZAY YÜRÜYÜŞÜ · bozuk panel: ${left} · oksijen: ${Math.max(0, Math.ceil(sciUI.o2))} sn`, VIEW_W / 2, 50, 'bold 18px system-ui, sans-serif', sciUI.o2 < 15 ? '#ff5252' : '#fff', 'center');
+  if (!left) { if (!S.eva) { S.eva = true; earn(3000); snapPhoto('Uzay yürüyüşü'); newsLog(`${profile.name || 'Madencimiz'} uzay yürüyüşü yaptı, istasyonun panellerini onardı!`); } happySound(); showMsg('🧑‍🚀 Bütün paneller onarıldı! +3000 TL (ilk sefer)'); sciUI.mode = 'iss'; save(); }
+  else if (sciUI.o2 <= 0) { showMsg('Oksijen azaldı, istasyona döndün. Tekrar dene!'); sadSound(); sciUI.mode = 'iss'; }
+}
+// uydu: Dünya'da sağ üstte hava durumu ve en yakın elmas
+let satCache = { t: 0, text: '' };
+function drawSatelliteHud() {
+  if (!game || !game.space || !game.space.sat || dim !== 'over' || overlay) return;
+  const now = performance.now();
+  if (now - satCache.t > 1500) {
+    const c0 = centerCol(), r0 = feetRow(); let best = null, bd = 1e9;
+    for (let r = Math.max(0, r0 - 20); r < Math.min(ROWS, r0 + 80); r++) for (let c = Math.max(0, c0 - 40); c < Math.min(COLS, c0 + 40); c++) {
+      if (getTile(c, r) !== T.DIAMOND) continue;
+      const d = (c - c0) ** 2 + (r - r0) ** 2; if (d < bd) { bd = d; best = [c - c0, r - r0]; }
+    }
+    satCache = { t: now, text: best ? `💎 Elmas: ${Math.abs(best[0])} ${best[0] < 0 ? 'sol' : 'sağ'}, ${Math.abs(best[1])} ${best[1] < 0 ? 'yukarı' : 'aşağı'}` : '💎 Yakında elmas yok' };
+  }
+  const x = VIEW_W - 12, y = 204;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; roundRect(x - 230, y - 16, 230, 42, 8); ctx.fill();
+  text(`🛰 Hava: ${weatherName(weather.type)} · Yarın: ${weatherName(game.forecast || 'clear')}`, x - 8, y, 'bold 11px system-ui, sans-serif', '#b3e5fc', 'right');
+  text(satCache.text, x - 8, y + 18, 'bold 11px system-ui, sans-serif', '#69f0ae', 'right');
+}
+
+// ===================== Doğu Ekspresi Gizemi (Dedektif Bürosu) =====================
+// Paris'ten İstanbul'a lüks tren. Her vagonda bir şüpheli; her durakta yeni bir ipucu. Trenden inip başkenti gezebilirsin.
+const ORIENT_STOPS = [['Fransa', 'Paris'], ['Avusturya', 'Viyana'], ['Macaristan', 'Budapeşte'], ['Romanya', 'Bükreş'], ['Bulgaristan', 'Sofya'], [null, 'İstanbul (Sirkeci Garı)']];
+const ORIENT_PRICE = 1500, ORIENT_PRIZE = 6000, ORIENT_WAGONS = ['Yemekli Vagon', 'Yataklı Vagon 1', 'Yataklı Vagon 2', 'Salon Vagonu'];
+function ensureOrient() { if (!game.orient) game.orient = { trip: null, solved: 0 }; return game.orient; }
+function startOrient() {
+  const O = ensureOrient();
+  if (!pay(ORIENT_PRICE, 'Doğu Ekspresi')) return;
+  const names = [...GRAM_NAMES].sort(() => Math.random() - 0.5).slice(0, 4);
+  let sus, culprit;
+  for (let k = 0; k < 80; k++) { // suçlu, üç ipucunun hepsiyle tek kalmalı
+    sus = names.map((n, i) => ({ name: n, hair: Math.floor(Math.random() * 4), hat: Math.random() < 0.5, shoe: DET_SHOES[Math.floor(Math.random() * 4)], shirt: ['#5c6bc0', '#8d6e63', '#26a69a', '#ef5350'][i] }));
+    culprit = Math.floor(Math.random() * 4);
+    const C = sus[culprit];
+    if (sus.every((s, i) => i === culprit || s.hair !== C.hair || s.hat !== C.hat || s.shoe !== C.shoe)) break;
+  }
+  const C = sus[culprit];
+  O.trip = { stop: 0, sus, culprit, result: null, clues: [
+    { k: 'hair', v: C.hair, text: `Kondüktör: "Kolyeyi alanın saçı ${['sarıydı', 'kahverengiydi', 'siyahtı', 'kızıldı'][C.hair]}."` },
+    { k: 'hat', v: C.hat, text: C.hat ? 'Garson: "Koridorda şapkalı biri koşuyordu!"' : 'Garson: "Kaçan kişinin başı açıktı, şapkası yoktu."' },
+    { k: 'shoe', v: C.shoe, text: `Halıdaki ayak izi: ${C.shoe} numara.` },
+  ] };
+  showMsg('🚂 Doğu Ekspresi Paris\'ten kalktı! Sultan\'ın elmas kolyesi çalındı... Her durakta yeni bir ipucu!');
+  beep(300, 0.6, 'sawtooth', 0.04, 900); save();
+}
+function orientFits(s, trip) { return trip.clues.slice(0, Math.min(3, trip.stop + 1)).every(c => s[c.k] === c.v); }
+function orientVisitCapital() {
+  const O = ensureOrient(), st = ORIENT_STOPS[O.trip.stop], cap = st[0] && capitalByKey(st[0]);
+  if (!cap) return;
+  if (game.robotOn || player.mount || player.inSub !== null || player.inRocket !== null || train) { showMsg('Önce bindiğin şeyden in.'); return; }
+  closeTextAsk(); overlay = null; city.bubble = null;
+  fastRide = { to: cap.key, from: 'earth', t: 3, total: 3, mode: 'train' };
+  showMsg(`🚂 ${cap.city} durağında trenden indin! Gezince Dedektif Bürosu'ndan trene dön, yolculuk kaldığı yerden sürer.`);
+}
+function drawOrient() {
+  const O = ensureOrient(), R = O.trip, T2 = performance.now() / 1000;
+  const { x, y } = cityRoom(920, 500, '🚂 DOĞU EKSPRESİ · PARİS → İSTANBUL', '#ffd54f', '#1b1b2f');
+  uiButton(x + 24, y + 452, 200, 32, '◀ DEDEKTİF BÜROSU', () => { overlay = 'detective'; }, { bg: '#5d4037', font: 'bold 12px system-ui, sans-serif' });
+  if (!R) {
+    text('Dünyanın en ünlü treni bir zamanlar Paris\'ten İstanbul\'a giderdi.', x + 460, y + 110, 'bold 17px system-ui, sans-serif', '#fff', 'center');
+    text('Lüks yolculuğun ortasında bir gizem olacak: her vagonda bir şüpheli var!', x + 460, y + 140, '14px system-ui, sans-serif', '#ffe0b2', 'center');
+    text('Tren her ülkede durur, istersen inip o ülkenin başkentini gezersin (pasaportuna damga).', x + 460, y + 166, '14px system-ui, sans-serif', '#ffe0b2', 'center');
+    text('🚂🚃🚃🚃🚃', x + 460, y + 260, '60px system-ui, sans-serif', '#fff', 'center');
+    uiButton(x + 310, y + 320, 300, 50, `🎫 BİLET AL · ${ORIENT_PRICE} TL`, startOrient, { bg: '#b71c1c', font: 'bold 17px system-ui, sans-serif' });
+    if (O.solved) text(`Çözülen tren gizemi: ${O.solved}`, x + 460, y + 400, '13px system-ui, sans-serif', '#a5d6a7', 'center');
+    return;
+  }
+  // güzergâh
+  const last = ORIENT_STOPS.length - 1;
+  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 60, y + 78); ctx.lineTo(x + 860, y + 78); ctx.stroke();
+  ORIENT_STOPS.forEach(([, city], i) => {
+    const px = x + 60 + i * 160; ctx.fillStyle = i < R.stop ? '#a5d6a7' : i === R.stop ? '#ffd54f' : '#546e7a'; ctx.beginPath(); ctx.arc(px, y + 78, 8, 0, Math.PI * 2); ctx.fill();
+    text(city.split(' ')[0], px, y + 102, `${i === R.stop ? 'bold ' : ''}12px system-ui, sans-serif`, i === R.stop ? '#ffd54f' : '#b0bec5', 'center');
+  });
+  text('🚂', x + 60 + R.stop * 160, y + 66, '20px system-ui, sans-serif', '#fff', 'center');
+  // vagonlar ve şüpheliler
+  R.sus.forEach((s, i) => {
+    const bx = x + 24 + i * 222, by = y + 116, fits = orientFits(s, R);
+    ctx.fillStyle = '#4e342e'; roundRect(bx, by, 210, 170, 10); ctx.fill(); ctx.fillStyle = '#ffd54f'; ctx.fillRect(bx, by + 6, 210, 3);
+    ctx.fillStyle = fits ? '#fff8e1' : '#424242'; ctx.fillRect(bx + 20, by + 20, 170, 100);
+    ctx.save(); if (!fits) ctx.globalAlpha = 0.35; drawSuspect(s, bx + 105, by + 116, 1.8); ctx.restore();
+    text(ORIENT_WAGONS[i], bx + 105, by + 140, 'bold 12px system-ui, sans-serif', '#ffe0b2', 'center');
+    text(s.name, bx + 105, by + 160, 'bold 13px system-ui, sans-serif', fits ? '#fff' : '#9e9e9e', 'center');
+    ctx.fillStyle = '#212121'; for (const wx of [bx + 30, bx + 180]) { ctx.beginPath(); ctx.arc(wx, by + 172, 10, 0, Math.PI * 2); ctx.fill(); }
+    if (R.stop === last && !R.result) uiButton(bx + 35, by + 178, 140, 26, 'SUÇLU BU!', () => {
+      const ok = i === R.culprit; R.result = ok ? 'win' : 'lose';
+      if (ok) { O.solved++; earn(ORIENT_PRIZE); happySound(); snapPhoto('Doğu Ekspresi gizemi çözüldü'); newsLog(`Dedektif ${profile.name || 'madencimiz'} Doğu Ekspresi'ndeki kolye hırsızını yakaladı!`); showMsg(`🕵️ YAKALANDI! ${s.name} kolyeyi çalmıştı. +${ORIENT_PRIZE} TL`); }
+      else { sadSound(); showMsg(`Yanlış kişi! Asıl hırsız ${R.sus[R.culprit].name} idi, Sirkeci'de kaçtı.`); }
+      save();
+    }, { bg: '#b71c1c', font: 'bold 13px system-ui, sans-serif' });
+  });
+  // ipuçları
+  text('🔍 İpuçları:', x + 24, y + 340, 'bold 14px system-ui, sans-serif', '#ffd54f');
+  R.clues.slice(0, Math.min(3, R.stop + 1)).forEach((c, i) => text(fitText(c.text, '13px system-ui, sans-serif', 520), x + 24, y + 362 + i * 20, '13px system-ui, sans-serif', '#fff'));
+  if (R.stop >= 3) text(fitText('Kondüktör: "İstanbul\'a varınca kapılar kilitlenecek, hırsız kaçamaz!"', 'italic 12px system-ui, sans-serif', 520), x + 24, y + 432, 'italic 12px system-ui, sans-serif', '#b0bec5');
+  if (R.result) {
+    text(R.result === 'win' ? '🏆 Gizem çözüldü!' : '😞 Hırsız kaçtı...', x + 600, y + 340, 'bold 22px system-ui, sans-serif', R.result === 'win' ? '#69f0ae' : '#ff8a80', 'center');
+    uiButton(x + 500, y + 370, 200, 36, '🎫 YENİ YOLCULUK', () => { O.trip = null; }, { bg: '#37474f', font: 'bold 13px system-ui, sans-serif' });
+  } else if (R.stop < last) {
+    const cap = capitalByKey(ORIENT_STOPS[R.stop][0]);
+    if (cap) uiButton(x + 560, y + 330, 330, 36, `🏙 TRENDEN İN: ${cap.city} gezisi`, orientVisitCapital, { bg: '#1565c0', font: 'bold 13px system-ui, sans-serif' });
+    uiButton(x + 560, y + 374, 330, 40, `🚂 SONRAKİ DURAK: ${ORIENT_STOPS[R.stop + 1][1].split(' ')[0]}`, () => { R.stop++; beep(500, 0.3, 'triangle', 0.04); if (R.stop <= 2) showMsg('🔍 Yeni bir ipucu!'); save(); }, { bg: '#e65100', font: 'bold 14px system-ui, sans-serif' });
+  } else text('İstanbul\'a vardın! Hırsız hangi vagonda? Seç!', x + 600, y + 340, 'bold 15px system-ui, sans-serif', '#ffd54f', 'center');
+  ctx.globalAlpha = 0.25 + 0.1 * Math.sin(T2 * 3); ctx.fillStyle = '#fff'; ctx.fillRect(x + 20, y + 290, 880, 2); ctx.globalAlpha = 1; // rayların parıltısı
 }
 
 // ===================== Final: YERALTI'nın Kalbi =====================
@@ -6857,8 +7335,11 @@ function updateFastRide(dt) {
     enterDim('capital');
     player.x = 22 * TILE + (TILE - player.w) / 2;
     player.y = 2 * TILE;
-    parachute = true;
-    landInIl(cap.ilIndex);
+    if (cap.special) { // Marmaray: trenle Asya yakasına (paraşüt yok)
+      player.y = (CAP_SURFACE - 1) * TILE - player.h + TILE;
+      snapPhoto(`${cap.city} · Asya Yakası`);
+      showMsg(`🚇 Marmaray seni denizin altından ${cap.city}'a getirdi! Kız Kulesi, Haydarpaşa ve Çamlıca seni bekliyor. Dönüş: sağdaki havalimanı.`);
+    } else { parachute = true; landInIl(cap.ilIndex); }
   } else if (to === 'earth') {
     enterDim('over');
     if (mode === 'plane') { // uçak köyün yanına iner
@@ -13240,7 +13721,7 @@ function drawPickTeam() {
 
 // ===================== Hayvanat bahçesi, sera, akvaryum, liman, havalimanı =====================
 // 3B şehirdeki binaların içi (ESC ile şehre dönülür)
-const CITY_OVERLAYS = new Set(['airport', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy']);
+const CITY_OVERLAYS = new Set(['airport', 'mega', 'science', 'orient', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy']);
 function updateCity3dClock(dt) {
   city.t += dt;
   city.planeT += dt;
@@ -13504,6 +13985,9 @@ function cityRoom(w, h, title, color, bg) {
 }
 function drawCityOverlay() {
   if (overlay === 'airport') drawAirport();
+  else if (overlay === 'mega') drawMega();
+  else if (overlay === 'science') drawScience();
+  else if (overlay === 'orient') drawOrient();
   else if (overlay === 'zoo') drawZoo();
   else if (overlay === 'greenhouse') drawGreenhouse();
   else if (overlay === 'trade') drawTrade();
@@ -13614,14 +14098,16 @@ const TR_OUTLINE = [[26.0, 41.95], [28.0, 41.95], [29.1, 41.25], [31.0, 41.1], [
 const trUI = { sel: -1, tab: 'map' };
 // il, başkent sahnesinde gezilir: meşhur şeyleri sokakta yan yana dizilir (en çok 4), yanına çarşı ve meydan
 const IL_CAPS = new Map();
+// Marmaray bitince trenle gidilen yeni şehir yakası
+const SPECIAL_ILS = { 'il:asya': { no: '34', name: 'Üsküdar', lon: 29.02, lat: 41.02, icon: '🗼', famous: 'Kız Kulesi, Haydarpaşa Garı, Çamlıca Camii ve Kadıköy Çarşısı' } };
 function ilCapital(k) {
   if (!String(k).startsWith('il:')) return null;
   if (IL_CAPS.has(k)) return IL_CAPS.get(k);
-  const i = ILLER.findIndex(il => il.no === k.slice(3)), il = ILLER[i];
+  const sp = SPECIAL_ILS[k], i = sp ? -1 : ILLER.findIndex(il => il.no === k.slice(3)), il = sp || ILLER[i];
   if (!il) return null;
   const places = il.famous.split(':')[0].split(/, | ve /).map(s => s.trim()).filter(Boolean).map(s => s[0].toLocaleUpperCase('tr-TR') + s.slice(1));
   for (const extra of [`${il.name} Çarşısı`, `${il.name} Kent Meydanı`]) if (places.length < 4) places.push(extra);
-  const c = { key: k, il: true, ilIndex: i, plate: il.no, icon: il.icon, country: 'Türkiye', city: il.name, lat: il.lat, lon: il.lon,
+  const c = { key: k, il: true, special: !!sp, ilIndex: i, plate: il.no, icon: il.icon, country: 'Türkiye', city: il.name, lat: il.lat, lon: il.lon,
     ore: `${il.name} Taşı`, color: hslHex(strHash(il.name) % 360, 0.75, 0.58), places: places.slice(0, 4) };
   IL_CAPS.set(k, c);
   return c;
@@ -14233,6 +14719,8 @@ const CITY_PLACES = [
   { id: 'ajan', name: 'Ajan Merkezi', x: 115, z: 60, w: 20, d: 14, h: 13, color: '#263238', keys: ['ajan', 'casus'], front: { x: 115, z: 74 } },
   { id: 'maraton', name: 'Maraton Başlangıcı', x: -60, z: -108, w: 14, d: 8, h: 6, color: '#ff7043', keys: ['maraton', 'koşu'], front: { x: -60, z: -96 } },
   { id: 'daha17', name: 'Daha 17', x: 78, z: 100, w: 18, d: 12, h: 10, color: '#ff4081', keys: ['daha 17', 'daha17', 'dizi'], front: { x: 78, z: 86 } },
+  { id: 'megaproje', name: 'Megaproje Ofisi', x: -115, z: 140, w: 22, d: 14, h: 12, color: '#ffb300', keys: ['megaproje', 'marmaray', 'köprü', 'tünel'], front: { x: -115, z: 126 } },
+  { id: 'bilim', name: 'Bilim ve Uzay Merkezi', x: 115, z: 140, w: 22, d: 16, h: 16, color: '#90caf9', keys: ['bilim', 'uzay', 'antarktika', 'astronot', 'uydu'], front: { x: 115, z: 126 } },
 ];
 const CITY_SOUTH = 205;               // ana yol (x=0) Liman Şehri'ne kadar uzanır
 const CITY_SEA = 214;                 // deniz kıyısı (iskele denize uzanır)
@@ -14478,6 +14966,8 @@ function cityInteract() {
   else if (p.id === 'yaris') { closeTextAsk(); city.bubble = null; if (rc.mode !== 'lobby' && rc.mode !== 'done') rc.mode = 'lobby'; overlay = 'race'; }
   else if (p.id === 'daha17') { closeTextAsk(); city.bubble = null; openDaha17(); }
   else if (p.id === 'maraton') { closeTextAsk(); city.bubble = null; openMarathon(); }
+  else if (p.id === 'megaproje') { closeTextAsk(); city.bubble = null; ensureMega(); overlay = 'mega'; }
+  else if (p.id === 'bilim') { closeTextAsk(); city.bubble = null; ensureAnt(); ensureSpace(); if (['g', 'react', 'quiz'].includes(sciUI.mode)) sciUI.mode = 'lobby'; overlay = 'science'; }
   else if (p.id === 'dedektif') { closeTextAsk(); city.bubble = null; ensureDetective(); overlay = 'detective'; }
   else if (p.id === 'ajan') { closeTextAsk(); city.bubble = null; ensureSpy(); spyUI.sel = -1; overlay = 'spy'; }
   else if (p.id === 'rasathane') { closeTextAsk(); city.bubble = null; tele.picked = new Set(); overlay = 'telescope'; }
@@ -21054,6 +21544,7 @@ function render() {
     drawBossBar();
     drawBhHud();
     drawTreasureCompass();
+    drawSatelliteHud(); // uydu: hava durumu ve en yakın elmas
     if (!overlay && !droneFly) drawHint();
     if (!overlay) drawDroneHud();
     drawTutorial(); // ilk adımlar rehberi (ekranın üstünde)
