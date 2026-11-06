@@ -130,6 +130,103 @@ const T = {
   SKY_IRON: 126,                                     // Efsaneler Boyutu: Gök Demiri
 };
 
+// ===================== 20 yeni boyut (Türkiye'den, Dünya'dan, Hayal Dünyasından) =====================
+// Hepsi Boyut Pusulası'yla gidilir. Her biri tek satırlık veriden kurulur: cevher bloğu (127'den başlar),
+// yaratık ve boss emojiyle çizilir. build: haritanın nasıl kurulacağı (generateTourDim)
+const TOUR_LIST = [
+  // ---- Türkiye ----
+  { key: 'van', cat: 'tr', name: 'Van Gölü', icon: '🐱', desc: 'Bir gözü mavi bir gözü yeşil Van kedileri, inci kefalleri', enter: 'Bir gözü mavi, bir gözü yeşil Van kedileri ve göç eden inci kefalleri! Gölün derinlerinde efsanevi bir yaratık yaşıyor...',
+    ore: 'Göl Tuzu Kristali', oreKey: 'vanSalt', oreColor: '#e0f7fa', price: 35, boss: 'Van Gölü Canavarı', bossEmoji: '🐲', bossColor: '#26a69a', ground: false,
+    mob: 'Huysuz Van Kedisi', mobEmoji: '😾', sky: ['#4fc3f7', '#e1f5fe'], hill: 'rgba(121,85,72,0.45)', base: '#8d8478', dark: '#6f675d', wall: '#2e2a25', label: '#80deea',
+    top: 'GRASS', under: 'DIRT', build: 'lake', props: ['🐱', '🐈', '🐟'], skyProps: ['☁️', '🐦'], color: '#4dd0e1' },
+  { key: 'zeugma', cat: 'tr', name: 'Zeugma', icon: '🎨', desc: 'Gaziantep\'in ünlü mozaikleri canlanıyor', enter: 'Gaziantep\'teki dünyaca ünlü mozaikler canlandı! Burada her şey küçük renkli taşlardan yapılmış.',
+    ore: 'Mozaik Taşı', oreKey: 'mosaic', oreColor: '#ff7043', price: 40, boss: 'Mozaik Golemi', bossEmoji: '🧩', bossColor: '#ff7043', ground: true,
+    mob: 'Mozaik Kuşu', mobEmoji: '🐦', mobFly: true, sky: ['#ffb74d', '#fff3e0'], hill: 'rgba(191,120,70,0.4)', base: '#c08a5a', dark: '#a36f42', wall: '#4e3424', label: '#ffab91',
+    top: 'STONEBRICK', under: 'STONE', build: 'pillars', props: ['🏺', '🖼️', '🌿'], skyProps: ['☀️', '🕊️'], color: '#ff8a65', mosaic: true },
+  { key: 'safranbolu', cat: 'tr', name: 'Safranbolu', icon: '🏘️', desc: 'Ahşap Osmanlı konakları, taş sokaklar, lokum', enter: 'Ahşap Osmanlı konakları, taş sokaklar ve lokum dükkânları! Konakların içinden geçebilirsin.',
+    ore: 'Safran Çiçeği', oreKey: 'saffron', oreColor: '#ab47bc', price: 45, boss: 'Konak Ağası', bossEmoji: '🧔', bossColor: '#6d4c41', ground: true,
+    mob: 'Lokum Faresi', mobEmoji: '🐭', sky: ['#81d4fa', '#fffde7'], hill: 'rgba(56,142,60,0.4)', base: '#8a8178', dark: '#6d655d', wall: '#2b2621', label: '#ce93d8',
+    top: 'STONEBRICK', under: 'DIRT', build: 'houses', props: ['🍬', '🌸', '🐈'], skyProps: ['☁️', '🕊️'], color: '#ba68c8' },
+  { key: 'harran', cat: 'tr', name: 'Harran', icon: '🏜️', desc: 'Kubbe şeklinde kerpiç evler, sıcacık çöl', enter: 'Harran! Kubbe şeklindeki kerpiç evler ve sıcacık çöl. Kubbelerin üstünden atlayarak ilerle.',
+    ore: 'Kerpiç Altını', oreKey: 'adobeGold', oreColor: '#ffca28', price: 45, boss: 'Kum Kartalı', bossEmoji: '🦅', bossColor: '#8d6e63', ground: false,
+    mob: 'Çöl Akrebi', mobEmoji: '🦂', sky: ['#ff8a65', '#ffe0b2'], hill: 'rgba(161,110,60,0.4)', base: '#c9a95c', dark: '#a8893f', wall: '#5d4520', label: '#ffd54f',
+    top: 'SAND', under: 'SAND', build: 'domes', props: ['🐪', '🌴', '🏺'], skyProps: ['☀️'], color: '#ffb74d' },
+  { key: 'salda', cat: 'tr', name: 'Salda Gölü', icon: '🏝️', desc: 'Türkiye\'nin Maldivleri: beyaz kum, turkuaz su', enter: 'Türkiye\'nin Maldivleri! Bembeyaz kumlar, turkuaz su. Gerçekte NASA bu gölü Mars\'a benzediği için inceledi!',
+    ore: 'Beyaz Kum İncisi', oreKey: 'saldaPearl', oreColor: '#fafafa', price: 50, boss: 'Kum Devi', bossEmoji: '🧞', bossColor: '#eceff1', ground: false,
+    mob: 'Kum Yengeci', mobEmoji: '🦀', sky: ['#00bcd4', '#e0f7fa'], hill: 'rgba(255,255,255,0.5)', base: '#e8e4da', dark: '#cfc9bb', wall: '#5d5a52', label: '#4dd0e1',
+    top: 'SAND', under: 'SAND', build: 'lake', water: 'turquoise', props: ['🏖️', '🐚', '🚀'], skyProps: ['☀️', '🛰️'], color: '#26c6da' },
+  { key: 'ani', cat: 'tr', name: 'Ani', icon: '🏰', desc: 'Kars\'ta Bin Bir Kapılı Şehir: kapılar ışınlar', enter: 'Kars\'taki antik şehir Ani, "Bin Bir Kapılı Şehir"! Kapıların önünde E: her kapı seni başka bir kapıya götürür.',
+    ore: 'Kızıl Taş', oreKey: 'aniStone', oreColor: '#e53935', price: 45, boss: 'Kapı Muhafızı', bossEmoji: '💂', bossColor: '#b71c1c', ground: true,
+    mob: 'Kapı Hayaleti', mobEmoji: '👻', mobFly: true, sky: ['#90a4ae', '#eceff1'], hill: 'rgba(121,85,72,0.4)', base: '#9c5b4e', dark: '#7e463b', wall: '#3a1f1a', label: '#ef9a9a',
+    top: 'GRASS', under: 'DIRT', build: 'doors', props: ['🌾', '🐑'], skyProps: ['☁️', '🦅'], color: '#ef5350' },
+  // ---- Dünyadan ----
+  { key: 'viking', cat: 'world', name: 'Viking', icon: '⛵', desc: 'Norveç fiyortları, ejder başlı gemiler', enter: 'Norveç\'in fiyortları! Ejder başlı uzun gemiler, buzlu dağlar. Fiyortların suyunda yüz, dağlara tırman.',
+    ore: 'Kuzey Gümüşü', oreKey: 'northSilver', oreColor: '#cfd8dc', price: 50, boss: 'Buz Kralı', bossEmoji: '🥶', bossColor: '#81d4fa', ground: true,
+    mob: 'Kuzey Kurdu', mobEmoji: '🐺', sky: ['#1a237e', '#80deea'], hill: 'rgba(236,239,241,0.6)', base: '#78849a', dark: '#5f6a7e', wall: '#1c2330', label: '#b3e5fc',
+    top: 'SNOW', under: 'STONE', build: 'fjord', props: ['🌲', '🦌'], skyProps: ['🌌', '⭐'], color: '#81d4fa', boats: '⛵' },
+  { key: 'savan', cat: 'world', name: 'Savan', icon: '🦒', desc: 'Afrika ovaları, zürafalar, Kilimanjaro', enter: 'Afrika\'nın savanı! Zürafalar, filler, uçsuz bucaksız ovalar. Arkada Kilimanjaro dağı.',
+    ore: 'Savan Altını', oreKey: 'savannaGold', oreColor: '#ffd54f', price: 45, boss: 'Dev Fil', bossEmoji: '🐘', bossColor: '#9e9e9e', ground: true,
+    mob: 'Huysuz Gergedan', mobEmoji: '🦏', sky: ['#ff7043', '#ffe082'], hill: 'rgba(121,85,72,0.45)', base: '#b08a5a', dark: '#946f42', wall: '#4a3420', label: '#ffcc80',
+    top: 'GRASS', under: 'DIRT', build: 'trees', tree: 'acacia', props: ['🦒', '🦓', '🐘'], skyProps: ['☀️', '🦅'], color: '#ffa726', kilimanjaro: true },
+  { key: 'petra', cat: 'world', name: 'Petra', icon: '🏛️', desc: 'Ürdün\'de kayaya oyulmuş pembe şehir', enter: 'Ürdün\'deki Petra! Saraylar pembe dağın içine oyulmuş. Kayanın içindeki odalarda gizli sandıklar var.',
+    ore: 'Pembe Kaya', oreKey: 'pinkRock', oreColor: '#f48fb1', price: 50, boss: 'Kaya Bekçisi', bossEmoji: '🗿', bossColor: '#d81b60', ground: true,
+    mob: 'Çöl Yılanı', mobEmoji: '🐍', sky: ['#ffab91', '#fff8e1'], hill: 'rgba(216,27,96,0.25)', base: '#d4877f', dark: '#b86b63', wall: '#5a2c28', label: '#f8bbd0',
+    top: 'SAND', under: 'STONE', build: 'cliffs', props: ['🐪', '🐐'], skyProps: ['☀️'], color: '#f06292' },
+  { key: 'akcaagac', cat: 'world', name: 'Akçaağaç', icon: '🍁', desc: 'Kanada\'nın kırmızı ormanları, dev geyikler', enter: 'Kanada\'nın kırmızı yapraklı akçaağaç ormanları! Kocaman geyikler dolaşıyor.',
+    ore: 'Akçaağaç Kehribarı', oreKey: 'mapleAmber', oreColor: '#ff8f00', price: 45, boss: 'Dev Geyik', bossEmoji: '🦌', bossColor: '#795548', ground: true,
+    mob: 'Rakun', mobEmoji: '🦝', sky: ['#4fc3f7', '#fff3e0'], hill: 'rgba(191,54,12,0.35)', base: '#7a6a5a', dark: '#5e5045', wall: '#2c241c', label: '#ff8a65',
+    top: 'GRASS', under: 'DIRT', build: 'trees', tree: 'maple', props: ['🍁', '🐻', '🍄'], skyProps: ['🍁', '☁️'], color: '#ff7043' },
+  { key: 'pazar', cat: 'world', name: 'Yüzen Pazar', icon: '🛶', desc: 'Tayland gibi: kayıklarda kurulan pazar', enter: 'Yüzen Pazar! Bütün ticaret su üstünde, kayıklarda. Kanallarda yüz, adalardan atla.',
+    ore: 'Tropik İnci', oreKey: 'tropicPearl', oreColor: '#80deea', price: 50, boss: 'Timsah Kral', bossEmoji: '🐊', bossColor: '#558b2f', ground: true,
+    mob: 'Haylaz Maymun', mobEmoji: '🐒', sky: ['#29b6f6', '#fff9c4'], hill: 'rgba(46,125,50,0.45)', base: '#8d7b5a', dark: '#6e5e42', wall: '#2b2219', label: '#a5d6a7',
+    top: 'GRASS', under: 'DIRT', build: 'canals', props: ['🍍', '🥭', '🍌', '🥥'], skyProps: ['☀️', '🦜'], color: '#66bb6a', boats: '🛶' },
+  { key: 'patagonya', cat: 'world', name: 'Patagonya', icon: '🧊', desc: 'Dünyanın ucunda dev buzullar', enter: 'Patagonya, dünyanın ucu! Dev buzullar. Denizde yüzen buz parçalarının üstünden atla!',
+    ore: 'Mavi Buz', oreKey: 'blueIce', oreColor: '#40c4ff', price: 50, boss: 'Buzul Devi', bossEmoji: '⛄', bossColor: '#e1f5fe', ground: true,
+    mob: 'Kızgın Penguen', mobEmoji: '🐧', sky: ['#4fc3f7', '#ffffff'], hill: 'rgba(179,229,252,0.6)', base: '#90a4ae', dark: '#78909c', wall: '#263238', label: '#b3e5fc',
+    top: 'SNOW', under: 'STONE', build: 'glacier', props: ['🐧', '🦭'], skyProps: ['☁️', '🐦'], color: '#40c4ff' },
+  // ---- Hayal Dünyasından ----
+  { key: 'bulut', cat: 'dream', name: 'Bulut Fabrikası', icon: '☁️', desc: 'Yağmur makinesi, kar fabrikası, şimşek deposu', enter: 'Bulut Fabrikası! Bulutlar burada üretiliyor: yağmur makineleri, kar fabrikası, şimşek deposu. Hava Kontrol Makinesi\'nin parçaları buradan geliyor! (bulutun üstüne düşmek acıtmaz)',
+    ore: 'Bulut Özü', oreKey: 'cloudEssence', oreColor: '#e3f2fd', price: 55, boss: 'Şimşek Robotu', bossEmoji: '🤖', bossColor: '#ffeb3b', ground: false,
+    mob: 'Kızgın Bulut', mobEmoji: '🌩️', mobFly: true, sky: ['#5c6bc0', '#c5cae9'], hill: 'rgba(255,255,255,0.5)', base: '#b0bec5', dark: '#90a4ae', wall: '#37474f', label: '#e3f2fd',
+    top: 'CLOUD', under: 'CLOUD', build: 'factory', props: ['🌧️', '❄️', '⚡', '🌈'], skyProps: ['☁️', '⛅', '🌈'], color: '#9fa8da' },
+  { key: 'kaleydo', cat: 'dream', name: 'Kaleydoskop', icon: '🔮', desc: 'Her şey renkli desenlerle dönüyor', enter: 'Kaleydoskop! Her şey renkli desenlerle sürekli dönüyor. Kristal kulelerin tepesinde Prizma Taşı var.',
+    ore: 'Prizma Taşı', oreKey: 'prism', oreColor: '#e040fb', price: 55, boss: 'Ayna Yıldızı', bossEmoji: '🌟', bossColor: '#e040fb', ground: false,
+    mob: 'Renk Kelebeği', mobEmoji: '🦋', mobFly: true, sky: ['#7b1fa2', '#00bcd4'], hill: 'rgba(255,255,255,0.15)', base: '#7e57c2', dark: '#5e35b1', wall: '#1a0f3d', label: '#ea80fc',
+    top: 'STONEBRICK', under: 'STONE', build: 'pillars', props: ['💎', '🔷', '🔶'], skyProps: [], color: '#e040fb', mosaic: true, kaleido: true },
+  { key: 'emoji', cat: 'dream', name: 'Emoji', icon: '😀', desc: 'Gülen bloklar, ağlayan bulutlar!', enter: 'Emoji Boyutu! Burada her şeyin bir emoji yüzü var: gülen bloklar, ağlayan bulutlar! 😄',
+    ore: 'Kalp Emojisi Taşı', oreKey: 'heartGem', oreColor: '#ff4081', price: 55, boss: 'Kızgın Emoji', bossEmoji: '😡', bossColor: '#ff5252', ground: false,
+    mob: 'Somurtkan Emoji', mobEmoji: '😒', sky: ['#ffeb3b', '#fff9c4'], hill: 'rgba(255,193,7,0.35)', base: '#ffca28', dark: '#ffa000', wall: '#5d4037', label: '#fff176',
+    top: 'GRASS', under: 'DIRT', build: 'bumps', props: ['😄', '😂', '😍', '🥳', '😎'], skyProps: ['😭', '😴', '🤩'], color: '#ffd54f', faces: true },
+  { key: 'dunyasonu', cat: 'dream', name: 'Dünyanın Sonu', icon: '🌊', desc: 'Okyanus kenardan uzaya dökülüyor', enter: 'Dünyanın Sonu! Dünya burada bitiyor: okyanus kenardan uzaya dökülüyor. Aşağı bakınca yıldızlar görünüyor!',
+    ore: 'Ufuk Kristali', oreKey: 'horizon', oreColor: '#7c4dff', price: 60, boss: 'Ufuk Bekçisi', bossEmoji: '🧙', bossColor: '#311b92', ground: true,
+    mob: 'Kayan Yıldız', mobEmoji: '🌠', mobFly: true, sky: ['#0d47a1', '#1a237e'], hill: 'rgba(0,0,0,0)', base: '#5c6b8a', dark: '#46526c', wall: '#0b1026', label: '#b388ff',
+    top: 'GRASS', under: 'DIRT', build: 'edge', props: ['🌊', '🐚'], skyProps: ['🪐', '🌙'], color: '#7c4dff', space: true },
+  { key: 'jura', cat: 'dream', name: 'Jura Denizi', icon: '🦕', desc: 'Dinozor Diyarı\'nın denizi, antik balıklar', enter: 'Jura Denizi, Dinozor Diyarı\'nın denizi! Dev deniz sürüngenleri ve antik balıklar. Adalar arasında yüz!',
+    ore: 'Ammonit İncisi', oreKey: 'ammonitePearl', oreColor: '#ffccbc', price: 55, boss: 'Mozasaurus', bossEmoji: '🦕', bossColor: '#00695c', ground: false,
+    mob: 'Antik Balık', mobEmoji: '🐡', mobFly: true, sky: ['#ffb74d', '#b2ebf2'], hill: 'rgba(56,142,60,0.4)', base: '#a1887f', dark: '#8d6e63', wall: '#3e2723', label: '#80cbc4',
+    top: 'SAND', under: 'SAND', build: 'sea', props: ['🌴', '🐢', '🦖'], skyProps: ['🦅', '☁️'], color: '#26a69a' },
+  { key: 'kumsaati', cat: 'dream', name: 'Kum Saati', icon: '⏳', desc: 'Dev kum saatinin içi: kum hep akıyor', enter: 'Kum Saati! Dev bir kum saatinin içindesin. Kum yukarıdan akıyor, kum tepelerinin üstünden geç!',
+    ore: 'Zaman Kumu', oreKey: 'timeSand', oreColor: '#ffe082', price: 55, boss: 'Saat Bekçisi', bossEmoji: '⏰', bossColor: '#ffb300', ground: false,
+    mob: 'Kum Çekirgesi', mobEmoji: '🦗', sky: ['#bcaaa4', '#fff8e1'], hill: 'rgba(255,224,130,0.5)', base: '#c9a95c', dark: '#a8893f', wall: '#4e3a1c', label: '#ffe082',
+    top: 'SAND', under: 'SAND', build: 'dunes', props: ['⌛', '⏳'], skyProps: [], color: '#ffca28', hourglass: true },
+  { key: 'balon', cat: 'dream', name: 'Balon', icon: '🎈', desc: 'Her şey şişme! Yükseğe zıplarsın', enter: 'Balon Boyutu! Her şey şişme: şişme köprüler, şişme dağlar. Burada çok yükseğe zıplarsın ve düşmek acıtmaz. İğneli kirpilere dikkat, yoksa patlar! 💥',
+    ore: 'Lastik Elmas', oreKey: 'rubberDiamond', oreColor: '#ff80ab', price: 55, boss: 'Dev Balon', bossEmoji: '🎈', bossColor: '#e91e63', ground: false,
+    mob: 'İğneli Kirpi', mobEmoji: '🦔', sky: ['#f8bbd0', '#e1f5fe'], hill: 'rgba(244,143,177,0.4)', base: '#ef9a9a', dark: '#e57373', wall: '#4a1f2a', label: '#f48fb1',
+    top: 'GRASS', under: 'DIRT', build: 'bumps', props: ['🎈', '🎉', '🎁'], skyProps: ['🎈', '🎈', '☁️'], color: '#f06292' },
+  { key: 'hiz', cat: 'dream', name: 'Hız', icon: '⚡', desc: 'Her şey çok hızlı: koşunca uçuyorsun!', enter: 'HIZ BOYUTU! Burada her şey çok hızlı: koşunca neredeyse uçuyorsun. Ama düşmanlar da çok hızlı!',
+    ore: 'Şimşek Taşı', oreKey: 'boltStone', oreColor: '#ffff00', price: 60, boss: 'Işık Hızı Çitası', bossEmoji: '🐆', bossColor: '#ffc107', ground: true,
+    mob: 'Roket Salyangoz', mobEmoji: '🐌', speed: 230, sky: ['#212121', '#ff6f00'], hill: 'rgba(255,214,0,0.2)', base: '#616161', dark: '#424242', wall: '#1a1a1a', label: '#ffff00',
+    top: 'STONE', under: 'STONE', build: 'track', props: ['⚡', '🏁'], skyProps: [], color: '#ffeb3b', speedLines: true },
+];
+const TOUR = {};
+const TOUR_KEYS = TOUR_LIST.map(d => d.key);
+TOUR_LIST.forEach((d, i) => { d.oreT = 127 + i; T['TOUR_ORE_' + i] = d.oreT; TOUR[d.key] = d; });
+const TOUR_BY_ORE_KEY = {};
+for (const d of TOUR_LIST) TOUR_BY_ORE_KEY[d.oreKey] = d;
+const TOUR_ORE_TILES = {}; // blok numarası -> boyut
+for (const d of TOUR_LIST) TOUR_ORE_TILES[d.oreT] = d;
+const TOUR_SURFACE = 22;           // hepsinin yüzey satırı
+
 // Güneş sistemi: her gezegenin kendine özel madeni var. Bir gezegenin madenini kırmak
 // ve onunla eşya yapmak için bir önceki kademenin kazması/eşyası gerekir.
 const PLANET_SURFACE = 12;          // gezegenlerde yüzey satırı
@@ -191,9 +288,10 @@ const NON_SOLID = new Set([T.AIR, T.LADDER, T.BED, T.WATER, T.LAVA, T.CORAL, T.C
   T.MAYA_GLYPH, T.SUMMIT_FLAG, T.TULIP, T.TUBE]);
 // Gökyüzü olan boyutlar (yukarısı açık hava)
 function skyDim(d) { return d === 'over' || isPlanet(d) || d === 'cloud' || d === 'candy' || d === 'past' || d === 'capital' || d === 'blackhole' || d === 'mirror' || d === 'dream' || d === 'chess' || NEW_ERA_DIMS.includes(d) || SKY_EXTRA_DIMS.includes(d); }
-const SKY_EXTRA_DIMS = ['kapadokya', 'maya', 'tasdevri', 'himalaya', 'venedik', 'lale', 'efsane']; // laboratuvar kapalı bir bina
+const SKY_EXTRA_DIMS = ['kapadokya', 'maya', 'tasdevri', 'himalaya', 'venedik', 'lale', 'efsane', ...TOUR_KEYS]; // laboratuvar kapalı bir bina
 // yeni boyutların yüzey satırı (laboratuvarın gökyüzü yok: her yer duvar)
 const EXTRA_SURFACE = { kapadokya: 26, maya: 24, tasdevri: 16, himalaya: 46, venedik: 22, lale: 16, lab: -1, efsane: 22 };
+for (const k of TOUR_KEYS) EXTRA_SURFACE[k] = TOUR_SURFACE;
 const OCEAN_DEPTH = 10;             // okyanus kaç blok derin
 const CROP_STAGE_TIME = 40;         // buğday her aşamada kaç sn büyür (yağmurda 2 kat hızlı)
 
@@ -255,10 +353,12 @@ const ORES = {
   [T.FORMULA]: { key: 'formula', name: 'Formül Kristali', price: 65, color: '#76ff03' },
   [T.SKY_IRON]: { key: 'skyIron', name: 'Gök Demiri', price: 70, color: '#90a4ae' },
 };
+for (const d of TOUR_LIST) ORES[d.oreT] = { key: d.oreKey, name: d.ore, price: d.price, color: d.oreColor, noDye: true };
 const ORE_BY_KEY = {};
 for (const t in ORES) ORE_BY_KEY[ORES[t].key] = ORES[t];
 const ORE_LIST = [T.EMERALD, T.GOLD, T.DIAMOND, T.DRAGONSTONE, T.PRISMARINE, T.AMBER, T.MAGNET_N, T.MOON_ORE, T.IVORY,
-  T.TUFF, T.JADE, T.FLINT, T.PEAK_CRYSTAL, T.GLASS_PEARL, T.TULIP_GOLD, T.FORMULA, T.SKY_IRON];   // Tüccar'a satılabilenler (Manyetit bir kez sayılır)
+  T.TUFF, T.JADE, T.FLINT, T.PEAK_CRYSTAL, T.GLASS_PEARL, T.TULIP_GOLD, T.FORMULA, T.SKY_IRON,
+  ...TOUR_LIST.map(d => d.oreT)];   // Tüccar'a satılabilenler (Manyetit bir kez sayılır)
 const INV_ORDER = ['emerald', 'gold', 'diamond', 'iron', 'gravel', 'obsidian', 'lapis', 'amethyst',
   'white', 'whiteBar', 'karatas', 'whiteEnd', 'endBlack', 'purpleEnd', 'firework', 'chest', 'wool', 'bed',
   'tnt', 'eggLava', 'eggEnder', 'eggCrystal', 'redstone', 'rocket', 'oxygen', ...PLANET_KEYS,
@@ -269,7 +369,8 @@ const INV_ORDER = ['emerald', 'gold', 'diamond', 'iron', 'gravel', 'obsidian', '
   'fosBone', 'fosAmmonite', 'fosTooth', 'fosSkull', 'antCoin', 'antVase', 'antTablet', 'antMask',
   'flower', 'shell', 'leaf', 'snowCrystal', 'bhOre', 'bhPotion', 'simit', 'robotChip', 'magnetite', 'ironBlock',
   'orichalcum', 'mirrorShard', 'dreamShard', 'pearl', 'marble', 'moonstone', 'ivory',
-  'tuff', 'jade', 'flint', 'peakCrystal', 'glassPearl', 'tulipGold', 'formula', 'skyIron'];
+  'tuff', 'jade', 'flint', 'peakCrystal', 'glassPearl', 'tulipGold', 'formula', 'skyIron',
+  ...TOUR_LIST.map(d => d.oreKey)];
 // Fosiller ve antik eşyalar (fırçayla kazılır), mevsim eşyaları (yüzeyde toplanır): müzede sergilenir
 const FOSSIL_KEYS = ['fosBone', 'fosAmmonite', 'fosTooth', 'fosSkull'];
 const ANCIENT_KEYS = ['antCoin', 'antVase', 'antTablet', 'antMask'];
@@ -341,6 +442,7 @@ const ITEM_INFO = {
   glassPearl: 'Venedik · satılır 40 TL', tulipGold: 'Lale Boyutu · satılır 50 TL', formula: 'Laboratuvar · satılır 65 TL',
   skyIron: 'Efsaneler Boyutu · satılır 70 TL',
 };
+for (const d of TOUR_LIST) ITEM_INFO[d.oreKey] = `${d.name} Boyutu · satılır ${d.price} TL`;
 for (const k of [...FOSSIL_KEYS, ...ANCIENT_KEYS]) ITEM_INFO[k] = 'Müzede sergile';
 for (const k of PLANET_KEYS) ITEM_INFO[k] = PLANETS[k].noTier ? 'Uzaylı tüccara sat' : `${PLANETS[k].name} eşyaları`;
 
@@ -695,6 +797,7 @@ const HARDNESS = {
   [T.CLOUD]: 1, [T.CHOCOLATE]: 2, [T.FROSTING]: 1, [T.CANDY_ORE]: 2, [T.LOLLIPOP]: 1,
   [T.CITY_ORE]: 6,
 };
+for (const d of TOUR_LIST) HARDNESS[d.oreT] = 6;
 const LAYER_HARDNESS = [1, 3, 6, 8];
 // Kırmak için gereken en düşük kazma
 const MIN_PICK = {
@@ -865,7 +968,8 @@ DIMS.venedik = { name: 'Venedik', rows: DIM_ROWS, base: '#8d7b6a', dark: '#6e5e4
 DIMS.lale = { name: 'Lale Bahçeleri', rows: DIM_ROWS, base: '#7a5a3c', dark: '#5e442c', wall: '#2c1e12', bg: '#bbdefb', tint: '5,5,0', fill: T.DIRT, label: '#f06292' };
 DIMS.lab = { name: 'Laboratuvar', rows: DIM_ROWS, base: '#90a4ae', dark: '#78909c', wall: '#1c262b', bg: '#102027', tint: '0,10,10', fill: T.STONE, label: '#76ff03' };
 DIMS.efsane = { name: 'Efsaneler Boyutu', rows: DIM_ROWS, base: '#7b6b5d', dark: '#5e5045', wall: '#241c16', bg: '#4527a0', tint: '15,5,25', fill: T.STONE, label: '#ffb300' };
-const EXTRA_DIMS = ['kapadokya', 'maya', 'tasdevri', 'himalaya', 'venedik', 'lale', 'lab', 'efsane'];
+for (const d of TOUR_LIST) DIMS[d.key] = { name: `${d.name} Boyutu`, rows: DIM_ROWS, base: d.base, dark: d.dark, wall: d.wall, bg: d.sky[1], tint: '0,0,0', fill: T.STONE, label: d.label };
+const EXTRA_DIMS = ['kapadokya', 'maya', 'tasdevri', 'himalaya', 'venedik', 'lale', 'lab', 'efsane', ...TOUR_KEYS];
 const COMPASS_DIMS = ['atlantis', 'mirror', 'dream', 'mariana', 'chess', ...EXTRA_DIMS];
 const WATER_DIMS = ['water', 'atlantis', 'mariana'];
 const DIM_KEYS = ['over', 'nether', 'end', 'purple', 'water', ...PLANET_KEYS, 'cloud', 'candy', 'past', 'capital', ...NEW_ERA_DIMS, 'blackhole', 'atlantis', 'mirror', 'mariana', 'chess', ...EXTRA_DIMS];
@@ -958,6 +1062,13 @@ MOBS.soldier = { name: 'Düşman Asker', hp: 60, dmg: 9, speed: 80, reward: 30, 
 // Mıknatıs Boyutu: paslı golemler, sağ uçta Demir Dev (yerde yürür, arada bir seni kendine çeker)
 MOBS.magnet = { name: 'Paslı Golem', hp: 80, dmg: 14, speed: 75, reward: 35, max: 3, horns: true, shirt: '#8d6e63', legs: '#5d4037', skin: '#a1887f', eye: '#ff5252' };
 BOSSES.magnet = { name: 'Demir Dev', hp: 1600, dmg: 28, color: '#78909c', dark: '#455a64', eye: '#ff5252', shot: '#b0bec5', drop: { key: 'magnetite', n: 25 }, reward: 4000, ground: true };
+// 20 yeni boyutun yaratıkları ve boss'ları (emojiyle çizilir)
+TOUR_LIST.forEach((d, i) => {
+  MOBS[d.key] = { name: d.mob, hp: 65 + i * 2, dmg: 12 + Math.floor(i / 4), speed: d.speed || 95, reward: 30 + i, max: 4, fly: !!d.mobFly, style: 'emoji', emoji: d.mobEmoji,
+    w: 28, h: 28, shirt: d.color, legs: d.color, skin: d.color, eye: '#000000' };
+  BOSSES[d.key] = { name: d.boss, hp: 1900 + i * 40, dmg: 28 + Math.floor(i / 4), color: d.bossColor, dark: shade(d.bossColor, 0.6), eye: '#ffeb3b', shot: d.oreColor,
+    drop: { key: d.oreKey, n: 20 }, reward: 4500 + i * 100, ground: !!d.ground, emoji: d.bossEmoji };
+});
 BOSSES.blackhole = { name: 'Kara Delik Canavarı', hp: 2500, dmg: 34, color: '#000000', dark: '#311b92', eye: '#e040fb', shot: '#b388ff', drop: { key: 'bhOre', n: 30 }, reward: 8000 };
 
 // Renk Masası paleti: bütün madenlerin renkleri
@@ -1007,7 +1118,7 @@ const HOTBAR = [
   { id: 'f16', name: 'F-16 (sağ tık: bin · R: radar ve füze)' },
   { id: 'ironBlock', name: 'Demir Blok (sağ tık: koy · Mıknatıs portalı)' },
   { id: 'bombCar', name: 'Bomba Atış Arabası (sağ tık: bin · sol tık: bomba at)' },
-  { id: 'dimCompass', name: 'Boyut Pusulası (sağ tık: 12 boyuttan birini seç)' },
+  { id: 'dimCompass', name: 'Boyut Pusulası (sağ tık: 33 boyuttan birini seç)' },
   { id: 'weatherMachine', name: 'Hava Kontrol Makinesi (sağ tık: yağmur, kar, fırtına, şimşek)' },
   { id: 'drone', name: 'Drone Kumandası (sağ tık: uçur / yükselt)' },
 ];
@@ -3149,7 +3260,7 @@ function applyFall() {
   p.peakY = p.y;
   // bulut yumuşak: düşmek acıtmaz (Bulut Adaları'nda bulutun içindeki madenlere düşmek de)
   if (dim === 'cloud' || getTile(centerCol(), feetRow() + 1) === T.CLOUD) return;
-  if (dim === 'lale' || (game.labPower && game.labPower.kind === 'jump' && game.labPower.t > 0)) return; // değirmenle uçuş ve zıplama iksiri: düşmek acıtmaz
+  if (dim === 'lale' || dim === 'balon' || (game.labPower && game.labPower.kind === 'jump' && game.labPower.t > 0)) return; // değirmenle uçuş ve zıplama iksiri: düşmek acıtmaz
   if (blocks > SAFE_FALL + 0.2) {
     const dmg = Math.round((blocks - SAFE_FALL) * FALL_DMG * (p.mount ? 0.5 : 1)); // at düşüşü yumuşatır
     if (!hurt(dmg, `${Math.floor(blocks)} blok düştün!`)) say('fall');
@@ -14107,6 +14218,19 @@ const COMPASS_INFO = {
 };
 const COMPASS_ORE_KEY = { atlantis: 'orichalcum', mirror: 'mirrorShard', dream: 'dreamShard', mariana: 'pearl', chess: 'ivory',
   kapadokya: 'tuff', maya: 'jade', tasdevri: 'flint', himalaya: 'peakCrystal', venedik: 'glassPearl', lale: 'tulipGold', lab: 'formula', efsane: 'skyIron' };
+for (const d of TOUR_LIST) {
+  GATE_FEET[d.key] = TOUR_SURFACE - 1;
+  COMPASS_INFO[d.key] = { title: `${d.icon} ${d.name.toLocaleUpperCase('tr-TR')}`, desc: d.desc, ore: d.ore, boss: d.boss, color: d.color };
+  COMPASS_ORE_KEY[d.key] = d.oreKey;
+}
+// pusuladaki sekmeler: her sekmede en çok 15 boyut
+const COMPASS_TABS = [
+  { name: 'KLASİK', dims: ['atlantis', 'mirror', 'dream', 'mariana', 'chess', 'kapadokya', 'maya', 'tasdevri', 'himalaya', 'venedik', 'lale', 'lab', 'efsane'] },
+  { name: '🇹🇷 TÜRKİYE', dims: TOUR_LIST.filter(d => d.cat === 'tr').map(d => d.key) },
+  { name: '🌍 DÜNYA', dims: TOUR_LIST.filter(d => d.cat === 'world').map(d => d.key) },
+  { name: '✨ HAYAL', dims: TOUR_LIST.filter(d => d.cat === 'dream').map(d => d.key) },
+];
+let compassTab = 0;
 // Satranç Boyutu: yüzey 4x4 bloklık dev karelerden bir tahta (2 kare derin), altında taş ve Fildişi;
 // tahtanın üstünde dev satranç taşları (kale, fil, vezir) durur
 const CHESS_SQ = 4;
@@ -14255,7 +14379,8 @@ function generateExtraDim(d) {
   if (!game.dimExtra) game.dimExtra = {};
   const S = EXTRA_SURFACE[d], rnd = n => Math.floor(Math.random() * n);
   let w;
-  if (d === 'kapadokya') {
+  if (TOUR[d]) w = generateTourDim(d, S);
+  else if (d === 'kapadokya') {
     w = extraBase(S, T.FAIRY, T.FAIRY, T.TUFF, 0.05);
     const cities = [40, 96];
     for (let c0 = 18; c0 < COLS - 36; c0 += 8 + rnd(6)) { // peri bacaları: aşağıda kalın, yukarıda ince, tepesinde koyu şapka
@@ -14395,10 +14520,112 @@ function generateExtraDim(d) {
   for (let c = 3; c <= 14; c++) if (!isSolid(extraGet(w, c, GATE_FEET[d] + 1))) extraSet(w, c, GATE_FEET[d] + 1, d === 'lab' ? T.LAB_WALL : d === 'venedik' ? T.VENICE_BRICK : T.STONE);
   return w;
 }
+// ---- 20 yeni boyutun haritaları ----
+// Boss alanı (sağdaki 32 sütun) ve giriş (soldaki 16 sütun) düz kalır. Yapılar ya kırılabilir bloktan
+// ya da altından/üstünden geçilecek biçimde kurulur (eğimler en çok 1 blok: zıplayarak çıkılır).
+function generateTourDim(d, S) {
+  const D = TOUR[d], rnd = n => Math.floor(Math.random() * n);
+  const w = extraBase(S, T[D.top], T[D.under], D.oreT, 0.04);
+  const put = (c, r, t) => extraSet(w, c, r, t), get = (c, r) => extraGet(w, c, r);
+  const X0 = 18, X1 = COLS - 34;
+  const hill = (c0, h, t, cap) => { // 1 blokluk basamaklı tepe
+    for (let c = c0 - h; c <= c0 + h; c++) { const hh = h - Math.abs(c - c0); for (let k = 1; k <= hh; k++) put(c, S - k, k === hh && cap ? cap : t); }
+  };
+  const pool = (a, b, depth, edge) => { // yüzeyde göl / kanal
+    for (let c = a; c <= b; c++) for (let r = S; r < S + depth; r++) put(c, r, T.WATER);
+    for (let c = a; c <= b; c++) put(c, S + depth, Math.random() < 0.12 ? D.oreT : edge);
+  };
+  const X = {};
+  if (D.build === 'lake') { // iki göl; kıyıda kum, dipte cevher
+    for (const [a, b] of [[24, 52], [76, 112]]) { pool(a, b, 6, T.SAND); put(a - 1, S, T.SAND); put(b + 1, S, T.SAND); }
+    for (let c = X0; c < X1; c += 9 + rnd(6)) if (get(c, S) !== T.WATER) hill(c, 1 + rnd(2), T[D.under], T[D.top]);
+  } else if (D.build === 'pillars') { // sütunlar / kristal kuleler; tepelerinde cevher
+    for (let c = X0 + 4; c < X1; c += 9 + rnd(6)) {
+      const h = 3 + rnd(6);
+      for (let k = 1; k <= h; k++) put(c, S - k, T.STONEBRICK);
+      put(c, S - h - 1, D.oreT);
+      if (D.kaleido) { put(c - 1, S - h, T.STONEBRICK); put(c + 1, S - h, T.STONEBRICK); }
+    }
+  } else if (D.build === 'houses') { // ahşap konaklar: kapılardan girilir, üst katta cumba
+    for (let c0 = X0 + 2; c0 < X1 - 12; c0 += 14 + rnd(5)) {
+      const wd = 8 + rnd(3), h = 6 + rnd(2), c1 = c0 + wd;
+      for (let r = S - h; r < S; r++) { put(c0, r, T.SHIPWOOD); put(c1, r, T.SHIPWOOD); }
+      for (let c = c0; c <= c1; c++) { put(c, S - h, T.SHIPWOOD); put(c, S - 4, c === c0 + 2 || c === c0 + 3 ? T.AIR : T.SHIPWOOD); } // tavan ve üst kat
+      for (let r = S - 2; r < S; r++) { put(c0, r, T.AIR); put(c1, r, T.AIR); } // kapılar
+      put(c0 + 2, S - 4, T.LADDER); put(c0 + 2, S - 3, T.LADDER); put(c0 + 2, S - 2, T.LADDER); put(c0 + 2, S - 1, T.LADDER);
+      for (let k = 0; k <= Math.ceil(wd / 2); k++) for (let c = c0 - 1 + k; c <= c1 + 1 - k; c++) put(c, S - h - 1 - k, T.STONEBRICK); // kiremit çatı
+      put(c1 - 1, S - 1, T.HIDDEN_CHEST);
+    }
+  } else if (D.build === 'domes') { // Harran'ın konik kerpiç evleri (tepe gibi, üstünden geçilir)
+    for (let c = X0 + 4; c < X1; c += 8 + rnd(4)) { hill(c, 3 + rnd(2), T.SANDSTONE); put(c, S - 1, T.HIDDEN_CHEST); }
+  } else if (D.build === 'doors') { // Ani: yıkık surlar, her surun altında bir kapı
+    const doors = [];
+    for (let c = X0 + 6; c < X1; c += 10 + rnd(4)) {
+      const h = 5 + rnd(4);
+      for (let r = S - h; r < S; r++) { put(c, r, T.STONEBRICK); put(c + 1, r, T.STONEBRICK); }
+      for (let r = S - 3; r < S; r++) { put(c, r, T.AIR); put(c + 1, r, T.AIR); }
+      if (Math.random() < 0.5) put(c - 3, S - 1, T.STONEBRICK);
+      doors.push(c);
+    }
+    X.doors = doors;
+  } else if (D.build === 'fjord') { // karlı dağlar, aralarında derin fiyortlar
+    for (let c0 = X0 + 2; c0 < X1 - 20; c0 += 30) {
+      hill(c0 + 8, 8 + rnd(4), T.STONE, T.SNOW);
+      const a = c0 + 20, b = Math.min(X1, a + 6 + rnd(4)); pool(a, b, 7, T.STONE);
+      X.water = X.water || []; X.water.push([a, b]);
+    }
+  } else if (D.build === 'trees') { // ova, alçak tepeler (ağaçlar süs olarak çizilir)
+    for (let c = X0 + 4; c < X1; c += 12 + rnd(8)) hill(c, 1 + rnd(3), T[D.under], T[D.top]);
+  } else if (D.build === 'cliffs') { // Petra: pembe kaya dağları, içinden geçen oyma salonlar
+    X.halls = [];
+    for (let c0 = X0 + 14; c0 < X1 - 10; c0 += 34) {
+      hill(c0, 12, T.STONE);
+      for (let c = c0 - 9; c <= c0 + 9; c++) for (let r = S - 4; r < S; r++) put(c, r, T.AIR); // salon (yer seviyesinde, baştan sona)
+      put(c0 - 5, S - 1, T.HIDDEN_CHEST); put(c0 + 5, S - 1, T.HIDDEN_CHEST);
+      X.halls.push(c0);
+    }
+  } else if (D.build === 'canals') { // yüzen pazar: kanallar ve kara parçaları
+    X.water = [];
+    for (let c = X0 + 6; c < X1 - 8; c += 16 + rnd(5)) { const b = c + 6 + rnd(3); pool(c, b, 4, T.DIRT); X.water.push([c, b]); }
+  } else if (D.build === 'glacier') { // buzlu deniz, üstünde yüzen buz parçaları
+    X.water = [[X0, X1]];
+    pool(X0, X1, 6, T.STONE);
+    for (let c = X0; c < X1;) { const len = 4 + rnd(5); for (let k = 0; k < len && c + k < X1; k++) put(c + k, S, k === 0 || k === len - 1 ? T.ICE : T.SNOW); if (Math.random() < 0.4) put(c + 1, S + 1, T.ICE); c += len + 2 + rnd(2); }
+    for (let k = 0; k < 3; k++) put(X1 + k, S, T.SNOW);
+  } else if (D.build === 'factory') { // bulut kuleleri, aralarında bulut köprüleri
+    for (let c = X0 + 4; c < X1; c += 12 + rnd(5)) {
+      const h = 4 + rnd(5);
+      for (let k = 1; k <= h; k++) put(c, S - k, T.CLOUD);
+      for (let k = 1; k <= 4; k++) put(c + k, S - h, T.CLOUD);
+      put(c, S - h - 1, D.oreT);
+    }
+  } else if (D.build === 'edge') { // dünyanın sonu: kıyı, ortada büyük okyanus (kenarı aşağı dökülür)
+    X.water = [[40, 104]];
+    pool(40, 104, 5, T.STONE);
+    for (let c = X0; c < 38; c += 7) hill(c, 1, T.DIRT, T.GRASS);
+  } else if (D.build === 'sea') { // antik deniz, kumlu adacıklar
+    X.water = [];
+    for (let c = X0 + 4; c < X1 - 6; c += 20 + rnd(6)) { const b = c + 10 + rnd(4); pool(c, b, 6, T.SAND); X.water.push([c, b]); }
+  } else if (D.build === 'dunes') { // kum tepeleri
+    for (let c = X0 + 4; c < X1; c += 11 + rnd(6)) hill(c, 2 + rnd(4), T.SAND);
+  } else if (D.build === 'bumps') { // yumuşak tümsekler
+    for (let c = X0 + 4; c < X1; c += 8 + rnd(6)) hill(c, 1 + rnd(3), T[D.under], T[D.top]);
+  } else { // hız pisti: düz yol, arada küçük rampalar
+    for (let c = X0 + 10; c < X1; c += 20 + rnd(10)) { put(c, S - 1, T.STONE); put(c + 1, S - 1, T.STONE); put(c + 1, S - 2, T.STONE); }
+  }
+  game.dimExtra[d] = X;
+  return w;
+}
+// Ani: kapının önünde E → başka bir kapıya ışınlan
+function aniDoorHere() {
+  const X = game.dimExtra && game.dimExtra.ani;
+  if (dim !== 'ani' || !X || !X.doors) return null;
+  return X.doors.find(c => Math.abs(centerCol() - c - 0.5) <= 1.5 && Math.abs(feetRow() - (TOUR_SURFACE - 1)) <= 1) ?? null;
+}
 // ---- güçler: Taş Tekerlek ve laboratuvar iksirleri ----
 function labPow(k) { return !!(game.labPower && game.labPower.kind === k && game.labPower.t > 0); }
-function powerSpeed() { return (game.stoneWheel ? 1.2 : 1) * (labPow('speed') ? 1.6 : 1) * (game.toggRide && dim === 'over' ? 1.5 : 1); } // TOGG: Dünya'da hızlı
-function powerJump() { return labPow('jump') ? 1.5 : 1; }
+function powerSpeed() { return (game.stoneWheel ? 1.2 : 1) * (labPow('speed') ? 1.6 : 1) * (game.toggRide && dim === 'over' ? 1.5 : 1) * (dim === 'hiz' ? 2.4 : 1); } // TOGG: Dünya'da hızlı; Hız Boyutu
+function powerJump() { return (labPow('jump') ? 1.5 : 1) * (dim === 'balon' ? 1.6 : 1); } // Balon Boyutu: her şey şişme
 function bossGroundRow() { const sr = surfaceRow(); return sr >= 0 ? sr : PLANET_SURFACE; }
 // ---- her karede ----
 function updateExtraDims(dt) {
@@ -14477,6 +14704,16 @@ function efsaneInteract() {
 }
 function extraDimInteract() {
   if (efsaneInteract()) return true;
+  const door = aniDoorHere();
+  if (door !== null) {
+    const others = game.dimExtra.ani.doors.filter(c => c !== door), to = others[Math.floor(Math.random() * others.length)];
+    if (to === undefined) return false;
+    player.x = to * TILE + TILE - player.w / 2; player.y = TOUR_SURFACE * TILE - player.h; player.vx = player.vy = 0; player.peakY = player.y;
+    const n = game.dimExtra.ani.doors.indexOf(to) + 1;
+    showMsg(`🚪 Kapıdan geçtin... ${n}. kapıdan çıktın! (Bin Bir Kapılı Şehir)`);
+    beep(500, 0.3, 'sine', 0.05, 300);
+    return true;
+  }
   const g = mayaGlyphHere();
   if (g) {
     const { p, i } = g;
@@ -14514,6 +14751,7 @@ function extraDimHint() {
   if (labMixerHere()) return 'E: iksirleri karıştır, yeni bir güç bul';
   if (efsaneForgeHere()) return `E: körüğe bas, demir dağı erit (${efsaneState().pumps}/${ERGENEKON_PUMPS})`;
   if (sahmeranHere()) return 'E: Şahmeran ile konuş';
+  if (aniDoorHere() !== null) return 'E: kapıdan geç, bakalım hangi kapıdan çıkacaksın!';
   return '';
 }
 // ---- gizli sandık (Venedik köprü altları, Kapadokya yer altı şehri) ----
@@ -14566,6 +14804,40 @@ function drawExtraDecor() {
     text('YER ALTI ŞEHRİ ↓', sc * TILE + 32, (EXTRA_SURFACE.kapadokya - 2) * TILE, 'bold 13px system-ui, sans-serif', '#ffe0b2', 'center');
   if (dim === 'himalaya' && X.himalaya) { const [c, r] = X.himalaya.summit; text('DÜNYANIN ZİRVESİ', c * TILE + 16, (r - 1) * TILE - 4, 'bold 14px system-ui, sans-serif', '#ffffff', 'center'); }
   if (dim === 'efsane' && X.efsane) drawEfsaneDecor(X.efsane, t);
+  if (TOUR[dim]) drawTourDecor(TOUR[dim], X[dim] || {}, t);
+}
+// 20 yeni boyutun süsleri: yerde emojiler, ağaçlar, kayıklar, kapılar, gülen bloklar
+function drawTourDecor(D, X, t) {
+  const S = TOUR_SURFACE, c0 = Math.max(1, Math.floor(cam.x / TILE) - 2), c1 = Math.min(COLS - 2, Math.floor((cam.x + VIEW_W) / TILE) + 2);
+  const groundAt = c => { for (let r = S - 14; r <= S + 1; r++) { const tt = getTile(c, r); if (isSolid(tt) || tt === T.WATER) return r; } return S; };
+  for (let c = c0; c <= c1; c++) {
+    const h = hash(c, 9191), gr = groundAt(c), wet = getTile(c, gr) === T.WATER;
+    if (c < 16 || c > COLS - 30) continue;
+    if (D.tree && !wet && h % 6 === 0) { // ağaçlar: akasya (yayvan) ya da kırmızı akçaağaç
+      const x = c * TILE + 16, y = gr * TILE;
+      ctx.fillStyle = '#5d4037'; ctx.fillRect(x - 4, y - 70, 8, 70);
+      if (D.tree === 'acacia') { ctx.fillStyle = '#558b2f'; ctx.beginPath(); ctx.ellipse(x, y - 76, 52, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#689f38'; ctx.beginPath(); ctx.ellipse(x + 10, y - 84, 34, 9, 0, 0, Math.PI * 2); ctx.fill(); }
+      else { for (const [dx, dy, rr, col] of [[0, -96, 30, '#c62828'], [-22, -78, 24, '#e53935'], [22, -78, 24, '#ef6c00'], [0, -70, 22, '#d84315']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + dx, y + dy, rr, 0, Math.PI * 2); ctx.fill(); } }
+      continue;
+    }
+    if (D.boats && wet && h % 9 === 0) { drawEmoji(D.boats, c * TILE + 16, gr * TILE - 10 + Math.sin(t * 2 + c) * 3, 34); continue; }
+    if (!wet && h % 11 === 0 && D.props.length) drawEmoji(D.props[(h >> 4) % D.props.length], c * TILE + 16, gr * TILE - 14 + (D.key === 'balon' ? Math.sin(t * 3 + c) * 4 : 0), 26);
+    if (D.faces && !wet && getTile(c, gr) !== T.AIR && h % 3 === 0) drawEmoji(['😀', '😊', '🙂', '😄', '😆'][(h >> 3) % 5], c * TILE + 16, (gr + 1) * TILE + 16, 22); // gülen bloklar
+  }
+  if (D.key === 'ani' && X.doors) X.doors.forEach((c, i) => { // kapı kemerleri ve numaraları
+    const x = c * TILE + 32, y = (S - 3) * TILE;
+    if (x < cam.x - 80 || x > cam.x + VIEW_W + 80) return;
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y + 16, 30, Math.PI, 0); ctx.stroke();
+    text(`🚪 ${i + 1}. KAPI · E`, x, y - 22, 'bold 12px system-ui, sans-serif', '#ffe082', 'center');
+  });
+  if (D.key === 'petra' && X.halls) for (const c of X.halls) { // kayaya oyulmuş saray cephesi
+    const x = c * TILE + 16, y = (S - 4) * TILE;
+    if (x < cam.x - 300 || x > cam.x + VIEW_W + 300) continue;
+    ctx.fillStyle = 'rgba(255,205,210,0.55)';
+    for (let k = -3; k <= 3; k++) ctx.fillRect(x + k * 40 - 5, y - 150, 10, 150);
+    ctx.beginPath(); ctx.moveTo(x - 140, y - 150); ctx.lineTo(x, y - 200); ctx.lineTo(x + 140, y - 150); ctx.fill();
+    text('HAZİNE SARAYI', x, y - 160, 'bold 13px Georgia, serif', '#880e4f', 'center');
+  }
 }
 function drawEfsaneDecor(E, t) {
   const S = EXTRA_SURFACE.efsane, [m0, m1, mc] = E.mount;
@@ -14605,7 +14877,63 @@ function drawEfsaneDecor(E, t) {
   text(!E.melted ? '🐺 Ocağa git, dağı erit!' : !E.met ? '🐺 Şahmeran aşağıda!' : '🐺 Tepegöz ileride!', wx, wy - 40, 'bold 11px system-ui, sans-serif', '#eceff1', 'center');
 }
 // ---- gökyüzleri ----
+// emoji çizimi (Windows'ta da renkli çıksın diye emoji yazı tipleri)
+function drawEmoji(e, x, y, size) {
+  ctx.font = `${Math.round(size)}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(e, x, y);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+// 20 yeni boyutun gökyüzü: renk geçişi, uzak tepeler, süzülen emojiler ve boyuta özel efektler
+function drawTourSky(D) {
+  const t = performance.now() / 1000, g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  g.addColorStop(0, D.sky[0]); g.addColorStop(1, D.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const par = (i, gap, k) => ((i * gap - cam.x * k) % (gap * 7) + gap * 7) % (gap * 7) - gap;
+  if (D.space) { // dünyanın sonu: gökyüzü uzaya açılıyor, yıldızlar ve kenardan dökülen şelale
+    for (let i = 0; i < 90; i++) { const h = hash(i, 5151); ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.4 * Math.sin(t * 2 + i)})`; ctx.fillRect(h % VIEW_W, (h >> 10) % VIEW_H, 2, 2); }
+    const fx = par(3, 400, 0.1);
+    const fg = ctx.createLinearGradient(0, VIEW_H * 0.45, 0, VIEW_H);
+    fg.addColorStop(0, 'rgba(79,195,247,0.9)'); fg.addColorStop(1, 'rgba(79,195,247,0)');
+    ctx.fillStyle = fg; ctx.fillRect(fx - 160, VIEW_H * 0.45, 320, VIEW_H * 0.55);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; for (let k = 0; k < 12; k++) ctx.fillRect(fx - 150 + k * 27, VIEW_H * 0.45 + ((t * 120 + k * 37) % (VIEW_H * 0.5)), 3, 14);
+    ctx.fillStyle = '#1565c0'; ctx.fillRect(fx - 170, VIEW_H * 0.42, 340, 10);
+  }
+  if (D.kaleido) { // dönen renkli desen
+    ctx.save(); ctx.translate(VIEW_W / 2, VIEW_H / 2); ctx.rotate(t * 0.2);
+    const cols = ['#e040fb', '#00e5ff', '#ffea00', '#ff4081', '#69f0ae', '#7c4dff'];
+    for (let k = 0; k < 12; k++) { ctx.fillStyle = cols[k % cols.length] + '55'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 640, k * Math.PI / 6, (k + 1) * Math.PI / 6); ctx.fill(); }
+    ctx.rotate(-t * 0.5);
+    for (let k = 0; k < 8; k++) { ctx.fillStyle = cols[(k + 2) % cols.length] + '66'; ctx.beginPath(); ctx.arc(Math.cos(k * Math.PI / 4) * 150, Math.sin(k * Math.PI / 4) * 150, 40, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  if (D.speedLines) { // hız çizgileri
+    ctx.fillStyle = 'rgba(255,235,59,0.5)';
+    for (let i = 0; i < 26; i++) { const h = hash(i, 3131), y = h % VIEW_H, len = 60 + h % 120; ctx.fillRect(VIEW_W - ((t * (900 + h % 600) + h) % (VIEW_W + len)), y, len, 2); }
+  }
+  if (D.hourglass) { // dev kum saatinin camı ve yukarıdan akan kum
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(40, 0); ctx.lineTo(VIEW_W / 2 - 30, VIEW_H * 0.45); ctx.lineTo(VIEW_W / 2 - 30, VIEW_H * 0.55); ctx.lineTo(40, VIEW_H);
+    ctx.moveTo(VIEW_W - 40, 0); ctx.lineTo(VIEW_W / 2 + 30, VIEW_H * 0.45); ctx.lineTo(VIEW_W / 2 + 30, VIEW_H * 0.55); ctx.lineTo(VIEW_W - 40, VIEW_H); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,213,79,0.85)'; ctx.fillRect(VIEW_W / 2 - 4, 0, 8, VIEW_H);
+    for (let k = 0; k < 30; k++) { const h = hash(k, 6161); ctx.fillRect(VIEW_W / 2 - 10 + h % 20, (t * 200 + h) % VIEW_H, 2, 2); }
+  }
+  if (D.kilimanjaro) { // arkada karlı Kilimanjaro
+    const kx = par(2, 600, 0.05);
+    ctx.fillStyle = 'rgba(93,64,55,0.55)'; ctx.beginPath(); ctx.moveTo(kx - 320, VIEW_H * 0.75); ctx.lineTo(kx - 60, VIEW_H * 0.3); ctx.lineTo(kx + 60, VIEW_H * 0.3); ctx.lineTo(kx + 320, VIEW_H * 0.75); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.moveTo(kx - 100, VIEW_H * 0.37); ctx.lineTo(kx - 60, VIEW_H * 0.3); ctx.lineTo(kx + 60, VIEW_H * 0.3); ctx.lineTo(kx + 100, VIEW_H * 0.37); ctx.lineTo(kx + 40, VIEW_H * 0.35); ctx.lineTo(kx, VIEW_H * 0.38); ctx.lineTo(kx - 40, VIEW_H * 0.35); ctx.fill();
+  }
+  ctx.fillStyle = D.hill; // uzak tepeler
+  for (let i = 0; i < 9; i++) { const x = par(i, 170, 0.15); ctx.beginPath(); ctx.ellipse(x, VIEW_H * 0.8, 130, 70 + (i * 23) % 50, 0, Math.PI, 0); ctx.fill(); }
+  D.skyProps.forEach((e, i) => { // süzülen emojiler
+    for (let k = 0; k < 2; k++) {
+      const n = i * 2 + k, x = ((n * 310 + t * (12 + n * 4) - cam.x * 0.2) % 1300 + 1300) % 1300 - 170, y = 50 + (n * 71) % 170 + Math.sin(t + n) * 8;
+      drawEmoji(e, x, y, 30 + (n % 3) * 8);
+    }
+  });
+}
 function drawExtraSky() {
+  if (TOUR[dim]) { drawTourSky(TOUR[dim]); return; }
   const t = performance.now() / 1000, g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
   const sky = { kapadokya: ['#ff8a65', '#ffe0b2'], maya: ['#4caf50', '#dcedc8'], tasdevri: ['#ff7043', '#ffccbc'], himalaya: ['#42a5f5', '#e3f2fd'],
     venedik: ['#ffa726', '#fff3e0'], lale: ['#29b6f6', '#e1f5fe'], lab: ['#102027', '#263238'], efsane: ['#311b92', '#ff8a65'] }[dim];
@@ -14670,7 +14998,13 @@ function drawExtraSky() {
 // ---- yaratıklar ----
 function drawExtraMob(z, m) {
   const cx = z.x + z.w / 2, feet = z.y + z.h, f = z.facing || 1, t = performance.now() / 200 + z.x, fl = z.flash > 0;
-  if (m.style === 'bat') {
+  if (m.style === 'emoji') { // 20 yeni boyutun yaratıkları: zıplayan emoji (emojiler sola bakar, yöne göre çevrilir)
+    const bob = m.fly ? Math.sin(t) * 3 : -Math.abs(Math.sin(t * 1.5)) * 3;
+    ctx.save(); ctx.translate(cx, z.y + z.h / 2 + bob); if (f > 0) ctx.scale(-1, 1);
+    drawEmoji(m.emoji, 0, 0, 30);
+    ctx.restore();
+    if (fl) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.arc(cx, z.y + z.h / 2, 16, 0, Math.PI * 2); ctx.fill(); }
+  } else if (m.style === 'bat') {
     const y = z.y + z.h / 2, wing = Math.sin(t * 2) * 8;
     ctx.fillStyle = fl ? '#fff' : m.skin;
     ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx - 18, y - 6 - wing); ctx.lineTo(cx - 10, y + 2); ctx.lineTo(cx - 16, y + 6 - wing / 2); ctx.closePath(); ctx.fill();
@@ -14728,6 +15062,18 @@ function drawExtraBoss(b, def) {
   const cx = b.x + b.w / 2, feet = b.y + b.h, top = b.y, t = performance.now() / 400, fl = b.flash > 0;
   const col = fl ? '#ffffff' : def.color, dark = fl ? '#ffffff' : def.dark;
   const eyes = (y, gap = 10, s = 5) => { ctx.fillStyle = def.eye; ctx.fillRect(cx - gap - s / 2, y, s, s); ctx.fillRect(cx + gap - s / 2, y, s, s); };
+  if (def.emoji) { // 20 yeni boyutun boss'ları: dev emoji, arkasında renkli hale, başında taç
+    const size = Math.max(b.w, b.h) * 1.15, cy = b.y + b.h / 2 + Math.sin(t * 2) * 4, dir = player.x < cx ? 1 : -1;
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, size * 0.75);
+    g.addColorStop(0, def.color + 'aa'); g.addColorStop(1, def.color + '00');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, size * 0.75, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(dir, 1); drawEmoji(def.emoji, 0, 0, size); ctx.restore();
+    ctx.fillStyle = '#ffd54f'; const ty = cy - size * 0.55; // taç
+    ctx.beginPath(); ctx.moveTo(cx - 16, ty); ctx.lineTo(cx - 16, ty - 12); ctx.lineTo(cx - 8, ty - 5); ctx.lineTo(cx, ty - 15); ctx.lineTo(cx + 8, ty - 5); ctx.lineTo(cx + 16, ty - 12); ctx.lineTo(cx + 16, ty); ctx.fill();
+    if (fl) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(cx, cy, size * 0.5, 0, Math.PI * 2); ctx.fill(); }
+    text(def.name, cx, ty - 22, 'bold 13px system-ui, sans-serif', '#ffffff', 'center');
+    return;
+  }
   if (dim === 'kapadokya') { // Peri Bacası Golemi: koni gövde, koyu şapka, taş kollar
     ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(cx - 40, feet); ctx.lineTo(cx - 18, top + 22); ctx.lineTo(cx + 18, top + 22); ctx.lineTo(cx + 40, feet); ctx.fill();
     ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(cx, top + 20, 30, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx, top + 10, 14, 10, 0, 0, Math.PI * 2); ctx.fill();
@@ -15004,7 +15350,8 @@ function travelCompass(d) {
     lab: 'LABORATUVAR! İksir masalarında E: iksirleri karıştır, yeni bir güç bul. Merdivenlerle katlar arasında dolaş. Profesör Robot sağ uçta!',
     efsane: 'EFSANELER BOYUTU! 🐺 Bozkurt sana yolu gösterecek: önce Ergenekon\'un demir dağını erit, sonra yer altında Şahmeran\'ı bul. Tepegöz sağ uçta!',
   };
-  showMsg(msgs[d]);
+  showMsg(TOUR[d] ? `${TOUR[d].icon} ${TOUR[d].enter} Cevher: ${TOUR[d].ore}. ${TOUR[d].boss} sağ uçta!` : msgs[d]);
+  if (TOUR[d]) { game.stats.visited = game.stats.visited || {}; game.stats.visited[d] = true; }
   beep(200, 0.8, 'sine', 0.06, 500);
   save();
 }
@@ -15037,8 +15384,10 @@ function drawDimCompass() {
   text('🧭 BOYUT PUSULASI', x + 24, y + 38, 'bold 22px system-ui, sans-serif', '#d1c4e9');
   text('Bir boyut seç, GİT. Dönmek için o boyutun girişindeki DÖNÜŞ KAPISI\'nda E.', x + 24, y + 62, '13px system-ui, sans-serif', '#b39ddb');
   closeButton(x + w - 44, y + 14, () => { overlay = null; });
+  COMPASS_TABS.forEach((tb, i) => uiButton(x + 330 + i * 116, y + 16, 110, 30, tb.name, () => { compassTab = i; },
+    { bg: i === compassTab ? '#7e57c2' : '#2d1f52', font: 'bold 12px system-ui, sans-serif' }));
   // 5 sütun x 3 sıra: 15 boyut sığar, kartlar telefonda da dokunarak seçilir
-  COMPASS_DIMS.forEach((d, i) => {
+  COMPASS_TABS[compassTab].dims.forEach((d, i) => {
     const info = COMPASS_INFO[d], cw = 157, ch = 118, bx = x + 20 + (i % 5) * (cw + 8), by = y + 74 + Math.floor(i / 5) * (ch + 8);
     const f = '11px system-ui, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(bx, by, cw, ch, 10); ctx.fill();
@@ -23864,6 +24213,7 @@ function drawRealItem(key, x, y, s) {
       ctx.fillStyle = EXTRA_COLORS[key]; ctx.beginPath(); ctx.arc(x, y + s * 0.3, s * 0.3, 0, Math.PI * 2); ctx.fill(); return true;
     }
   }
+  if (TOUR_BY_ORE_KEY[key]) { const col = TOUR_BY_ORE_KEY[key].oreColor; facetGem(x, y, s, shade(col, 1.25), col, shade(col, 0.65)); return true; } // 20 yeni boyutun cevherleri
   if (PLANET_KEYS.includes(key)) { rockChunk(x, y, s, PLANETS[key].oreColor, shade(PLANETS[key].oreColor, 0.7)); return true; } // gezegen madeni: renkli kaya
   return false;
 }
@@ -24125,6 +24475,13 @@ function portalSwirl(x, y, c, r, base, line) {
 function drawTile(t, x, y, c, r) {
   const h = hash(c, r);
   const [base, dark] = tileColors(r);
+  const tour = TOUR_ORE_TILES[t];
+  if (tour) { block(x, y, base, dark, h); oreGems(x, y, h, tour.oreColor); return; } // 20 yeni boyutun cevherleri
+  if (t === T.STONEBRICK && TOUR[dim] && TOUR[dim].mosaic) { // Zeugma ve Kaleydoskop: renkli mozaik taşlar
+    const pal = TOUR[dim].kaleido ? ['#e040fb', '#00e5ff', '#ffea00', '#ff4081', '#69f0ae', '#7c4dff'] : ['#d84315', '#f9a825', '#efebe9', '#5d4037', '#00897b', '#c62828'];
+    for (let k = 0; k < 16; k++) { ctx.fillStyle = pal[(h >> (k % 12)) % pal.length]; ctx.fillRect(x + (k % 4) * 8, y + Math.floor(k / 4) * 8, 7, 7); }
+    return;
+  }
   switch (t) {
     case T.GRASS:
     case T.SNOW: {
