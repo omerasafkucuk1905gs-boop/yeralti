@@ -6737,7 +6737,7 @@ const DIFFICULTY = { kolay: { name: 'KOLAY', dmg: 0.5, desc: 'Yaratıklar yarı 
 let settings = (() => { try { return Object.assign({ sfx: 0.8, music: 0.8, difficulty: 'normal' }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) { return { sfx: 0.8, music: 0.8, difficulty: 'normal' }; } })();
 let sfxGain = null, musicGain = null;
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* sadece bu oturum */ } applyVolumes(); }
-function applyVolumes() { if (sfxGain) sfxGain.gain.value = settings.sfx; if (musicGain) musicGain.gain.value = settings.music; }
+function applyVolumes() { if (sfxGain) sfxGain.gain.value = settings.sfx; if (musicGain) musicGain.gain.value = settings.music; if (bgSong) bgSong.volume = Math.max(0, Math.min(1, settings.music)); }
 function sfxOut() { if (!sfxGain && audio) { sfxGain = audio.createGain(); sfxGain.connect(audio.destination); applyVolumes(); } return sfxGain || audio.destination; }
 function musicOut() { if (!musicGain && audio) { musicGain = audio.createGain(); musicGain.connect(audio.destination); applyVolumes(); } return musicGain || audio.destination; }
 function difficultyDmg() { return (DIFFICULTY[settings.difficulty] || DIFFICULTY.normal).dmg; }
@@ -17753,11 +17753,28 @@ function playNote(freq, at, dur, type, vol) {
   o.start(at);
   o.stop(at + dur + 0.05);
 }
+// oyunun şarkısı "Yeraltı Macerası": her yerde döngüde çalar. Dosya açılmazsa her diyarın nota müziği çalar.
+const BG_SONG_SRC = 'muzik/yeralti-macerasi.mp3';
+let bgSong = null, bgSongOk = true;
+function ensureBgSong() {
+  if (bgSong || !bgSongOk) return bgSong;
+  bgSong = new Audio(BG_SONG_SRC);
+  bgSong.loop = true;
+  bgSong.onerror = () => { bgSongOk = false; bgSong = null; };
+  return bgSong;
+}
 function updateMusic() {
-  if (!musicOn || !audio || audio.state !== 'running' || state !== 'playing' || !world) return;
-  if (overlay === 'cinema' && cinema.seated) return; // film oynarken müzik susar
-  if (overlay === 'daha17') return;                   // dizi izlerken de
-  if (overlay === 'ending') return;                   // finalde marş çalar
+  const quiet = !musicOn || !audio || audio.state !== 'running' || state !== 'playing' || !world
+    || (overlay === 'cinema' && cinema.seated) // film oynarken müzik susar
+    || overlay === 'daha17'                     // dizi izlerken de
+    || overlay === 'ending';                    // finalde marş çalar
+  const song = quiet ? bgSong : ensureBgSong();
+  if (song) {
+    if (quiet) { if (!song.paused) song.pause(); }
+    else { song.volume = Math.max(0, Math.min(1, settings.music)); if (song.paused) song.play().catch(() => {}); }
+    return;
+  }
+  if (quiet) return;
   const key = musicTrack(), m = MUSIC[key];
   const now = audio.currentTime;
   if (key !== musicKey) { musicKey = key; musicStep = 0; musicNext = now + 0.1; }
@@ -17774,7 +17791,7 @@ function toggleMusic() {
   musicOn = !musicOn;
   musicKey = '';
   try { localStorage.setItem(MUSIC_KEY, musicOn ? '1' : '0'); } catch (e) { /* kayıt yoksa sadece bu oturum */ }
-  showMsg(musicOn ? 'Müzik açık (Ö: kapat). Her diyarın kendi müziği var!' : 'Müzik kapalı (Ö: aç).');
+  showMsg(musicOn ? (bgSongOk ? 'Müzik açık (Ö: kapat). 🎵 Yeraltı Macerası çalıyor!' : 'Müzik açık (Ö: kapat). Her diyarın kendi müziği var!') : 'Müzik kapalı (Ö: aç).');
 }
 
 // ---- şehirdeki binaların içi ----
@@ -23460,7 +23477,8 @@ function saveClip() {
 
 // ===================== Güncelleme =====================
 function update(dt) {
-  if (anmaTick(dt)) return;      // 10 Kasım 09.05: saygı duruşu, oyun durur
+  if (anmaTick(dt)) { if (bgSong) bgSong.pause(); return; } // 10 Kasım 09.05: saygı duruşu, oyun durur
+  updateMusic();                 // menüde ve duraklatınca şarkı da durur
   if (state === 'setup') return; // isim / cihaz soruluyor
   if (state === 'menu') {
     if (pressed.has('Enter') || pressed.has('Space')) {
@@ -23487,7 +23505,6 @@ function update(dt) {
   updateEffects(dt);
   updateLeague(dt); // lig her yerde işler (menüler, şehir açıkken de)
   if (pressed.has('KeyÖ')) toggleMusic();
-  updateMusic();    // her diyarın kendi müziği
   if (sleepT > 0) { updateSleep(dt); return; }
   if (launchT > 0) { updateLaunch(dt); return; }
   if (metroRide) { mouse.down = false; updateMetroRide(dt); return; }
