@@ -4465,6 +4465,7 @@ function drawDroneHud() {
 }
 // sağ tıkla açılan panel: model, pil, kargo, UÇUR ve YÜKSELT
 function drawDronePanel() {
+  if (!game.drone) { overlay = null; return; } // drone yoksa panel açılmaz
   dimScreen();
   const D = game.drone, m = droneModel(), next = DRONE_MODELS[D.level + 1], w = 560, h = 330, x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2;
   ctx.fillStyle = '#102027'; roundRect(x, y, w, h, 14); ctx.fill();
@@ -13439,8 +13440,9 @@ function updateFoos(G, dt) {
   if (keys.has('KeyS') || keys.has('ArrowDown')) G.my += dt * 0.9;
   G.my = Math.max(-0.22, Math.min(0.22, G.my));
   // rakip: topa en yakın adamını hizalar
-  const want = Math.max(-0.22, Math.min(0.22, (G.by - 0.5) - [-0.28, 0, 0.28].reduce((b, m) => Math.abs(G.by - 0.5 - m) < Math.abs(G.by - 0.5 - b) ? m : b, 0) * (G.bx < 0.62 ? 1 : 0)));
-  G.ai += Math.sign(want - G.ai) * Math.min(Math.abs(want - G.ai), dt * 0.55);
+  // rakip insan gibi: her vuruşta biraz yanılır, biraz geç tepki verir (yoksa hiç gol yenmez)
+  const want = Math.max(-0.22, Math.min(0.22, (G.by - 0.5) - [-0.28, 0, 0.28].reduce((b, m) => Math.abs(G.by - 0.5 - m) < Math.abs(G.by - 0.5 - b) ? m : b, 0) * (G.bx < 0.62 ? 1 : 0) + (G.aiErr || 0)));
+  G.ai += Math.sign(want - G.ai) * Math.min(Math.abs(want - G.ai), dt * 0.42);
   if (G.wait > 0) { G.wait -= dt; if (G.wait <= 0) { G.vx = (Math.random() < 0.5 ? -1 : 1) * 0.35; G.vy = (Math.random() - 0.5) * 0.5; } return; }
   G.bx += G.vx * dt; G.by += G.vy * dt;
   if (G.by < 0.04 || G.by > 0.96) { G.vy = -G.vy; G.by = Math.max(0.04, Math.min(0.96, G.by)); }
@@ -13450,6 +13452,7 @@ function updateFoos(G, dt) {
       const my = 0.5 + m + off;
       if (Math.abs(G.bx - R.x) < 0.025 && Math.abs(G.by - my) < 0.055 && Math.sign(G.vx || -dir) !== dir) {
         G.vx = dir * (0.55 + Math.random() * 0.35); G.vy = (G.by - my) * 9 + (Math.random() - 0.5) * 0.3;
+        if (R.team === 'gs') G.aiErr = (Math.random() - 0.5) * 0.22; // sen vurunca rakip şaşırır
         beep(R.team === 'gs' ? 520 : 380, 0.04, 'square', 0.03);
       }
     }
@@ -13929,7 +13932,102 @@ function driveCar(c) {
   showMsg(`🚗 ${M.name} ile yola çıktın! W/S git, A/D dön. 🚶 İN ile park et.`); beep(300, 0.2, 'sawtooth', 0.04, 200);
 }
 // 2B araba çizimi (kartlar için)
-function drawCarIcon(M, x, y, s, col) {
+// ---- gerçek araba fotoğrafları (Wikimedia Commons, serbest lisanslı): araba/<model>-yan.jpg ve -arka.jpg ----
+const CAR_CREDITS = [ // [model, yan/arka, fotoğrafçı, lisans] — araba/KAYNAKLAR.txt
+  ['3008', 'yan', 'Alexander-93', 'CC BY-SA 4.0'],
+  ['audia4', 'yan', 'Alexander-93', 'CC BY-SA 4.0'],
+  ['bmw3', 'arka', 'Vauxford', 'CC BY-SA 4.0'],
+  ['bmw3', 'yan', 'Vauxford', 'CC BY-SA 4.0'],
+  ['cbr', 'yan', 'Brett Levin from Parkland, USA', 'CC BY 2.0'],
+  ['cessna', 'yan', 'FlugKerl2', 'CC BY-SA 3.0'],
+  ['civic', 'arka', 'Mr.choppers', 'CC BY-SA 3.0'],
+  ['civic', 'yan', 'Elise240SX', 'CC BY-SA 4.0'],
+  ['clio', 'yan', 'M 93', 'CC BY-SA 3.0 de'],
+  ['corolla', 'yan', 'EurovisionNim', 'CC BY-SA 4.0'],
+  ['corsa', 'yan', 'Alexander Migl', 'CC BY-SA 4.0'],
+  ['devrim', 'yan', 'Makalp', 'Public domain'],
+  ['doblo', 'arka', 'M 93', 'CC BY-SA 3.0'],
+  ['doblo', 'yan', 'TuRbO_J from Adelaide, Australia', 'CC BY 2.0'],
+  ['duster', 'yan', 'M 93', 'CC BY-SA 3.0 de'],
+  ['egea', 'yan', 'Alexander Migl', 'CC BY-SA 4.0'],
+  ['f8', 'yan', 'Sam N', 'CC BY-SA 4.0'],
+  ['focus', 'arka', 'Vauxford', 'CC BY-SA 4.0'],
+  ['focus', 'yan', 'Vauxford', 'CC BY-SA 4.0'],
+  ['g650', 'yan', 'Rob Hodgkins', 'CC BY-SA 2.0'],
+  ['golf', 'arka', 'Vauxford', 'CC BY-SA 4.0'],
+  ['golf', 'yan', 'Vauxford', 'CC BY-SA 4.0'],
+  ['huracan', 'arka', 'MrWalkr', 'CC BY-SA 4.0'],
+  ['huracan', 'yan', 'MrWalkr', 'CC BY-SA 4.0'],
+  ['i20', 'yan', 'M 93', 'CC BY-SA 3.0 de'],
+  ['mercc', 'yan', 'Alexander Migl', 'CC BY-SA 4.0'],
+  ['modely', 'arka', 'LuvsMG481', 'CC BY-SA 4.0'],
+  ['modely', 'yan', 'M 93', 'CC BY-SA 3.0 de'],
+  ['murat131', 'arka', 'Mr.choppers', 'CC BY-SA 3.0'],
+  ['murat131', 'yan', 'davocano', 'CC BY 2.0'],
+  ['octavia', 'yan', 'Mike-fiesta', 'CC BY-SA 4.0'],
+  ['p911', 'arka', 'Vauxford', 'CC BY-SA 4.0'],
+  ['p911', 'yan', 'Alexander Migl', 'CC BY-SA 4.0'],
+  ['qashqai', 'yan', 'Alexander-93', 'CC BY-SA 4.0'],
+  ['r44', 'yan', 'D. Miller', 'CC BY 2.0'],
+  ['rangerover', 'arka', 'Vauxford', 'CC BY-SA 4.0'],
+  ['rangerover', 'yan', 'Vauxford', 'CC BY-SA 4.0'],
+  ['sahin', 'arka', 'Mr.choppers', 'CC BY-SA 3.0'],
+  ['sahin', 'yan', 'Khutuck', 'Public domain'],
+  ['sportage', 'yan', 'LuvsMG481', 'CC BY-SA 4.0'],
+  ['transit', 'yan', 'Vauxford', 'CC BY-SA 4.0'],
+  ['vespa', 'yan', 'AVMOTO', 'CC BY-SA 4.0'],
+  ['xc90', 'arka', 'Mr.choppers', 'CC BY-SA 3.0'],
+  ['xc90', 'yan', 'M 93', 'CC BY-SA 3.0 de'],
+];
+const CAR_IMG = {};
+function carImg(id, kind) {
+  const k = `${id}-${kind}`;
+  if (!CAR_IMG[k]) { const im = new Image(); CAR_IMG[k] = im; im.onerror = () => { im.bad = true; }; im.src = `araba/${k}.jpg`; }
+  const im = CAR_IMG[k];
+  return im.complete && im.naturalWidth && !im.bad ? im : null;
+}
+function drawPhotoCover(im, x, y, w, h, r = 8) { // fotoğrafı kutuya sığdır (taşan kenarlar kesilir)
+  const ia = im.naturalWidth / im.naturalHeight, ba = w / h;
+  let sw = im.naturalWidth, sh = im.naturalHeight, sx = 0, sy = 0;
+  if (ia > ba) { sw = sh * ba; sx = (im.naturalWidth - sw) / 2; } else { sh = sw / ba; sy = (im.naturalHeight - sh) * 0.55; }
+  ctx.save(); roundRect(x, y, w, h, r); ctx.clip();
+  ctx.drawImage(im, sx, sy, sw, sh, x, y, w, h);
+  ctx.restore();
+}
+// sürerken: arabanın arkadan fotoğrafı, kenarları yumuşakça kaybolur
+const carSoftCache = {};
+function carSoftImg(im, key) {
+  if (carSoftCache[key]) return carSoftCache[key];
+  const cv = document.createElement('canvas'), W = 420, H = Math.round(W * im.naturalHeight / im.naturalWidth);
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.drawImage(im, 0, 0, W, H);
+  g.globalCompositeOperation = 'destination-in'; // arabanın çevresindeki arka plan elips biçiminde silinir
+  g.save(); g.translate(W / 2, H * 0.56); g.scale(W * 0.47, H * 0.4);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.72, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill(); g.restore();
+  carSoftCache[key] = cv;
+  return cv;
+}
+function drawMyCarPhoto(C) {
+  const c = city.mycar && activeCar(); if (!c || city.riding) return false;
+  const im = carImg(c.m, 'arka') || carImg(c.m, 'yan');
+  if (!im) return false;
+  const p = toCam(C, city.x, 0, city.z);
+  if (p[2] < 1) return true;
+  const s = CITY_F / p[2], gx = VIEW_W / 2 + CITY_F * p[0] / p[2], gy = VIEW_H / 2 - CITY_F * p[1] / p[2];
+  const soft = carSoftImg(im, `${c.m}-${im === CAR_IMG[`${c.m}-arka`] ? 'arka' : 'yan'}`), w = s * 9, h = w * soft.height / soft.width;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(gx, gy, w * 0.42, w * 0.06, 0, 0, Math.PI * 2); ctx.fill(); // gölge
+  ctx.drawImage(soft, gx - w / 2, gy - h * 0.82, w, h);
+  return true;
+}
+function drawCarIcon(M, x, y, s, col, w, h) {
+  const im = carImg(M.id, 'yan');
+  if (im) { const W = w || 150 * s, H = h || 44 * s; drawPhotoCover(im, x - W / 2, y - H / 2 - 2, W, H); return; }
+  drawCarIconArt(M, x, y, s, col);
+}
+function drawCarIconArt(M, x, y, s, col) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   if (M.kind === 'plane') { ctx.fillStyle = col; ctx.fillRect(-30, -4, 60, 8); ctx.fillRect(-6, -22, 10, 44); ctx.fillRect(22, -12, 6, 10); ctx.fillStyle = '#81d4fa'; ctx.fillRect(18, -3, 8, 4); }
   else if (M.kind === 'heli') { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, 18, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(14, -3, 20, 4); ctx.fillStyle = '#424242'; ctx.fillRect(-26, -14, 52, 2); ctx.fillRect(-1, -14, 2, 6); ctx.fillStyle = '#81d4fa'; ctx.fillRect(-14, -5, 9, 7); }
@@ -13947,7 +14045,7 @@ function drawCarIcon(M, x, y, s, col) {
 function drawGaleri() {
   const { x, y } = cityRoom(920, 510, '🚗 OTO GALERİ · BAYİLER VE 2. EL PAZARI', '#90caf9', '#0d1b2a');
   const G = ensureCars(); refreshMarket();
-  [['bayi', '🏭 0 KM BAYİ'], ['ikinci', '🔄 2. EL İLANLAR'], ['ilan', `📢 İLANLARIM (${G.listings.length})`], ['garaj', `🔑 GARAJIM (${G.list.length})`]].forEach(([k, l], i) =>
+  [['bayi', '🏭 0 KM BAYİ'], ['ikinci', '🔄 2. EL İLANLAR'], ['ilan', `📢 İLANLARIM (${G.listings.length})`], ['garaj', `🔑 GARAJIM (${G.list.length})`], ['foto', '📷 FOTOĞRAFLAR']].forEach(([k, l], i) =>
     uiButton(x + 24 + i * 176, y + 50, 168, 30, l, () => { galeriUI.tab = k; galeriUI.page = 0; galeriUI.offer = null; }, { bg: galeriUI.tab === k ? '#1565c0' : '#37474f', font: 'bold 12px system-ui, sans-serif' }));
   const top = y + 92, f = '11px system-ui, sans-serif';
   if (galeriUI.tab === 'bayi') {
@@ -13990,7 +14088,7 @@ function drawGaleri() {
       const c = G.list.find(k => k.uid === L.uid); if (!c) return;
       const by = top + 8 + i * 96, v = carValue(c);
       ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(x + 24, by, 872, 88, 10); ctx.fill();
-      drawCarIcon(carModel(c), x + 74, by + 40, 0.9, CAR_COLORS[c.col]);
+      drawCarIcon(carModel(c), x + 74, by + 44, 0.9, CAR_COLORS[c.col], 96, 64);
       text(`${carModel(c).name} · ilan fiyatı ${fmtMoney(L.price)} TL · piyasa değeri ~${fmtMoney(v)} TL`, x + 124, by + 22, 'bold 13px system-ui, sans-serif', '#fff');
       if (!L.offers.length) text('Teklif bekleniyor... (fiyat piyasa değerine yakınsa alıcılar daha çabuk gelir)', x + 124, by + 44, f, '#90a4ae');
       L.offers.forEach((o, k) => {
@@ -14005,6 +14103,14 @@ function drawGaleri() {
       });
       uiButton(x + 806, by + 8, 84, 24, 'İLANI KALDIR', () => { G.listings = G.listings.filter(l => l !== L); }, { bg: '#b71c1c', font: '10px system-ui, sans-serif' });
     });
+  } else if (galeriUI.tab === 'foto') { // fotoğraf kaynakları (lisans gereği fotoğrafçıların adı yazılır)
+    text('Araba fotoğrafları Wikimedia Commons\'tan, serbest lisanslarla (CC BY, CC BY-SA, kamu malı) kullanılmıştır. Teşekkürler!', x + 24, top + 12, '12px system-ui, sans-serif', '#b3e5fc');
+    CAR_CREDITS.forEach(([id, kind, author, lic], i) => {
+      const M = CAR_BY[id]; if (!M) return;
+      const col = Math.floor(i / 24), row = i % 24;
+      text(fitText(`${M.name} (${kind}): ${author || 'bilinmiyor'} · ${lic}`, '10px system-ui, sans-serif', 430), x + 24 + col * 440, top + 30 + row * 15.5, '10px system-ui, sans-serif', '#eceff1');
+    });
+    if (!CAR_CREDITS.length) text('Fotoğraf yok.', x + 24, top + 40, '12px system-ui, sans-serif', '#b0bec5');
   } else drawMyGarage(x, top, G, true);
 }
 // garaj: arabaların, kilit, kamera, kasko, polis, tamir, ilan
@@ -15079,6 +15185,7 @@ function drawMissiles() {
   }
 }
 function drawRadar() {
+  if (typeof radar === 'undefined' || !radar || !isFinite(radar.c0) || !isFinite(radar.r0)) { overlay = null; return; } // radar sadece F-16'dayken
   dimScreen();
   const w = 900, h = 500, x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2;
   ctx.fillStyle = '#0a1f0f'; roundRect(x, y, w, h, 14); ctx.fill();
@@ -15094,6 +15201,7 @@ function drawRadar() {
   for (let k = 0; k <= 6; k++) { ctx.beginPath(); ctx.moveTo(mx, my + mh * k / 6); ctx.lineTo(mx + mw, my + mh * k / 6); ctx.stroke(); }
   // oyuncu (uçak) ve dönen tarama çizgisi
   const px = mx + (player.x / TILE - radar.c0) * S, py = my + (player.y / TILE - radar.r0) * S, a = performance.now() / 600;
+  if (!isFinite(px) || !isFinite(py)) { overlay = null; return; } // F-16 dışında radar açılmaz
   ctx.save(); ctx.beginPath(); ctx.rect(mx, my, mw, mh); ctx.clip();
   const sg = ctx.createRadialGradient(px, py, 0, px, py, 400);
   sg.addColorStop(0, 'rgba(105,240,174,0.35)'); sg.addColorStop(1, 'rgba(105,240,174,0)');
@@ -18891,6 +18999,7 @@ function toggleNews() {
   toggleOverlay('news');
 }
 function drawNews() {
+  if (!game.news) { overlay = null; showMsg('Gazete henüz basılmadı, sabahı bekle.'); return; }
   dimScreen();
   const n = game.news;
   const w = 700, h = 470, x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2;
@@ -21348,7 +21457,7 @@ function drawCity3D() {
   for (const w of city.walkers) { box(C, faces, w.x, w.z, 1.4, 1.4, 2.6, w.color); box(C, faces, w.x, w.z, 1.2, 1.2, 1.2, '#f1c27d', 2.6); }
   if (city.car && city.car.bus) { const c = city.car; drawVehicle(C, faces, c.x, c.z, Math.abs(Math.cos(c.yaw)) > Math.abs(Math.sin(c.yaw)), 'bus', '#fbc02d'); }
   else if (city.car) { const c = city.car; box(C, faces, c.x, c.z, 5, 5, 2.2, '#212121', 0.6); box(C, faces, c.x, c.z, 3.6, 3.6, 1.6, '#90caf9', 2.8); }
-  if (!city.riding && city.mycar && activeCar()) drawMyCarBoxes(C, faces); // galeriden aldığın araba
+  if (!city.riding && city.mycar && activeCar()) { if (!carImg(activeCar().m, 'arka') && !carImg(activeCar().m, 'yan')) drawMyCarBoxes(C, faces); } // galeriden aldığın araba (fotoğrafı yoksa kutularla)
   else if (!city.riding && city.togg && game.togg) { /* TOGG: kutularla değil, sonra arkadan resim olarak çizilir (drawToggRear) */ }
   else if (!city.riding) { // oyuncu
     const look = playerLook(1);
@@ -21361,6 +21470,7 @@ function drawCity3D() {
   faces.sort((a, b) => b.depth - a.depth);
   for (const f of faces) { cityPoly(C, f.v, f.color); if (f.tex && f.depth < 150) cityFaceTex(C, f, nf); } // yakın duvarlarda blok deseni ve pencereler
   if (!city.riding && city.togg && game.togg && !city.mycar) drawToggRear(C); // kamera hep arkada: TOGG T10X'in arkası
+  drawMyCarPhoto(C); // kendi arabanın gerçek fotoğrafı (arkadan)
   bossMuseumLabels(C); citySnowOverlay(horizon); // müzedeki heykellerin emojileri, yağan kar
   if (nf > 0) { ctx.fillStyle = `rgba(8,12,40,${nf * 0.45})`; ctx.fillRect(0, horizon, VIEW_W, VIEW_H - horizon); } // gece karanlığı
   // bina adları
@@ -21997,6 +22107,7 @@ function drawHospital() {
   ctx.fillStyle = '#e53935'; ctx.fillRect(x + 585, y + 120, 30, 10); ctx.fillRect(x + 595, y + 110, 10, 30);
 }
 function drawRepair() {
+  if (!HOUSES[city.repairH]) { overlay = 'city3d'; return; }
   const h = city.repairH, dmg = (game.burned && game.burned[h]) || 0;
   const { x, y } = cityRoom(620, 360, `🔨 EV TAMİRİ · ${HOUSES[h].name}`, '#ffb74d', '#21170e');
   if (dmg <= 0) { text('Ev tertemiz, tamir gerekmiyor! 🏠', x + 24, y + 90, lfont(17), '#69f0ae'); return; }
@@ -27979,6 +28090,7 @@ function drawPlanetSite() {
 }
 
 function drawAlienShop() {
+  if (!PLANETS[dim]) { overlay = null; return; } // uzaylı tüccar sadece gezegenlerde
   dimScreen();
   const p = PLANETS[dim];
   const w = 560, h = 300;
