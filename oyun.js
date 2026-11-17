@@ -12265,6 +12265,8 @@ const HOME_DECOR = [
   { id: 'clock', name: 'Duvar Saati', price: 50, w: 32, h: 32, wall: true, color: '#eceff1' },
   { id: 'window', name: 'Pencere', price: 90, w: 70, h: 60, wall: true, color: '#81d4fa' },
   { id: 'nazar', name: 'Nazar Boncuğu', price: 100, w: 28, h: 40, wall: true, color: '#1e88e5' },
+  { id: 'chair', name: 'Sandalye', price: 40, w: 30, h: 50, color: '#8d6e63' },
+  { id: 'maket', name: '3B Şehir Maketi (trenli)', price: 600, w: 120, h: 50, color: '#7cb342' },
 ];
 // evlerden birinde nazar boncuğu asılı mı (madende göçük ve gaz daha az olur)
 function hasNazar() { return Object.values(game.homes || {}).some(h => h.items && h.items.some(i => i.id === 'nazar')); }
@@ -12288,12 +12290,15 @@ const HOME_SONGS = [
   { name: 'Daha Dün Annemizin', notes: [0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4] },
   { name: 'Neşeye Övgü', notes: [2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 2, 1, 1] },
 ];
-const home = { house: 0, tab: 'salon', sel: null, erase: false, inst: 'piano', hits: {}, song: -1, pos: 0, paint: null, color: 1, editing: -1 };
+const home = { house: 0, tab: 'salon', sel: null, erase: false, inst: 'piano', hits: {}, song: -1, pos: 0, paint: null, color: 1, editing: -1,
+  yaw: -0.62, rot: 0, moving: null, hover: null, trainA: 0, lastT: 0, px: 6.5, pz: 5.5, face: 0, walk: 0 };
 function ensureHomes() {
   if (!game.homes) game.homes = {};
   if (!Array.isArray(game.paintings)) game.paintings = [];
   if (!game.homes[home.house]) game.homes[home.house] = { items: [] };
-  return game.homes[home.house];
+  const h = game.homes[home.house];
+  if (!h.m3) homeMigrate(h); // eski 2B odadaki eşyalar 3B odaya taşınır
+  return h;
 }
 function enterHome(i) {
   home.house = i; home.tab = 'salon'; home.sel = null; home.erase = false; home.song = -1; home.pos = 0;
@@ -12343,6 +12348,10 @@ function playInstrument(i, black) {
   }
 }
 function updateHome() {
+  const now = performance.now(), dt = Math.min(0.05, home.lastT ? (now - home.lastT) / 1000 : 0);
+  home.lastT = now;
+  if (!game.elecCut) home.trainA += dt * 0.9; // maketteki tren elektrik varken döner
+  if (home.tab === 'salon') { updateHomeSalon(dt); return; }
   if (home.tab !== 'music') return;
   if (home.inst === 'drums') { DRUMS.forEach((d, i) => { if (pressed.has(d.key)) playInstrument(i); }); return; }
   PIANO_KEYS.forEach((k, i) => { if (pressed.has(k.key)) playInstrument(i, false); });
@@ -12350,26 +12359,418 @@ function updateHome() {
 }
 // ---- salon: eşya yerleştir / kaldır ----
 function homeRoomRect(x, y) { return { rx: x + 20, ry: y + 92, rw: 610, rh: 360 }; }
-function placeHomeItem(rx, ry, rw, rh) {
-  const h = ensureHomes(), floor = rh - 34;
-  if (!home.sel) { showMsg('Sağdaki listeden bir eşya ya da tablo seç, sonra odaya tıkla.'); return; }
+// ===================== 3B SALON =====================
+// Oda 10 x 8 karedir, duvarlar 4 birim yüksek. Kamera odanın çevresinde döner (oyuncak ev gibi: kameraya
+// yakın duvarlar gizlenir). Yer eşyaları karelere, duvar eşyaları duvar şeridine konur. Karakterin odada yürür.
+const ROOM_W = 10, ROOM_D = 8, ROOM_H = 4;
+const HOME3D = { // fw x fd: yerde kapladığı kareler · ww: duvarda kaç kare genişlik, y0-y1: duvardaki yüksekliği
+  sofa: { fw: 3, fd: 1 }, table: { fw: 2, fd: 1 }, lamp: { fw: 1, fd: 1 }, plant: { fw: 1, fd: 1 }, shelf: { fw: 2, fd: 1 },
+  bed: { fw: 2, fd: 3 }, fishtank: { fw: 2, fd: 1 }, rug: { fw: 3, fd: 2 }, chair: { fw: 1, fd: 1 }, maket: { fw: 3, fd: 2 },
+  tv: { ww: 2, y0: 1.3, y1: 2.4 }, clock: { ww: 1, y0: 2.5, y1: 3.3 }, window: { ww: 2, y0: 1.3, y1: 2.9 },
+  nazar: { ww: 1, y0: 1.7, y1: 2.5 }, painting: { ww: 2, y0: 1.4, y1: 2.6 },
+};
+function homeIsWall(id) { return !!(HOME3D[id] && HOME3D[id].ww); }
+function homeFoot(id, gx, gz, rot) {
+  const s = HOME3D[id] || { fw: 1, fd: 1 }, w = rot % 2 ? s.fd : s.fw, d = rot % 2 ? s.fw : s.fd;
+  return { x0: gx, z0: gz, x1: gx + w, z1: gz + d };
+}
+function boxHit(a, b) { return a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1; }
+function homeFits(h, id, gx, gz, rot, skip) {
+  const f = homeFoot(id, gx, gz, rot);
+  if (f.x0 < 0 || f.z0 < 0 || f.x1 > ROOM_W || f.z1 > ROOM_D) return false;
+  const rug = id === 'rug';
+  return !h.items.some(o => o !== skip && o.gx !== undefined && (o.id === 'rug') === rug && boxHit(f, homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
+}
+function wallLen(side) { return side === 'l' || side === 'r' ? ROOM_D : ROOM_W; }
+function homeWallFits(h, id, side, u, skip) {
+  const ww = HOME3D[id].ww;
+  if (u < 0 || u + ww > wallLen(side)) return false;
+  return !h.items.some(o => o !== skip && o.side === side && u < o.u + HOME3D[o.id].ww && o.u < u + ww);
+}
+function homeMigrate(h) {
+  h.m3 = true;
+  const keep = [];
+  for (const it of h.items) {
+    const n = { id: it.id, p: it.p };
+    h.items = keep;
+    if (homeIsWall(it.id)) {
+      let ok = false;
+      for (const side of ['b', 'l', 'r']) for (let u = 0; !ok && u <= wallLen(side) - HOME3D[it.id].ww; u++) if (homeWallFits(h, it.id, side, u)) { n.side = side; n.u = u; ok = true; }
+      if (ok) keep.push(n);
+    } else if (HOME3D[it.id]) {
+      let ok = false;
+      for (let gz = 0; !ok && gz < ROOM_D; gz++) for (let gx = 0; !ok && gx < ROOM_W; gx++) if (homeFits(h, it.id, gx, gz, 0)) { n.gx = gx; n.gz = gz; n.rot = 0; ok = true; }
+      if (ok) keep.push(n);
+    }
+  }
+  h.items = keep;
+}
+// ---- kamera ve çizim ----
+let HV = { cx: 0, cy: 0, f: 380 };
+function homeCam() {
+  const a = home.yaw, R = 13.5, p = 0.62;
+  return { x: ROOM_W / 2 - Math.sin(a) * R, z: ROOM_D / 2 + Math.cos(a) * R, y: 10, sin: Math.sin(a), cos: Math.cos(a), sp: Math.sin(p), cp: Math.cos(p) };
+}
+function homeScreen(C, x, y, z) { const p = toCam(C, x, y, z); return p[2] < CITY_NEAR ? null : [HV.cx + HV.f * p[0] / p[2], HV.cy - HV.f * p[1] / p[2]]; }
+function homePoly(C, world, fill, stroke) {
+  const pts = clipNear(world.map(([x, y, z]) => toCam(C, x, y, z)));
+  if (pts.length < 3) return;
+  ctx.beginPath();
+  pts.forEach(([x, y, z], i) => { const sx = HV.cx + HV.f * x / z, sy = HV.cy - HV.f * y / z; if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+function inQuad(px, py, q) { // q: ekrandaki dışbükey dörtgen
+  if (q.some(p => !p)) return false;
+  let sgn = 0;
+  for (let i = 0; i < q.length; i++) {
+    const a = q[i], b = q[(i + 1) % q.length], c = (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]);
+    if (c !== 0) { if (sgn && Math.sign(c) !== sgn) return false; sgn = Math.sign(c); }
+  }
+  return true;
+}
+function wallVisible(C, side) { return side === 'b' ? C.z > 0 : side === 'f' ? C.z < ROOM_D : side === 'l' ? C.x > 0 : C.x < ROOM_W; }
+// duvardaki bir noktanın dünya koordinatı: u duvar boyunca, d duvardan uzaklık
+function wallPt(side, u, y, d) {
+  return side === 'b' ? [u, y, d] : side === 'f' ? [u, y, ROOM_D - d] : side === 'l' ? [d, y, u] : [ROOM_W - d, y, u];
+}
+function wallBox(C, faces, side, u0, u1, y0, y1, d0, d1, col) {
+  const a = wallPt(side, u0, y0, d0), b = wallPt(side, u1, y0, d1);
+  boxFaces(C, faces, Math.min(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[2], b[2]), y0, y1, col);
+}
+// fare hangi kareye / duvar şeridine denk geliyor
+function homePick(C) {
+  for (const side of ['b', 'l', 'r', 'f']) {
+    if (!wallVisible(C, side)) continue;
+    for (let u = 0; u < wallLen(side); u++) {
+      const q = [wallPt(side, u, 3.2, 0.02), wallPt(side, u + 1, 3.2, 0.02), wallPt(side, u + 1, 0.9, 0.02), wallPt(side, u, 0.9, 0.02)].map(p => homeScreen(C, ...p));
+      if (inQuad(mouse.x, mouse.y, q)) return { side, u };
+    }
+  }
+  for (let gz = 0; gz < ROOM_D; gz++) for (let gx = 0; gx < ROOM_W; gx++) {
+    const q = [[gx, 0, gz], [gx + 1, 0, gz], [gx + 1, 0, gz + 1], [gx, 0, gz + 1]].map(p => homeScreen(C, ...p));
+    if (inQuad(mouse.x, mouse.y, q)) return { gx, gz };
+  }
+  return null;
+}
+function homeItemAt(h, pk) {
+  if (!pk) return null;
+  if (pk.side) return h.items.find(o => o.side === pk.side && pk.u >= o.u && pk.u < o.u + HOME3D[o.id].ww) || null;
+  const cell = { x0: pk.gx, z0: pk.gz, x1: pk.gx + 1, z1: pk.gz + 1 }, on = h.items.filter(o => o.gx !== undefined && boxHit(cell, homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
+  return on.find(o => o.id !== 'rug') || on[0] || null;
+}
+// ---- odaya tıklama: koy, taşı, sil ----
+function homeClick(C) {
+  const h = ensureHomes(), pk = homePick(C);
+  if (!pk) return;
+  if (home.erase) { const it = homeItemAt(h, pk); if (it) removeHomeItem(h.items.indexOf(it)); return; }
+  if (home.moving) { // taşınan eşyayı yeni yerine koy
+    const it = home.moving;
+    if (homeIsWall(it.id)) {
+      if (!pk.side) { showMsg('Bu eşya duvara asılır: bir duvara tıkla.'); return; }
+      const u = Math.min(pk.u, wallLen(pk.side) - HOME3D[it.id].ww);
+      if (!homeWallFits(h, it.id, pk.side, u, it)) { showMsg('Orada yer yok.'); sadSound(); return; }
+      it.side = pk.side; it.u = u;
+    } else {
+      if (pk.side) { showMsg('Yere tıkla.'); return; }
+      if (!homeFits(h, it.id, pk.gx, pk.gz, home.rot, it)) { showMsg('Oraya sığmıyor! Başka kareye koy ya da R ile çevir.'); sadSound(); return; }
+      it.gx = pk.gx; it.gz = pk.gz; it.rot = home.rot;
+    }
+    home.moving = null; beep(400, 0.08, 'triangle', 0.05); save();
+    return;
+  }
+  if (!home.sel) { // seçili bir şey yoksa: tıklanan eşyayı taşımaya başla
+    const it = homeItemAt(h, pk);
+    if (it) { home.moving = it; home.rot = it.rot || 0; showMsg(`${homeItemName(it)} elinde: yeni yerine tıkla (R: çevir).`); beep(600, 0.06, 'triangle', 0.04); }
+    else showMsg('Sağdaki listeden bir eşya seç, sonra odaya tıkla. Bir eşyayı taşımak için üstüne tıkla.');
+    return;
+  }
   if (h.items.length >= HOME_MAX_ITEMS) { showMsg(`Oda dolu! En fazla ${HOME_MAX_ITEMS} eşya. Silgiyle yer aç.`); sadSound(); return; }
-  let item;
-  if (home.sel.painting !== undefined) {
-    if (!game.paintings[home.sel.painting]) return;
-    item = { id: 'painting', p: home.sel.painting, w: 72, h: 50, wall: true };
+  const id = home.sel.painting !== undefined ? 'painting' : home.sel.id, n = { id };
+  if (id === 'painting') { if (!game.paintings[home.sel.painting]) return; n.p = home.sel.painting; }
+  if (homeIsWall(id)) {
+    if (!pk.side) { showMsg('Bu eşya duvara asılır: bir duvara tıkla.'); return; }
+    n.side = pk.side; n.u = Math.min(pk.u, wallLen(pk.side) - HOME3D[id].ww);
+    if (!homeWallFits(h, id, n.side, n.u)) { showMsg('Duvarda orada yer yok.'); sadSound(); return; }
   } else {
-    const d = HOME_DECOR.find(k => k.id === home.sel.id);
+    if (pk.side) { showMsg('Bu eşya yere konur: yere tıkla.'); return; }
+    n.gx = pk.gx; n.gz = pk.gz; n.rot = home.rot;
+    if (!homeFits(h, id, n.gx, n.gz, n.rot)) { showMsg('Oraya sığmıyor! Başka kareye koy ya da R ile çevir.'); sadSound(); return; }
+    const f = homeFoot(id, n.gx, n.gz, n.rot);
+    if (id !== 'rug' && home.px > f.x0 && home.px < f.x1 && home.pz > f.z0 && home.pz < f.z1) { showMsg('Karakterin orada duruyor, biraz kenara çekil.'); return; }
+  }
+  if (id !== 'painting') {
+    const d = HOME_DECOR.find(k => k.id === id);
     if (d.id === 'bed' && game.inv.bed > 0) { game.inv.bed--; showMsg('Çantandaki yatağı koydun. Gece UYU düğmesiyle uyu.'); } // yaptığın yatak parasız konur
     else if (!pay(d.price, 'Mobilyacı')) return;
-    item = { id: d.id, w: d.w, h: d.h, wall: d.wall, rug: d.rug };
+    if (id === 'maket') showMsg('🚂 Şehir maketi kuruldu! Elektrik oldukça tren raylarda döner.');
   }
-  const lx = Math.max(4, Math.min(rw - item.w - 4, mouse.x - rx - item.w / 2));
-  const ly = item.wall ? Math.max(14, Math.min(floor - item.h - 24, mouse.y - ry - item.h / 2)) : item.rug ? floor - 4 : floor - item.h;
-  h.items.push({ id: item.id, p: item.p, x: Math.round(lx), y: Math.round(ly) });
-  if (!item.wall) h.items.sort((a, b) => (a.id === 'rug' ? -1 : 0) - (b.id === 'rug' ? -1 : 0)); // halı hep en altta
+  h.items.push(n);
   beep(400, 0.08, 'triangle', 0.05);
   save();
+}
+function homeItemName(it) { return it.id === 'painting' ? 'Tablo' : (HOME_DECOR.find(d => d.id === it.id) || { name: 'Eşya' }).name; }
+// ---- karakter: odada W A S D / oklarla yürür, eşyaların içinden geçmez ----
+function updateHomeSalon(dt) {
+  if (pressed.has('KeyR')) { home.rot = (home.rot + 1) % 4; beep(500, 0.05, 'triangle', 0.04); }
+  if (pressed.has('KeyQ')) home.yaw -= 0.35;
+  if (pressed.has('KeyE')) home.yaw += 0.35;
+  let ix = 0, iz = 0;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) iz -= 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) iz += 1;
+  if (!ix && !iz) { home.walk = 0; return; }
+  // tuşlar ekrana göre: ileri = kameradan uzağa
+  const s = Math.sin(home.yaw), c = Math.cos(home.yaw), l = Math.hypot(ix, iz);
+  const dx = (ix * c - iz * s) / l, dz = (ix * s + iz * c) / l, sp = 3.2 * dt, h = ensureHomes();
+  const free = (x, z) => x > 0.3 && x < ROOM_W - 0.3 && z > 0.3 && z < ROOM_D - 0.3 &&
+    !h.items.some(o => o.gx !== undefined && o.id !== 'rug' && (f => x > f.x0 - 0.2 && x < f.x1 + 0.2 && z > f.z0 - 0.2 && z < f.z1 + 0.2)(homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
+  if (free(home.px + dx * sp, home.pz)) home.px += dx * sp;
+  if (free(home.px, home.pz + dz * sp)) home.pz += dz * sp;
+  home.face = Math.atan2(dx, dz); home.walk += dt * 9;
+}
+// tablonun küçük resmi (duvara gerilerek çizilir)
+const paintCanvasCache = new Map();
+function paintingCanvas(px) {
+  let cv = paintCanvasCache.get(px);
+  if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = PAINT_W; cv.height = PAINT_H;
+  const g = cv.getContext('2d');
+  for (let i = 0; i < PAINT_W * PAINT_H; i++) { g.fillStyle = PAINT_COLORS[px.charCodeAt(i) - 48] || '#fff'; g.fillRect(i % PAINT_W, Math.floor(i / PAINT_W), 1, 1); }
+  if (paintCanvasCache.size > 30) paintCanvasCache.clear();
+  paintCanvasCache.set(px, cv);
+  return cv;
+}
+// bir yer eşyasını kutulara çevirir (yerel koordinat: lz = 0 eşyanın arka yüzü)
+function homeItemFaces(C, faces, it, power, t) {
+  const s = HOME3D[it.id], rot = it.rot || 0, f = homeFoot(it.id, it.gx, it.gz, rot), W = s.fw, D = s.fd;
+  const T = (lx, lz) => rot === 0 ? [f.x0 + lx, f.z0 + lz] : rot === 1 ? [f.x0 + lz, f.z0 + W - lx] : rot === 2 ? [f.x0 + W - lx, f.z0 + D - lz] : [f.x0 + D - lz, f.z0 + lx];
+  const B = (lx0, lz0, lx1, lz1, y0, y1, col) => { const a = T(lx0, lz0), b = T(lx1, lz1); boxFaces(C, faces, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), y0, y1, col); };
+  switch (it.id) {
+    case 'sofa':
+      B(0.05, 0.15, 2.95, 0.95, 0, 0.45, '#eceff1'); B(0.05, 0.05, 2.95, 0.32, 0, 1.0, '#e0e0e0');
+      B(0.05, 0.1, 0.35, 0.95, 0, 0.72, '#a1452c'); B(2.65, 0.1, 2.95, 0.95, 0, 0.72, '#a1452c');
+      B(0.45, 0.35, 1.45, 0.9, 0.45, 0.58, '#f5f5f5'); B(1.55, 0.35, 2.55, 0.9, 0.45, 0.58, '#f5f5f5');
+      break;
+    case 'table':
+      for (const [a, b] of [[0.1, 0.15], [1.8, 0.15], [0.1, 0.75], [1.8, 0.75]]) B(a, b, a + 0.1, b + 0.1, 0, 0.72, '#6d4c41');
+      B(0.05, 0.1, 1.95, 0.9, 0.72, 0.8, '#a1887f'); B(0.9, 0.42, 1.1, 0.58, 0.8, 1.05, '#ef5350');
+      break;
+    case 'chair':
+      for (const [a, b] of [[0.22, 0.22], [0.7, 0.22], [0.22, 0.7], [0.7, 0.7]]) B(a, b, a + 0.08, b + 0.08, 0, 0.45, '#5d4037');
+      B(0.2, 0.2, 0.8, 0.8, 0.45, 0.52, '#8d6e63'); B(0.2, 0.18, 0.8, 0.26, 0.52, 1.25, '#795548');
+      break;
+    case 'lamp':
+      B(0.3, 0.3, 0.7, 0.7, 0, 0.06, '#5d4037'); B(0.46, 0.46, 0.54, 0.54, 0.06, 1.6, '#5d4037');
+      B(0.25, 0.25, 0.75, 0.75, 1.55, 1.95, power ? '#fff59d' : '#bcaa7a');
+      break;
+    case 'plant':
+      B(0.3, 0.3, 0.7, 0.7, 0, 0.35, '#d84315'); B(0.22, 0.22, 0.78, 0.78, 0.35, 0.85, '#43a047');
+      B(0.34, 0.34, 0.66, 0.66, 0.85, 1.15, '#66bb6a'); B(0.45, 0.45, 0.55, 0.55, 1.15, 1.27, '#f06292');
+      break;
+    case 'shelf':
+      B(0, 0.05, 2, 0.6, 0, 2.2, '#8d6e63');
+      for (let k = 0; k < 4; k++) for (let b = 0; b < 6; b++) B(0.1 + b * 0.3, 0.55, 0.36 + b * 0.3, 0.64, 0.15 + k * 0.52, 0.5 + k * 0.52 - (b % 3) * 0.04, PAINT_COLORS[(b + k * 3) % 8 + 2]);
+      break;
+    case 'bed':
+      B(0, 0, 2, 3, 0, 0.32, '#6d4c41'); B(0, 0, 2, 0.15, 0, 1.1, '#4e342e');
+      B(0.08, 0.15, 1.92, 2.92, 0.32, 0.55, '#fafafa'); B(0.05, 1.1, 1.95, 2.95, 0.55, 0.62, '#1e88e5');
+      B(0.2, 0.25, 0.9, 0.75, 0.55, 0.72, '#ffffff'); B(1.1, 0.25, 1.8, 0.75, 0.55, 0.72, '#ffffff');
+      break;
+    case 'fishtank': {
+      B(0.05, 0.1, 1.95, 0.9, 0, 0.7, '#455a64');
+      for (let k = 0; k < 3; k++) { const fx = 0.25 + ((t * 0.3 + k * 0.45) % 1.4); B(fx, 0.4, fx + 0.14, 0.5, 0.95 + k * 0.15, 1.03 + k * 0.15, ['#ff7043', '#ffeb3b', '#e91e63'][k]); }
+      const n = faces.length; B(0.1, 0.15, 1.9, 0.85, 0.7, 1.45, '#4fc3f7');
+      for (let i = n; i < faces.length; i++) faces[i].color = 'rgba(79,195,247,0.38)'; // cam
+      break;
+    }
+    case 'maket': drawMaketFaces(C, faces, B, power, t); break;
+  }
+  if (it.id === 'lamp' && power) { const a = T(0.5, 0.5); return { glow: [a[0], 1.75, a[1]] }; }
+  if (it.id === 'maket') { const a = T(1.5, 1); return { label: [a[0], 1.55, a[1]] }; }
+  return null;
+}
+// 3B şehrin maketi: masa, yeşil zemin, şehrin binaları küçültülmüş, çevresinde oval ray ve tren
+let maketPlaces = null;
+function drawMaketFaces(C, faces, B, power, t) {
+  for (const [a, b] of [[0.1, 0.1], [2.8, 0.1], [0.1, 1.8], [2.8, 1.8]]) B(a, b, a + 0.1, b + 0.1, 0, 0.65, '#4e342e');
+  B(0, 0, 3, 2, 0.65, 0.75, '#6d4c41');
+  B(0.06, 0.06, 2.94, 1.94, 0.75, 0.78, '#8bc34a');
+  if (!maketPlaces) maketPlaces = CITY_PLACES.filter(p => !p.flat && p.w && p.d && Math.abs(p.x) <= 200 && Math.abs(p.z) <= 230);
+  for (const p of maketPlaces) {
+    const cx = 1.5 + p.x / 200 * 0.95, cz = 1 + p.z / 230 * 0.56, w = Math.max(0.03, p.w / 200 * 0.95), d = Math.max(0.03, p.d / 230 * 0.56);
+    B(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, 0.78, 0.8 + Math.min(0.32, (p.h || 6) * 0.011), p.color || '#90a4ae');
+  }
+  // ray: oval, traversler
+  const RX = 1.32, RZ = 0.82, N = 36, y = 0.785;
+  for (let k = 0; k < N; k++) {
+    const a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2;
+    const P = (a, r) => [1.5 + Math.cos(a) * RX * r, 1 + Math.sin(a) * RZ * r];
+    const q = [P(a0, 0.95), P(a1, 0.95), P(a1, 1.05), P(a0, 1.05)];
+    B(Math.min(...q.map(v => v[0])), Math.min(...q.map(v => v[1])), Math.max(...q.map(v => v[0])), Math.max(...q.map(v => v[1])), y, y + 0.012, '#5d4037');
+  }
+  // tren: lokomotif ve iki vagon
+  const A = home.trainA;
+  ['#c62828', '#1e88e5', '#fdd835'].forEach((col, k) => {
+    const a = A - k * 0.24, x = 1.5 + Math.cos(a) * RX, z = 1 + Math.sin(a) * RZ;
+    B(x - 0.07, z - 0.07, x + 0.07, z + 0.07, y + 0.012, y + 0.12, col);
+    if (k === 0) { B(x - 0.02, z - 0.02, x + 0.02, z + 0.02, y + 0.12, y + 0.18, '#212121'); if (power) B(x - 0.03, z - 0.03, x + 0.03, z + 0.03, y + 0.08, y + 0.11, '#ffeb3b'); }
+  });
+}
+function drawHomeSalon(x, y, H, hd) {
+  const { rx, ry, rw, rh } = homeRoomRect(x, y), t = performance.now() / 1000, power = !game.elecCut, night = isNight();
+  HV = { cx: rx + rw / 2, cy: ry + rh / 2 + 4, f: 510 };
+  const C = homeCam();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(rx, ry, rw, rh); ctx.clip();
+  const bg = ctx.createLinearGradient(0, ry, 0, ry + rh); // arka plan: mavi
+  bg.addColorStop(0, '#1565c0'); bg.addColorStop(1, '#0d47a1');
+  ctx.fillStyle = bg; ctx.fillRect(rx, ry, rw, rh);
+  // parke zemin (açık ahşap şeritler)
+  for (let gz = 0; gz < ROOM_D; gz++) for (let k = 0; k < ROOM_W * 2; k++) {
+    const h = hash(k, gz + 40);
+    homePoly(C, [[k / 2, 0, gz], [k / 2 + 0.5, 0, gz], [k / 2 + 0.5, 0, gz + 1], [k / 2, 0, gz + 1]], ['#e6b980', '#dcae73', '#e9bf88'][h % 3], 'rgba(120,80,40,0.25)');
+  }
+  // duvarlar: kameraya yakın olanlar gizlenir (oyuncak ev görünümü); kalın beyaz duvar
+  const wf = [], wallCol = mixColor(H.roof, '#ffffff', 0.88);
+  if (wallVisible(C, 'b')) boxFaces(C, wf, -0.25, -0.25, ROOM_W + 0.25, 0, 0, ROOM_H, wallCol);
+  if (wallVisible(C, 'f')) boxFaces(C, wf, -0.25, ROOM_D, ROOM_W + 0.25, ROOM_D + 0.25, 0, ROOM_H, wallCol);
+  if (wallVisible(C, 'l')) boxFaces(C, wf, -0.25, 0, 0, ROOM_D, 0, ROOM_H, wallCol);
+  if (wallVisible(C, 'r')) boxFaces(C, wf, ROOM_W, 0, ROOM_W + 0.25, ROOM_D, 0, ROOM_H, wallCol);
+  wf.sort((a, b) => b.depth - a.depth).forEach(f => homePoly(C, f.v, f.color, 'rgba(0,0,0,0.12)'));
+  // süpürgelik
+  for (const side of ['b', 'l', 'r', 'f']) if (wallVisible(C, side)) { const L = wallLen(side); homePoly(C, [wallPt(side, 0, 0, 0.01), wallPt(side, L, 0, 0.01), wallPt(side, L, 0.18, 0.01), wallPt(side, 0, 0.18, 0.01)], '#8d6e63'); }
+  // halılar (yerde, her şeyin altında)
+  for (const it of hd.items) if (it.id === 'rug' && it.gx !== undefined) {
+    const f = homeFoot('rug', it.gx, it.gz, it.rot || 0);
+    homePoly(C, [[f.x0 + 0.1, 0.01, f.z0 + 0.1], [f.x1 - 0.1, 0.01, f.z0 + 0.1], [f.x1 - 0.1, 0.01, f.z1 - 0.1], [f.x0 + 0.1, 0.01, f.z1 - 0.1]], '#f3e5d8', '#d7c4b0');
+    homePoly(C, [[f.x0 + 0.3, 0.012, f.z0 + 0.3], [f.x1 - 0.3, 0.012, f.z0 + 0.3], [f.x1 - 0.3, 0.012, f.z1 - 0.3], [f.x0 + 0.3, 0.012, f.z1 - 0.3]], null, '#c62828');
+  }
+  // fare: hangi kare / duvar, gölge önizleme
+  const pk = homePick(C);
+  const ghost = home.moving ? home.moving.id : home.sel ? (home.sel.painting !== undefined ? 'painting' : home.sel.id) : null;
+  if (pk && !home.erase && ghost) {
+    if (homeIsWall(ghost) && pk.side) {
+      const s = HOME3D[ghost], u = Math.min(pk.u, wallLen(pk.side) - s.ww), ok = homeWallFits(hd, ghost, pk.side, u, home.moving);
+      homePoly(C, [wallPt(pk.side, u, s.y1, 0.03), wallPt(pk.side, u + s.ww, s.y1, 0.03), wallPt(pk.side, u + s.ww, s.y0, 0.03), wallPt(pk.side, u, s.y0, 0.03)], ok ? 'rgba(105,240,174,0.45)' : 'rgba(255,82,82,0.45)');
+    } else if (!homeIsWall(ghost) && !pk.side) {
+      const f = homeFoot(ghost, pk.gx, pk.gz, home.rot), ok = homeFits(hd, ghost, pk.gx, pk.gz, home.rot, home.moving);
+      homePoly(C, [[f.x0, 0.02, f.z0], [f.x1, 0.02, f.z0], [f.x1, 0.02, f.z1], [f.x0, 0.02, f.z1]], ok ? 'rgba(105,240,174,0.45)' : 'rgba(255,82,82,0.45)', ok ? '#00c853' : '#d50000');
+      // eşyanın ön yüzü hangi yana: ok
+      const mx = (f.x0 + f.x1) / 2, mz = (f.z0 + f.z1) / 2, dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][home.rot];
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; const p0 = homeScreen(C, mx, 0.03, mz), p1 = homeScreen(C, mx + dir[0] * 0.9, 0.03, mz + dir[1] * 0.9);
+      if (p0 && p1) { ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); }
+    }
+  } else if (pk && home.erase) {
+    const it = homeItemAt(hd, pk);
+    if (it && it.gx !== undefined) { const f = homeFoot(it.id, it.gx, it.gz, it.rot || 0); homePoly(C, [[f.x0, 0.02, f.z0], [f.x1, 0.02, f.z0], [f.x1, 0.02, f.z1], [f.x0, 0.02, f.z1]], 'rgba(255,82,82,0.5)', '#d50000'); }
+    else if (it) { const s = HOME3D[it.id]; homePoly(C, [wallPt(it.side, it.u, s.y1, 0.03), wallPt(it.side, it.u + s.ww, s.y1, 0.03), wallPt(it.side, it.u + s.ww, s.y0, 0.03), wallPt(it.side, it.u, s.y0, 0.03)], 'rgba(255,82,82,0.5)'); }
+  }
+  // eşyalar, duvar eşyaları ve karakter: uzaktan yakına
+  const faces = [], glows = [], labels = [];
+  for (const it of hd.items) {
+    if (it === home.moving) continue;
+    if (it.side) {
+      if (!wallVisible(C, it.side)) continue;
+      const s = HOME3D[it.id], u0 = it.u + 0.08, u1 = it.u + s.ww - 0.08, side = it.side;
+      if (it.id === 'window') {
+        wallBox(C, faces, side, u0, u1, s.y0, s.y1, 0, 0.06, '#fafafa');
+        const n = faces.length; wallBox(C, faces, side, u0 + 0.1, u1 - 0.1, s.y0 + 0.1, s.y1 - 0.1, 0.06, 0.07, night ? '#1a237e' : '#81d4fa'); for (let i = n; i < faces.length; i++) faces[i].depth -= 0.01;
+        const mid = (u0 + u1) / 2; wallBox(C, faces, side, mid - 0.03, mid + 0.03, s.y0 + 0.1, s.y1 - 0.1, 0.07, 0.08, '#fafafa');
+      } else if (it.id === 'tv') {
+        wallBox(C, faces, side, u0, u1, s.y0, s.y1, 0, 0.1, '#111111');
+        wallBox(C, faces, side, u0 + 0.08, u1 - 0.08, s.y0 + 0.08, s.y1 - 0.08, 0.1, 0.11, power ? ['#42a5f5', '#66bb6a', '#ffca28', '#ef5350'][Math.floor(t / 2) % 4] : '#263238');
+      } else if (it.id === 'clock') {
+        wallBox(C, faces, side, u0 + 0.05, u1 - 0.05, s.y0, s.y1, 0, 0.06, '#eceff1');
+        wallBox(C, faces, side, u0 + 0.45, u0 + 0.52, (s.y0 + s.y1) / 2 - 0.02, s.y1 - 0.12, 0.06, 0.07, '#212121');
+      } else if (it.id === 'nazar') {
+        [[0.34, '#0d47a1'], [0.24, '#ffffff'], [0.15, '#4fc3f7'], [0.07, '#000000']].forEach(([r, col], k) => { const cu = (u0 + u1) / 2, cy = (s.y0 + s.y1) / 2; wallBox(C, faces, side, cu - r, cu + r, cy - r, cy + r, k * 0.02, k * 0.02 + 0.02, col); });
+      } else if (it.id === 'painting') {
+        wallBox(C, faces, side, u0, u1, s.y0, s.y1, 0, 0.06, '#8d6e63');
+        const px = game.paintings[it.p];
+        if (px) faces.push({ depth: toCam(C, ...wallPt(side, (u0 + u1) / 2, (s.y0 + s.y1) / 2, 0.07))[2] - 0.02, img: paintingCanvas(px),
+          corners: [wallPt(side, u0 + 0.08, s.y1 - 0.08, 0.065), wallPt(side, u1 - 0.08, s.y1 - 0.08, 0.065), wallPt(side, u0 + 0.08, s.y0 + 0.08, 0.065)] });
+      }
+      continue;
+    }
+    if (it.gx === undefined || it.id === 'rug') continue;
+    const extra = homeItemFaces(C, faces, it, power, t);
+    if (extra && extra.glow) glows.push(extra.glow);
+    if (extra && extra.label) labels.push(extra.label);
+  }
+  homeAvatarFaces(C, faces, t);
+  faces.sort((a, b) => b.depth - a.depth);
+  for (const f of faces) {
+    if (f.img) { // tablo: resmi duvara ger
+      const [p0, p1, p3] = f.corners.map(p => homeScreen(C, ...p));
+      if (!p0 || !p1 || !p3) continue;
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.transform((p1[0] - p0[0]) / PAINT_W, (p1[1] - p0[1]) / PAINT_W, (p3[0] - p0[0]) / PAINT_H, (p3[1] - p0[1]) / PAINT_H, p0[0], p0[1]);
+      ctx.drawImage(f.img, 0, 0); ctx.restore();
+      continue;
+    }
+    homePoly(C, f.v, f.color, f.color.startsWith('rgba') ? null : 'rgba(0,0,0,0.14)');
+  }
+  // ışık: gece ve elektrik
+  if (night) { ctx.fillStyle = power ? 'rgba(255,170,60,0.10)' : 'rgba(5,10,40,0.55)'; ctx.fillRect(rx, ry, rw, rh); }
+  else if (!power) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(rx, ry, rw, rh); }
+  for (const g of glows) { const p = homeScreen(C, ...g); if (!p) continue; const gr = ctx.createRadialGradient(p[0], p[1], 2, p[0], p[1], 80); gr.addColorStop(0, 'rgba(255,236,150,0.55)'); gr.addColorStop(1, 'rgba(255,236,150,0)'); ctx.fillStyle = gr; ctx.fillRect(p[0] - 80, p[1] - 80, 160, 160); }
+  for (const l of labels) {
+    const p = homeScreen(C, ...l); if (!p) continue;
+    const msg = power ? '🚂 Tren çalışıyor' : '⚡ Elektrik yok: tren durdu', f = 'bold 11px system-ui, sans-serif', w = ctx.measureText ? (ctx.font = f, ctx.measureText(msg).width) : 120;
+    ctx.fillStyle = power ? 'rgba(27,94,32,0.85)' : 'rgba(183,28,28,0.85)'; roundRect(p[0] - w / 2 - 6, p[1] - 13, w + 12, 18, 6); ctx.fill();
+    text(msg, p[0], p[1], f, '#ffffff', 'center');
+  }
+  ctx.restore();
+  button(rx, ry, rw, rh, () => homeClick(C)); // odaya tıkla
+  // üst bilgi ve kontroller
+  ctx.fillStyle = 'rgba(13,71,161,0.85)'; roundRect(rx + 6, ry + 6, rw - 12, 24, 6); ctx.fill();
+  const info = home.erase ? 'SİLGİ: kaldırmak istediğin eşyaya tıkla (yarı parası geri)' : home.moving ? `${homeItemName(home.moving)} taşınıyor: yeni yerine tıkla · R çevir` : home.sel ? 'Yeşil kareye tıkla: koy · R: çevir' : 'Sağdan eşya seç · eşyaya tıkla: taşı';
+  text(`${hd.items.length}/${HOME_MAX_ITEMS} eşya · ${info}`, rx + 14, ry + 23, 'bold 12px system-ui, sans-serif', '#ffffff');
+  text(power ? '⚡ Elektrik var' : '⚡ Elektrik KESİK', rx + rw - 12, ry + 23, 'bold 12px system-ui, sans-serif', power ? '#b9f6ca' : '#ff8a80', 'right');
+  const by = ry + rh - 36;
+  uiButton(rx + 8, by, 40, 28, '⟲', () => { home.yaw -= 0.35; }, { bg: '#1565c0', font: 'bold 16px system-ui, sans-serif' });
+  uiButton(rx + 52, by, 40, 28, '⟳', () => { home.yaw += 0.35; }, { bg: '#1565c0', font: 'bold 16px system-ui, sans-serif' });
+  uiButton(rx + 96, by, 112, 28, '↻ ÇEVİR (R)', () => { home.rot = (home.rot + 1) % 4; }, { bg: '#2e7d32', font: 'bold 12px system-ui, sans-serif' });
+  if (home.moving || home.sel) uiButton(rx + 212, by, 92, 28, '✖ BIRAK', () => { home.moving = null; home.sel = null; }, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+  text('WASD: yürü · Q/E: odayı döndür', rx + rw - 10, by - 8, 'bold 11px system-ui, sans-serif', '#e3f2fd', 'right');
+  // katalog
+  const cx = x + 645, cw = 215;
+  text(`MOBİLYACI · Paran ${fmtMoney(game.money)} TL`, cx, y + 104, 'bold 12px system-ui, sans-serif', '#ffcc80');
+  HOME_DECOR.forEach((d, i) => {
+    const iy = y + 110 + i * 20, on = home.sel && home.sel.id === d.id && !home.erase;
+    uiButton(cx, iy, cw, 18, `${d.name} · ${d.price} TL${d.wall ? ' (duvar)' : ''}`, () => { home.sel = { id: d.id }; home.erase = false; home.moving = null; if (homeIsWall(d.id)) showMsg('Duvar eşyası: bir duvara tıkla.'); },
+      { bg: on ? '#ff8f00' : game.money >= d.price ? '#6d4c41' : '#555', font: '11px system-ui, sans-serif' });
+  });
+  const py = y + 110 + HOME_DECOR.length * 20 + 4;
+  text(`TABLOLARIM (${game.paintings.length})`, cx, py + 10, 'bold 12px system-ui, sans-serif', '#ffcc80');
+  if (!game.paintings.length) text('TUVAL sekmesinde çiz!', cx, py + 28, '11px system-ui, sans-serif', '#bcaaa4');
+  game.paintings.forEach((px, i) => {
+    const tx = cx + (i % 4) * 54, ty = py + 16 + Math.floor(i / 4) * 36, on = home.sel && home.sel.painting === i && !home.erase;
+    ctx.fillStyle = on ? '#ff8f00' : '#8d6e63'; ctx.fillRect(tx - 2, ty - 2, 50, 32);
+    drawPaintingPixels(px, tx, ty, 46 / PAINT_W);
+    button(tx, ty, 46, 28, () => { home.sel = { painting: i }; home.erase = false; home.moving = null; });
+  });
+  uiButton(rx + rw - 150, by, 140, 28, home.erase ? 'SİLGİ AÇIK (kapat)' : '🧽 SİLGİ', () => { home.erase = !home.erase; home.moving = null; },
+    { bg: home.erase ? '#c62828' : '#4e342e', font: 'bold 12px system-ui, sans-serif' });
+}
+// karakterin: bloklu küçük madenci (senin kıyafetinle), ayağının altında beyaz halka
+function homeAvatarFaces(C, faces, t) {
+  const L = playerLook(1), x = home.px, z = home.pz, sw = Math.sin(home.walk) * 0.12, a = home.face;
+  const fx = Math.sin(a), fz = Math.cos(a), sx = fz, sz = -fx; // ileri ve yan
+  const P = (f, s) => [x + fx * f + sx * s, z + fz * f + sz * s];
+  const blk = (f, s, hw, y0, y1, col) => { const [cx, cz] = P(f, s); boxFaces(C, faces, cx - hw, cz - hw, cx + hw, cz + hw, y0, y1, col); };
+  const ring = homeScreen(C, x, 0.01, z);
+  if (ring) faces.push({ depth: 1e9, v: [[x - 0.35, 0.01, z - 0.35], [x + 0.35, 0.01, z - 0.35], [x + 0.35, 0.01, z + 0.35], [x - 0.35, 0.01, z + 0.35]], color: 'rgba(255,255,255,0.75)' });
+  const hex = c => (typeof c === 'string' && /^#[0-9a-f]{3,6}$/i.test(c) ? c : '#1e88e5');
+  blk(sw, 0.1, 0.09, 0, 0.75, hex(L.legs)); blk(-sw, -0.1, 0.09, 0, 0.75, hex(L.legs));
+  blk(0, 0, 0.2, 0.75, 1.45, hex(L.shirt));
+  blk(-sw, 0.27, 0.07, 0.85, 1.42, hex(L.shirt)); blk(sw, -0.27, 0.07, 0.85, 1.42, hex(L.shirt));
+  blk(0, 0, 0.17, 1.45, 1.8, '#f1c27d');
+  blk(0.16, 0.07, 0.03, 1.6, 1.66, '#212121'); blk(0.16, -0.07, 0.03, 1.6, 1.66, '#212121');
+  if (L.hat) blk(0, 0, 0.19, 1.8, 1.9, hex(L.hat));
 }
 function removeHomeItem(k) {
   const h = ensureHomes(), it = h.items[k];
@@ -12556,46 +12957,6 @@ function drawHomeCharge(x, y) {
     { bg: '#455a64', font: 'bold 15px system-ui, sans-serif' });
   else if (D.plugged === undefined || D.plugged === null) uiButton(bx, by + 92, 240, 44, '🔌 DRONE\'U PRİZE TAK', () => { D.plugged = home.house; showMsg('Drone prize takıldı, şarj oluyor ⚡'); beep(800, 0.1, 'triangle', 0.05); save(); },
     { bg: '#2e7d32', font: 'bold 15px system-ui, sans-serif' });
-}
-function drawHomeSalon(x, y, H, hd) {
-  const { rx, ry, rw, rh } = homeRoomRect(x, y), floor = ry + rh - 34;
-  // duvar (evin çatı renginin açığı), süpürgelik, parke
-  ctx.fillStyle = mixColor(H.roof, '#fff8e1', 0.75); ctx.fillRect(rx, ry, rw, rh);
-  ctx.fillStyle = mixColor(H.roof, '#fff8e1', 0.65);
-  for (let k = 0; k < rw; k += 40) ctx.fillRect(rx + k, ry, 20, floor - ry); // duvar kâğıdı çizgileri
-  ctx.fillStyle = '#a1887f'; ctx.fillRect(rx, floor, rw, rh - (floor - ry));
-  ctx.fillStyle = '#8d6e63'; for (let k = 0; k < rw; k += 48) ctx.fillRect(rx + k, floor, 2, rh - (floor - ry));
-  ctx.fillStyle = '#5d4037'; ctx.fillRect(rx, floor - 6, rw, 6);
-  button(rx, ry, rw, rh, () => placeHomeItem(rx, ry, rw, rh)); // odaya tıkla: seçili eşyayı koy
-  hd.items.forEach((it, k) => {
-    const s = homeItemSize(it);
-    drawDecor(it, rx + it.x, ry + it.y);
-    if (home.erase) {
-      ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2; ctx.strokeRect(rx + it.x - 2, ry + it.y - 2, s.w + 4, s.h + 4);
-      button(rx + it.x, ry + it.y, s.w, s.h, () => removeHomeItem(k)); // silgi: tıklanan eşya kalkar
-    }
-  });
-  text(`${hd.items.length}/${HOME_MAX_ITEMS} eşya · ${home.erase ? 'SİLGİ: kaldırmak istediğine tıkla (yarı parası geri)' : home.sel ? 'Odaya tıkla: koy' : 'Sağdan bir şey seç'}`,
-    rx + 8, ry + 18, 'bold 12px system-ui, sans-serif', '#4e342e');
-  // katalog
-  const cx = x + 645, cw = 215;
-  text(`MOBİLYACI · Paran ${fmtMoney(game.money)} TL`, cx, y + 104, 'bold 12px system-ui, sans-serif', '#ffcc80');
-  HOME_DECOR.forEach((d, i) => {
-    const by = y + 112 + i * 22, on = home.sel && home.sel.id === d.id && !home.erase;
-    uiButton(cx, by, cw, 20, `${d.name} · ${d.price} TL${d.wall ? ' (duvar)' : ''}`, () => { home.sel = { id: d.id }; home.erase = false; },
-      { bg: on ? '#ff8f00' : game.money >= d.price ? '#6d4c41' : '#555', font: '12px system-ui, sans-serif' });
-  });
-  const py = y + 112 + HOME_DECOR.length * 22 + 4;
-  text(`TABLOLARIM (${game.paintings.length})`, cx, py + 10, 'bold 12px system-ui, sans-serif', '#ffcc80');
-  if (!game.paintings.length) text('TUVAL sekmesinde çiz!', cx, py + 28, '11px system-ui, sans-serif', '#bcaaa4');
-  game.paintings.forEach((px, i) => {
-    const tx = cx + (i % 4) * 54, ty = py + 16 + Math.floor(i / 4) * 40, on = home.sel && home.sel.painting === i && !home.erase;
-    ctx.fillStyle = on ? '#ff8f00' : '#8d6e63'; ctx.fillRect(tx - 2, ty - 2, 50, 36);
-    drawPaintingPixels(px, tx, ty, 46 / PAINT_W);
-    button(tx, ty, 46, 32, () => { home.sel = { painting: i }; home.erase = false; });
-  });
-  uiButton(cx, y + 52, cw, 30, home.erase ? 'SİLGİ AÇIK (kapat)' : 'SİLGİ (eşya kaldır)', () => { home.erase = !home.erase; },
-    { bg: home.erase ? '#c62828' : '#4e342e', font: 'bold 12px system-ui, sans-serif' });
 }
 function drawHomePaint(x, y) {
   if (!home.paint) newPainting();
