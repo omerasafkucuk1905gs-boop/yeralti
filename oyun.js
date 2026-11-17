@@ -759,6 +759,8 @@ const ACHIEVEMENTS = [
   { id: 'ebruMuseum', name: 'Ebru Ustası', desc: 'Müzede 3 ebrun sergilensin', test: g => !!(g.ebru && g.ebru.shown.length >= 3) },
   { id: 'hotel5', name: 'Beş Yıldızlı Otel', desc: 'Antalya Sahil Oteli\'ni 5 yıldıza çıkar', test: g => !!(g.hotel && g.hotel.best >= 5) },
   { id: 'garage10', name: 'Usta Eller', desc: 'Garajında 10 araba tamir et', test: g => !!(g.garage && g.garage.done >= 10) },
+  { id: 'boyutusta', name: 'Boyut Ustası', desc: 'Boyut Atlası\'ndaki bütün boyutları tamamla', test: g => !!g.dimMaster },
+  { id: 'galerici', name: 'Galerici', desc: 'Oto Galeri\'den bir araba al', test: g => !!(g.cars && g.cars.list.length) },
   { id: 'evimguzel', name: 'Evim Güzel Evim', desc: 'Misafir Günü\'nde evine 27/30 puan aldır', test: g => !!g.homeAward },
   { id: 'vankedi', name: 'Van Kedisi Sahibi', desc: 'Van Gölü Boyutu\'ndan bir Van kedisi sahiplen', test: g => !!g.vanCat },
   { id: 'teknofest', name: 'TEKNOFEST Şampiyonu', desc: 'Robotik ve drone yarışlarında altın madalya al', test: g => !!(g.tekno && g.tekno.champion) },
@@ -12504,7 +12506,7 @@ function wallBox(C, faces, side, u0, u1, y0, y1, d0, d1, col) {
 // fare hangi kareye / duvar şeridine denk geliyor
 function homePick(C) {
   for (const side of ['b', 'l', 'r', 'f']) {
-    if (!wallVisible(C, side)) continue;
+    if (!wallVisible(C, side) || (ROOM_BY[home.room].outdoor && side !== 'b')) continue; // bahçede sadece evin duvarına asılır
     for (let u = 0; u < wallLen(side); u++) {
       const q = [wallPt(side, u, 3.2, 0.02), wallPt(side, u + 1, 3.2, 0.02), wallPt(side, u + 1, 0.9, 0.02), wallPt(side, u, 0.9, 0.02)].map(p => homeScreen(C, ...p));
       if (inQuad(mouse.x, mouse.y, q)) return { side, u };
@@ -12613,6 +12615,7 @@ function goRoom(to, from) {
 function updateHomeSalon(dt) {
   if (home.tvg) { updateTvGame(dt); return; }
   if (home.mkEdit) return;
+  if (home.moveg) { if (pressed.has('KeyR') && home.moveg.stage === 'pack') home.moveg.rot ^= 1; return; }
   const R = curRoom();
   for (const it of R.items) if (it.id === 'maket') mkTrainStep(it, dt);
   updateHomeCat(dt, R);
@@ -12678,6 +12681,7 @@ function homeItemFaces(C, faces, it, power, t, ex) {
   const glass = (lx0, lz0, lx1, lz1, y0, y1, col) => { const n = faces.length; B(lx0, lz0, lx1, lz1, y0, y1, '#4fc3f7'); for (let i = n; i < faces.length; i++) faces[i].color = col; };
   const P = (lx, y, lz) => { const a = T(lx, lz); return [a[0], y, a[1]]; };
   const lit = k => ['#ff5252', '#ffeb3b', '#40c4ff', '#69f0ae', '#e040fb'][(k + Math.floor(t * 2)) % 5];
+  if (homeExtraFaces(it, B, P, glass, power, t, ex)) return; // bahçe, dev akvaryum, langırt, pikap
   switch (it.id) {
     case 'sofa':
       B(0.05, 0.15, 2.95, 0.95, 0, 0.45, '#eceff1'); B(0.05, 0.05, 2.95, 0.32, 0, 1.0, '#e0e0e0');
@@ -12983,6 +12987,7 @@ function updateGuests(dt) {
   if (!G) return;
   G.t -= dt;
   if (G.t > 0) return;
+  if (G.bday) { home.guests = null; return; } // doğum günü misafirleri puan vermez, hediye getirir
   const total = G.list.reduce((s, g) => s + g.score, 0), gift = total * 15;
   earn(gift);
   game.stats.guestDays = (game.stats.guestDays || 0) + 1;
@@ -13016,7 +13021,8 @@ function openTreeGifts(it) {
 }
 // ---- TV + konsol: evde mini oyunlar (Elmas Yakala, Yılan) ----
 function tvGameStart(kind) {
-  home.tvg = kind === 'gems' ? { kind, x: 0.5, items: [], t: 30, score: 0, lives: 3, spawn: 0, age: 0, over: false }
+  if (kind === 'foos') { foosStart(); return; }
+  home.tvg =kind === 'gems' ? { kind, x: 0.5, items: [], t: 30, score: 0, lives: 3, spawn: 0, age: 0, over: false }
     : kind === 'snake' ? { kind, body: [[8, 7], [7, 7], [6, 7]], dir: [1, 0], next: [1, 0], food: [16, 7], step: 0, score: 0, over: false }
     : { kind: 'menu' };
 }
@@ -13031,6 +13037,7 @@ function tvGameEnd(G, per, name) {
 function updateTvGame(dt) {
   const G = home.tvg;
   if (!G || G.over || G.kind === 'menu') return;
+  if (G.kind === 'foos') { updateFoos(G, dt); return; }
   if (G.kind === 'gems') {
     G.t -= dt; G.age += dt;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) G.x -= dt * 0.9;
@@ -13064,7 +13071,8 @@ function drawTvGame(rx, ry, rw, rh) {
   ctx.fillStyle = '#212121'; ctx.fillRect(rx, ry, rw, rh); // televizyonun çerçevesi
   const sx = rx + 24, sy = ry + 20, sw = rw - 48, sh = rh - 64;
   ctx.fillStyle = '#0d1b2a'; roundRect(sx, sy, sw, sh, 10); ctx.fill();
-  if (G.kind === 'menu') {
+  if (G.kind === 'foos') drawFoos(G, sx, sy, sw, sh);
+  else if (G.kind === 'menu') {
     text('🎮 OYUN KONSOLU', sx + sw / 2, sy + 60, 'bold 26px system-ui, sans-serif', '#80deea', 'center');
     text('Bir oyun seç:', sx + sw / 2, sy + 92, '15px system-ui, sans-serif', '#b0bec5', 'center');
     uiButton(sx + sw / 2 - 230, sy + 120, 220, 90, '💎 ELMAS YAKALA', () => tvGameStart('gems'), { bg: '#1565c0', font: 'bold 17px system-ui, sans-serif' });
@@ -13103,26 +13111,38 @@ function drawHomeSalon(x, y, H) {
   const cx = x + 645, cw = 215;
   if (home.tvg) { drawTvGame(rx, ry, rw, rh); drawHomeCatalog(x, y, hd, cx, cw); return; }
   if (home.mkEdit) { drawMaketEditor(rx, ry, rw, rh); drawMaketTools(cx, y); return; }
+  if (home.moveg) { drawMoveGame(rx, ry, rw, rh); return; }
   HV = { cx: rx + rw / 2, cy: ry + rh / 2 + 4, f: 510 };
   const C = homeCam();
   ctx.save();
   ctx.beginPath(); ctx.rect(rx, ry, rw, rh); ctx.clip();
-  const bg = ctx.createLinearGradient(0, ry, 0, ry + rh); // arka plan: mavi
-  bg.addColorStop(0, '#1565c0'); bg.addColorStop(1, '#0d47a1');
+  const bg = ctx.createLinearGradient(0, ry, 0, ry + rh); // arka plan: mavi (bahçede gökyüzü)
+  if (RM.outdoor) { bg.addColorStop(0, night ? '#0d1b3e' : '#4fc3f7'); bg.addColorStop(1, night ? '#1a237e' : '#e1f5fe'); }
+  else { bg.addColorStop(0, '#1565c0'); bg.addColorStop(1, '#0d47a1'); }
   ctx.fillStyle = bg; ctx.fillRect(rx, ry, rw, rh);
+  if (RM.outdoor && !night) { ctx.fillStyle = '#fff59d'; ctx.beginPath(); ctx.arc(rx + rw - 60, ry + 70, 26, 0, Math.PI * 2); ctx.fill(); }
   // zemin: parke şeritleri, halıfleks ya da dama fayans
   for (let gz = 0; gz < ROOM_D; gz++) {
     if (RM.plank) for (let k = 0; k < ROOM_W * 2; k++) homePoly(C, [[k / 2, 0, gz], [k / 2 + 0.5, 0, gz], [k / 2 + 0.5, 0, gz + 1], [k / 2, 0, gz + 1]], RM.floor[hash(k, gz + 40) % RM.floor.length], 'rgba(60,40,20,0.25)');
     else for (let gx = 0; gx < ROOM_W; gx++) homePoly(C, [[gx, 0, gz], [gx + 1, 0, gz], [gx + 1, 0, gz + 1], [gx, 0, gz + 1]], RM.checker ? RM.floor[(gx + gz) % RM.floor.length] : RM.floor[hash(gx, gz) % RM.floor.length], RM.checker ? 'rgba(0,0,0,0.12)' : null);
   }
   // duvarlar: kameraya yakın olanlar gizlenir (oyuncak ev görünümü); kalın duvar
-  const wf = [], wallCol = home.room === 'salon' ? mixColor(H.roof, '#ffffff', 0.88) : RM.wall;
-  if (wallVisible(C, 'b')) boxFaces(C, wf, -0.25, -0.25, ROOM_W + 0.25, 0, 0, ROOM_H, wallCol);
-  if (wallVisible(C, 'f')) boxFaces(C, wf, -0.25, ROOM_D, ROOM_W + 0.25, ROOM_D + 0.25, 0, ROOM_H, wallCol);
-  if (wallVisible(C, 'l')) boxFaces(C, wf, -0.25, 0, 0, ROOM_D, 0, ROOM_H, wallCol);
-  if (wallVisible(C, 'r')) boxFaces(C, wf, ROOM_W, 0, ROOM_W + 0.25, ROOM_D, 0, ROOM_H, wallCol);
+  const wf = [], wallCol = home.room === 'salon' || RM.outdoor ? mixColor(H.roof, '#ffffff', 0.88) : RM.wall;
+  if (RM.outdoor) { // bahçe: arkada evin duvarı (pencereli, çatılı), öbür yanlarda alçak çit
+    boxFaces(C, wf, -0.25, -0.6, ROOM_W + 0.25, 0, 0, ROOM_H, wallCol);
+    boxFaces(C, wf, -0.4, -0.75, ROOM_W + 0.4, 0.15, ROOM_H, ROOM_H + 0.35, H.roof);
+    for (const u of [1.5, 7.5]) { boxFaces(C, wf, u, 0, u + 1.2, 0.03, 1.4, 2.8, '#eceff1'); boxFaces(C, wf, u + 0.1, 0.03, u + 1.1, 0.05, 1.5, 2.7, night ? '#ffe082' : '#81d4fa'); }
+    for (let k = 0; k <= ROOM_W; k += 1) { boxFaces(C, wf, k - 0.06, ROOM_D - 0.06, k + 0.06, ROOM_D + 0.06, 0, 0.9, '#fafafa'); }
+    for (let k = 1; k <= ROOM_D; k += 1) { boxFaces(C, wf, -0.06, k - 0.06, 0.06, k + 0.06, 0, 0.9, '#fafafa'); boxFaces(C, wf, ROOM_W - 0.06, k - 0.06, ROOM_W + 0.06, k + 0.06, 0, 0.9, '#fafafa'); }
+    boxFaces(C, wf, 0, ROOM_D - 0.04, ROOM_W, ROOM_D + 0.04, 0.6, 0.72, '#fafafa'); boxFaces(C, wf, -0.04, 0, 0.04, ROOM_D, 0.6, 0.72, '#fafafa'); boxFaces(C, wf, ROOM_W - 0.04, 0, ROOM_W + 0.04, ROOM_D, 0.6, 0.72, '#fafafa');
+  } else {
+    if (wallVisible(C, 'b')) boxFaces(C, wf, -0.25, -0.25, ROOM_W + 0.25, 0, 0, ROOM_H, wallCol);
+    if (wallVisible(C, 'f')) boxFaces(C, wf, -0.25, ROOM_D, ROOM_W + 0.25, ROOM_D + 0.25, 0, ROOM_H, wallCol);
+    if (wallVisible(C, 'l')) boxFaces(C, wf, -0.25, 0, 0, ROOM_D, 0, ROOM_H, wallCol);
+    if (wallVisible(C, 'r')) boxFaces(C, wf, ROOM_W, 0, ROOM_W + 0.25, ROOM_D, 0, ROOM_H, wallCol);
+  }
   wf.sort((a, b) => b.depth - a.depth).forEach(f => homePoly(C, f.v, f.color, 'rgba(0,0,0,0.12)'));
-  for (const side of ['b', 'l', 'r', 'f']) if (wallVisible(C, side)) { const L = wallLen(side); homePoly(C, [wallPt(side, 0, 0, 0.01), wallPt(side, L, 0, 0.01), wallPt(side, L, 0.18, 0.01), wallPt(side, 0, 0.18, 0.01)], '#8d6e63'); } // süpürgelik
+  if (!RM.outdoor) for (const side of ['b', 'l', 'r', 'f']) if (wallVisible(C, side)) { const L = wallLen(side); homePoly(C, [wallPt(side, 0, 0, 0.01), wallPt(side, L, 0, 0.01), wallPt(side, L, 0.18, 0.01), wallPt(side, 0, 0.18, 0.01)], '#8d6e63'); } // süpürgelik
   if (RM.attic) for (const side of ['b', 'l', 'r']) if (wallVisible(C, side)) for (let u = 1; u < wallLen(side); u += 2) // çatı kirişleri
     homePoly(C, [wallPt(side, u, 4, 0.02), wallPt(side, u + 0.25, 4, 0.02), wallPt(side, u + 0.25, 0.2, 0.02), wallPt(side, u, 0.2, 0.02)], '#6d4c41');
   // halılar (yerde, her şeyin altında)
@@ -13150,7 +13170,8 @@ function drawHomeSalon(x, y, H) {
     else if (it) { const s = HOME3D[it.id]; homePoly(C, [wallPt(it.side, it.u, s.y1, 0.03), wallPt(it.side, it.u + s.ww, s.y1, 0.03), wallPt(it.side, it.u + s.ww, s.y0, 0.03), wallPt(it.side, it.u, s.y0, 0.03)], 'rgba(255,82,82,0.5)'); }
   }
   // eşyalar, kapılar, duvar eşyaları, karakter, kedi, misafirler: uzaktan yakına
-  const faces = [], ex = { glows: [], labels: [] };
+  const faces = [], ex = { glows: [], labels: [], sglows: [] };
+  if (rk === 'salon' && isMyBirthday()) homePartyFaces(C, faces, ex, t); // doğum günü partisi
   for (const d of ROOM_DOORS[rk]) { // kapılar
     if (!wallVisible(C, d.side)) continue;
     wallBox(C, faces, d.side, d.u + 0.05, d.u + 0.95, 0, 2.4, 0, 0.06, '#5d4037');
@@ -13211,6 +13232,7 @@ function drawHomeSalon(x, y, H) {
   // ışık: gece ve elektrik
   if (night) { ctx.fillStyle = power ? 'rgba(255,170,60,0.10)' : 'rgba(5,10,40,0.55)'; ctx.fillRect(rx, ry, rw, rh); }
   else if (!power) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(rx, ry, rw, rh); }
+  for (const g of ex.sglows) { const p = homeScreen(C, ...g.p); if (!p) continue; const gr = ctx.createRadialGradient(p[0], p[1], 1, p[0], p[1], g.r); gr.addColorStop(0, `rgba(${g.col},0.85)`); gr.addColorStop(1, `rgba(${g.col},0)`); ctx.fillStyle = gr; ctx.fillRect(p[0] - g.r, p[1] - g.r, g.r * 2, g.r * 2); }
   for (const g of ex.glows) { const p = homeScreen(C, ...g); if (!p) continue; const gr = ctx.createRadialGradient(p[0], p[1], 2, p[0], p[1], 80); gr.addColorStop(0, 'rgba(255,236,150,0.55)'); gr.addColorStop(1, 'rgba(255,236,150,0)'); ctx.fillStyle = gr; ctx.fillRect(p[0] - 80, p[1] - 80, 160, 160); }
   for (const l of ex.labels) {
     const p = homeScreen(C, ...l.p); if (!p) continue;
@@ -13249,13 +13271,14 @@ function drawHomeSalon(x, y, H) {
   }, '#311b92']);
   const mk = hd.items.find(i => i.id === 'maket');
   if (mk) acts.push(['🛠 MAKETİ DÜZENLE', () => { home.mkEdit = mk; home.mkTool = home.mkTool || 'rail'; home.mkColor = home.mkColor || 0; home.mkH = home.mkH || 2; }, '#00695c']);
-  acts.forEach(([l, fn, bgc], i) => uiButton(rx + 8 + i * 150, by - 34, 146, 26, l, fn, { bg: bgc, font: 'bold 11px system-ui, sans-serif' }));
+  homeExtraActs(acts, hd, rk, power);
+  acts.forEach(([l, fn, bgc], i) => uiButton(rx + 8 + (i % 4) * 150, by - 34 - Math.floor(i / 4) * 30, 146, 26, l, fn, { bg: bgc, font: 'bold 11px system-ui, sans-serif' }));
   drawHomeCatalog(x, y, hd, cx, cw);
 }
 // ---- katalog: odaya uygun eşyalar, boyut hatıraları, tablolar ----
 function drawHomeCatalog(x, y, hd, cx, cw) {
   text(`MOBİLYACI · Paran ${fmtMoney(game.money)} TL`, cx, y + 104, 'bold 12px system-ui, sans-serif', '#ffcc80');
-  const list = HOME_DECOR.filter(d => !d.rooms || d.rooms.includes(home.room)), half = (cw - 4) / 2;
+  const list = HOME_DECOR.filter(d => d.rooms ? d.rooms.includes(home.room) : home.room !== 'bahce' || d.out), half = (cw - 4) / 2;
   list.forEach((d, i) => {
     const bx = cx + (i % 2) * (half + 4), iy = y + 110 + Math.floor(i / 2) * 21, on = home.sel && home.sel.id === d.id && !home.erase;
     uiButton(bx, iy, half, 19, fitText(`${d.name} ${d.price}`, '10px system-ui, sans-serif', half - 6), () => { home.sel = { id: d.id }; home.erase = false; home.moving = null; if (homeIsWall(d.id)) showMsg(`${d.name}: duvar eşyası, bir duvara tıkla.`); },
@@ -13298,6 +13321,762 @@ function homeAvatarFaces(C, faces, L, x, z, a, walk, guest) {
   blk(0, 0, 0.17, 1.45, 1.8, '#f1c27d');
   blk(0.16, 0.07, 0.03, 1.6, 1.66, '#212121'); blk(0.16, -0.07, 0.03, 1.6, 1.66, '#212121');
   if (L.hat) blk(0, 0, 0.19, 1.8, 1.9, hex(L.hat)); else blk(-0.03, 0, 0.18, 1.78, 1.86, '#5d4037');
+}
+// ===================== Evin yenileri: 3B bahçe, dev akvaryum, langırt, pikap, doğum günü partisi, taşınma günü =====================
+HOME_ROOMS.push({ key: 'bahce', name: 'BAHÇE', icon: '🌳', floor: ['#7cb342', '#8bc34a'], wall: '#fffaf0', checker: true, outdoor: true });
+ROOM_BY.bahce = HOME_ROOMS[HOME_ROOMS.length - 1];
+ROOM_DOORS.salon.push({ side: 'r', u: 6, to: 'bahce' });
+ROOM_DOORS.bahce = [{ side: 'b', u: 4, to: 'salon' }];
+Object.assign(HOME3D, { pool: { fw: 3, fd: 2 }, swing: { fw: 2, fd: 1 }, bbq: { fw: 1, fd: 1 }, flowerbed: { fw: 2, fd: 1 }, treehouse: { fw: 3, fd: 3 },
+  bigtank: { fw: 3, fd: 1 }, foosball: { fw: 2, fd: 1 }, turntable: { fw: 1, fd: 1 } });
+HOME_DECOR.push(
+  { id: 'pool', name: 'Havuz', price: 900, rooms: ['bahce'] }, { id: 'swing', name: 'Salıncak', price: 200, rooms: ['bahce'] },
+  { id: 'bbq', name: 'Mangal', price: 150, rooms: ['bahce'] }, { id: 'flowerbed', name: 'Çiçek Tarhı', price: 60, rooms: ['bahce'] },
+  { id: 'treehouse', name: 'Ağaç Ev', price: 1200, rooms: ['bahce'] }, { id: 'bigtank', name: 'Dev Akvaryum', price: 800, rooms: ['salon'] },
+  { id: 'foosball', name: 'Langırt Masası', price: 350, rooms: ['salon', 'oyun'] }, { id: 'turntable', name: 'Pikap', price: 300, rooms: ['salon'] });
+for (const id of ['plant', 'chair', 'lamp']) HOME_DECOR.find(d => d.id === id).out = true; // bahçede de satılır
+const PIKAP_TRACKS = [{ name: 'Yeraltı Macerası', src: 'muzik/yeralti-macerasi.mp3' }, { name: 'Boyut Boyut', src: 'muzik/boyut-boyut.mp3' }];
+let pikapTrack = 0, pikapAudio = null;
+function homeExtraFaces(it, B, P, glass, power, t, ex) {
+  switch (it.id) {
+    case 'pool': { // havuz: beyaz kenar, mavi su, merdiven, simit
+      B(0, 0, 3, 0.15, 0, 0.18, '#eceff1'); B(0, 1.85, 3, 2, 0, 0.18, '#eceff1'); B(0, 0, 0.15, 2, 0, 0.18, '#eceff1'); B(2.85, 0, 3, 2, 0, 0.18, '#eceff1');
+      glass(0.15, 0.15, 2.85, 1.85, 0, 0.12, 'rgba(41,182,246,0.88)');
+      for (const z of [0.25, 0.55]) B(2.55, z, 2.6, z + 0.05, 0.12, 0.6, '#b0bec5');
+      const b = Math.sin(t * 2) * 0.03; B(1.0, 0.8, 1.35, 1.15, 0.12 + b, 0.2 + b, '#ff7043'); B(1.12, 0.92, 1.23, 1.03, 0.12 + b, 0.21 + b, '#29b6f6');
+      return true;
+    }
+    case 'swing': { // salıncak: iki direk, üst kiriş, sallanan oturak
+      B(0, 0.42, 0.1, 0.58, 0, 2, '#795548'); B(1.9, 0.42, 2, 0.58, 0, 2, '#795548'); B(0, 0.45, 2, 0.55, 1.95, 2.05, '#6d4c41');
+      const o = Math.sin(t * 2) * 0.28;
+      B(0.64, 0.48 + o / 2, 0.67, 0.52 + o / 2, 0.62, 1.95, '#bdbdbd'); B(1.33, 0.48 + o / 2, 1.36, 0.52 + o / 2, 0.62, 1.95, '#bdbdbd');
+      B(0.58, 0.35 + o, 1.42, 0.65 + o, 0.55, 0.62, '#e53935');
+      return true;
+    }
+    case 'bbq': { // mangal: köz, ızgara, sucuk
+      for (const [a, b] of [[0.25, 0.25], [0.7, 0.25], [0.45, 0.7]]) B(a, b, a + 0.06, b + 0.06, 0, 0.6, '#212121');
+      B(0.2, 0.2, 0.8, 0.8, 0.6, 0.85, '#263238'); B(0.26, 0.26, 0.74, 0.74, 0.84, 0.87, Math.floor(t * 3) % 2 ? '#ff5722' : '#ff7043');
+      B(0.18, 0.18, 0.82, 0.82, 0.88, 0.9, '#9e9e9e'); B(0.3, 0.4, 0.7, 0.46, 0.9, 0.95, '#8d4b2b'); B(0.3, 0.55, 0.7, 0.61, 0.9, 0.95, '#a1452c');
+      ex.sglows.push({ p: P(0.5, 0.95, 0.5), col: '255,120,40', r: 26 });
+      ex.labels.push({ p: P(0.5, 1.5 + (t % 1) * 0.3, 0.5), text: '💨 mangal', bg: 'rgba(66,66,66,0.6)' });
+      return true;
+    }
+    case 'flowerbed': { // çiçek tarhı: seradaki bitkiler ve tohumlar dikilir
+      B(0, 0.1, 2, 0.9, 0, 0.25, '#6d4c41'); B(0.05, 0.15, 1.95, 0.85, 0.25, 0.28, '#4e342e');
+      (it.plants || []).forEach((k, i) => {
+        const P2 = PLANTS[k] || { stem: '#558b2f', top: '#f06292' }, x = 0.25 + i * 0.5, s = Math.sin(t * 1.5 + i) * 0.02;
+        B(x - 0.03, 0.47, x + 0.03, 0.53, 0.28, 0.75, P2.stem); B(x - 0.13 + s, 0.37, x + 0.13 + s, 0.63, 0.75, 0.95, P2.top);
+      });
+      if (!(it.plants || []).length) ex.labels.push({ p: P(1, 0.7, 0.5), text: '🌱 boş tarh', bg: 'rgba(78,52,46,0.8)' });
+      return true;
+    }
+    case 'treehouse': { // ağaç ev: gövde, platform, kulübe, merdiven, yapraklar
+      B(1.2, 1.2, 1.8, 1.8, 0, 2.2, '#6d4c41'); B(0.2, 0.2, 2.8, 2.8, 2.2, 2.35, '#8d6e63');
+      B(0.6, 0.6, 2.4, 2.4, 2.35, 3.4, '#a1887f'); B(0.45, 0.45, 2.55, 2.55, 3.4, 3.55, '#c62828'); B(0.9, 0.9, 2.1, 2.1, 3.55, 3.8, '#b71c1c');
+      B(1.3, 2.38, 1.7, 2.42, 2.35, 3.05, '#4e342e'); B(0.9, 2.38, 1.15, 2.42, 2.75, 3.0, '#81d4fa');
+      B(1.33, 2.8, 1.38, 2.86, 0, 2.2, '#5d4037'); B(1.62, 2.8, 1.67, 2.86, 0, 2.2, '#5d4037');
+      for (let y = 0.3; y < 2.2; y += 0.35) B(1.33, 2.8, 1.67, 2.86, y, y + 0.05, '#8d6e63');
+      B(0, 0, 3, 0.45, 2.4, 3.6, '#43a047'); B(0, 0, 0.45, 3, 2.4, 3.3, '#388e3c');
+      return true;
+    }
+    case 'bigtank': { // dev akvaryum: tuttuğun balıklar, Mariana ve Atlantis'in parlayan balıkları
+      B(0, 0.1, 3, 0.9, 0, 0.6, '#37474f'); B(0.08, 0.15, 2.92, 0.85, 0.6, 0.7, '#ffe082');
+      for (const x of [0.3, 1.1, 2.4]) B(x, 0.4, x + 0.08, 0.48, 0.7, 1.2 + Math.sin(t + x) * 0.05, '#2e7d32');
+      const n = Math.min(10, game.inv.fish || 0), rare = [];
+      if (game.stats.visited && game.stats.visited.mariana) rare.push(['#e0f7fa', '0,229,255'], ['#76ff03', '118,255,3']);
+      if (game.stats.visited && game.stats.visited.atlantis) rare.push(['#ffd54f', '255,213,79'], ['#e040fb', '224,64,251']);
+      const all = [...Array(n).keys()].map(k => [['#ff7043', '#ffeb3b', '#e91e63', '#4fc3f7', '#ffffff'][k % 5], null]).concat(rare);
+      all.forEach(([col, glow], k) => {
+        const x = 1.5 + Math.sin(t * (0.4 + (k % 4) * 0.12) + k * 1.7) * 1.25, z = 0.3 + (k % 3) * 0.2, y = 0.85 + (k % 4) * 0.17;
+        B(x - 0.08, z - 0.04, x + 0.08, z + 0.04, y, y + 0.08, col);
+        if (glow) ex.sglows.push({ p: P(x, y + 0.04, z), col: glow, r: 22 });
+      });
+      glass(0.05, 0.12, 2.95, 0.88, 0.7, 1.75, 'rgba(79,195,247,0.32)');
+      ex.labels.push({ p: P(1.5, 2.05, 0.5), text: all.length ? `🐠 ${n} balık${rare.length ? ` · ✨ ${rare.length} nadir` : ''}` : '🎣 Balık tut, akvaryuma koy!', bg: 'rgba(1,87,155,0.85)' });
+      return true;
+    }
+    case 'foosball': { // langırt: Galatasaray (sarı-kırmızı) ve Fenerbahçe (sarı-lacivert)
+      for (const [a, b] of [[0.1, 0.15], [1.82, 0.15], [0.1, 0.77], [1.82, 0.77]]) B(a, b, a + 0.08, b + 0.08, 0, 0.6, '#3e2723');
+      B(0, 0.1, 2, 0.9, 0.6, 0.85, '#5d4037'); B(0.1, 0.18, 1.9, 0.82, 0.85, 0.86, '#43a047');
+      [[0.35, '#d32f2f'], [0.75, '#0d47a1'], [1.25, '#d32f2f'], [1.65, '#0d47a1']].forEach(([x, col]) => {
+        B(x - 0.012, 0.02, x + 0.012, 0.98, 0.97, 0.99, '#b0bec5');
+        for (const z of [0.3, 0.5, 0.7]) B(x - 0.03, z - 0.03, x + 0.03, z + 0.03, 0.86, 1.02, col);
+      });
+      ex.labels.push({ p: P(1, 1.35, 0.5), text: '⚽ GS - FB', bg: 'rgba(27,94,32,0.85)' });
+      return true;
+    }
+    case 'turntable': { // pikap: dönen plak, iğne kolu
+      B(0.1, 0.1, 0.9, 0.9, 0, 0.7, '#5d4037'); B(0.08, 0.08, 0.92, 0.92, 0.7, 0.78, '#3e2723');
+      B(0.2, 0.2, 0.8, 0.8, 0.78, 0.8, '#111111');
+      const on = pikapTrack && power;
+      B(0.44, 0.44, 0.56, 0.56, 0.8, 0.81, on ? ['#e53935', '#fdd835', '#43a047', '#1e88e5'][Math.floor(t * 6) % 4] : '#e53935');
+      B(0.74, 0.2, 0.79, on ? 0.5 : 0.35, 0.8, 0.86, '#bdbdbd');
+      if (on) ex.labels.push({ p: P(0.5, 1.3 + Math.sin(t * 3) * 0.08, 0.5), text: `🎶 ${PIKAP_TRACKS[pikapTrack - 1].name}`, bg: 'rgba(106,27,154,0.85)' });
+      return true;
+    }
+  }
+  return false;
+}
+// ---- bahçede dik: seradan büyümüş bitki ya da çantadaki tohum ----
+function plantFlowerbed(bed) {
+  bed.plants = bed.plants || [];
+  if (bed.plants.length >= 4) { showMsg('Bu tarh doldu (4 bitki). Başka bir çiçek tarhı koy.'); return; }
+  const gh = game.greenhouse, i = gh && gh.pots ? gh.pots.findIndex(p => p && p.t >= GROW_TIME) : -1;
+  let kind = null;
+  if (i >= 0) { kind = gh.pots[i].kind; gh.pots[i] = null; showMsg(`🌿 Seradaki ${PLANTS[kind].name} bahçene dikildi!`); }
+  else { kind = Object.keys(PLANTS).find(k => (game.inv[k] || 0) > 0); if (kind) { game.inv[kind]--; showMsg(`🌱 ${PLANTS[kind].name} tohumunu tarha ektin!`); } }
+  if (!kind) { showMsg('Dikecek bitki yok. Serada bitki büyüt ya da Bulut Adaları, Cehennem, Mor Diyar\'dan tohum bul.'); sadSound(); return; }
+  bed.plants.push(kind); beep(600, 0.08, 'triangle', 0.05, 200); save();
+}
+// ---- langırt maçı: sen Galatasaray, rakip köylü Fenerbahçe ----
+function foosStart() {
+  const opp = GUEST_NAMES[Math.floor(Math.random() * GUEST_NAMES.length)];
+  home.tvg = { kind: 'foos', bx: 0.5, by: 0.5, vx: 0, vy: 0, my: 0, ai: 0, gs: 0, fb: 0, wait: 1, over: false, score: 0, opp };
+}
+const FOOS_RODS = [{ x: 0.07, team: 'gs', men: [0] }, { x: 0.38, team: 'fb', men: [-0.28, 0, 0.28] }, { x: 0.62, team: 'gs', men: [-0.28, 0, 0.28] }, { x: 0.93, team: 'fb', men: [0] }];
+function updateFoos(G, dt) {
+  if (keys.has('KeyW') || keys.has('ArrowUp')) G.my -= dt * 0.9;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) G.my += dt * 0.9;
+  G.my = Math.max(-0.22, Math.min(0.22, G.my));
+  // rakip: topa en yakın adamını hizalar
+  const want = Math.max(-0.22, Math.min(0.22, (G.by - 0.5) - [-0.28, 0, 0.28].reduce((b, m) => Math.abs(G.by - 0.5 - m) < Math.abs(G.by - 0.5 - b) ? m : b, 0) * (G.bx < 0.62 ? 1 : 0)));
+  G.ai += Math.sign(want - G.ai) * Math.min(Math.abs(want - G.ai), dt * 0.55);
+  if (G.wait > 0) { G.wait -= dt; if (G.wait <= 0) { G.vx = (Math.random() < 0.5 ? -1 : 1) * 0.35; G.vy = (Math.random() - 0.5) * 0.5; } return; }
+  G.bx += G.vx * dt; G.by += G.vy * dt;
+  if (G.by < 0.04 || G.by > 0.96) { G.vy = -G.vy; G.by = Math.max(0.04, Math.min(0.96, G.by)); }
+  for (const R of FOOS_RODS) {
+    const off = R.team === 'gs' ? G.my : G.ai, dir = R.team === 'gs' ? 1 : -1;
+    for (const m of R.men) {
+      const my = 0.5 + m + off;
+      if (Math.abs(G.bx - R.x) < 0.025 && Math.abs(G.by - my) < 0.055 && Math.sign(G.vx || -dir) !== dir) {
+        G.vx = dir * (0.55 + Math.random() * 0.35); G.vy = (G.by - my) * 9 + (Math.random() - 0.5) * 0.3;
+        beep(R.team === 'gs' ? 520 : 380, 0.04, 'square', 0.03);
+      }
+    }
+  }
+  const sp = Math.hypot(G.vx, G.vy); if (sp > 1.1) { G.vx *= 1.1 / sp; G.vy *= 1.1 / sp; }
+  const goal = G.by > 0.34 && G.by < 0.66;
+  if (G.bx < 0.01 || G.bx > 0.99) {
+    if (goal) {
+      if (G.bx > 0.5) G.gs++; else G.fb++;
+      showMsg(G.bx > 0.5 ? '⚽ GOOOL! Galatasaray attı!' : `⚽ Gol! ${G.opp} (Fenerbahçe) attı.`);
+      beep(G.bx > 0.5 ? 880 : 220, 0.3, 'triangle', 0.05);
+      G.bx = 0.5; G.by = 0.5; G.vx = G.vy = 0; G.wait = 1.2;
+      if (G.gs >= 5 || G.fb >= 5) {
+        G.over = true; G.score = G.gs;
+        const win = G.gs >= 5, prize = win ? 200 : 30;
+        earn(prize); game.stats.foosWins = (game.stats.foosWins || 0) + (win ? 1 : 0);
+        showMsg(win ? `🏆 MAÇI KAZANDIN! Galatasaray ${G.gs} - ${G.fb} Fenerbahçe · +${prize} TL` : `Maçı ${G.opp} kazandı (${G.gs}-${G.fb}). Rövanş? +${prize} TL teselli`);
+      }
+    } else { G.vx = -G.vx; G.bx = Math.max(0.01, Math.min(0.99, G.bx)); }
+  }
+}
+function drawFoos(G, sx, sy, sw, sh) {
+  const fw = Math.min(sw, sh * 1.8), fh = fw / 1.8, fx = sx + (sw - fw) / 2, fy = sy + (sh - fh) / 2 + 10;
+  if (mouseHeld && mouse.x > fx && mouse.x < fx + fw && mouse.y > fy && mouse.y < fy + fh) G.my = Math.max(-0.22, Math.min(0.22, (mouse.y - fy) / fh - 0.5));
+  ctx.fillStyle = '#2e7d32'; ctx.fillRect(fx, fy, fw, fh);
+  for (let k = 0; k < 8; k++) if (k % 2) { ctx.fillStyle = '#388e3c'; ctx.fillRect(fx + k * fw / 8, fy, fw / 8, fh); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.strokeRect(fx, fy, fw, fh);
+  ctx.beginPath(); ctx.moveTo(fx + fw / 2, fy); ctx.lineTo(fx + fw / 2, fy + fh); ctx.stroke(); ctx.beginPath(); ctx.arc(fx + fw / 2, fy + fh / 2, fh * 0.15, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#eceff1'; ctx.fillRect(fx - 8, fy + fh * 0.34, 8, fh * 0.32); ctx.fillRect(fx + fw, fy + fh * 0.34, 8, fh * 0.32); // kaleler
+  for (const R of FOOS_RODS) {
+    const off = R.team === 'gs' ? G.my : G.ai, x = fx + R.x * fw;
+    ctx.fillStyle = '#b0bec5'; ctx.fillRect(x - 2, fy - 6, 4, fh + 12);
+    for (const m of R.men) {
+      const y = fy + (0.5 + m + off) * fh;
+      ctx.fillStyle = R.team === 'gs' ? '#fdd835' : '#fdd835'; ctx.fillRect(x - 7, y - 11, 14, 22);
+      ctx.fillStyle = R.team === 'gs' ? '#d32f2f' : '#0d47a1'; ctx.fillRect(x - 7, y - 11, 7, 22); // forma: yarısı kırmızı / lacivert
+      ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(x, y - 14, 5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx + G.bx * fw, fy + G.by * fh, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#212121'; ctx.lineWidth = 1; ctx.stroke();
+  text(`GALATASARAY ${G.gs} - ${G.fb} FENERBAHÇE`, sx + sw / 2, sy + 22, 'bold 18px system-ui, sans-serif', '#ffeb3b', 'center');
+  text(`Sen: Galatasaray (W/S ya da fare) · Rakip: ${G.opp} · 5 gol atan kazanır`, sx + sw / 2, sy + sh - 6, '11px system-ui, sans-serif', '#c8e6c9', 'center');
+}
+// ---- doğum günü partisi (senin doğum günün) ----
+function isMyBirthday() { const b = game.myBday, d = new Date(); return !!b && b.d === d.getDate() && b.m === d.getMonth() + 1; }
+function askMyBirthday() {
+  askText('Doğum günün? (gün.ay, örn: 14.5)', s => {
+    const m = String(s || '').match(/(\d{1,2})\D+(\d{1,2})/);
+    if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) { showMsg('Anlayamadım. Gün.ay biçiminde yaz: 14.5 gibi.'); return; }
+    game.myBday = { d: +m[1], m: +m[2] };
+    showMsg(`🎂 Doğum günün ${m[1]}.${m[2]} olarak kaydedildi! O gün salonunda parti olacak.`); save();
+  }, 280, 160, 400);
+}
+function blowCandles() {
+  const y = new Date().getFullYear();
+  home.bdayBlown = true;
+  for (let k = 0; k < 6; k++) setTimeout(() => beep([523, 523, 587, 523, 698, 659][k], 0.25, 'triangle', 0.05), k * 260); // iyi ki doğdun
+  if (game.myBdayYear === y) { showMsg('🎂 Mumları üfledin! Bu yılın hediyelerini zaten aldın, iyi ki doğdun!'); return; }
+  game.myBdayYear = y;
+  const money = 1000 + Math.floor(Math.random() * 1000);
+  earn(money); game.inv.diamond += 5; game.inv.firework = (game.inv.firework || 0) + 10;
+  const names = [...GUEST_NAMES].sort(() => Math.random() - 0.5).slice(0, 3);
+  home.guests = { t: 9, bday: true, list: names.map((name, i) => ({ name, score: 10, say: 'İyi ki doğdun! 🎁', x: 3.5 + i * 1.5, z: 5.2 + (i % 2) * 0.6, shirt: GUEST_SHIRTS[i * 2 % GUEST_SHIRTS.length] })) };
+  showMsg(`🎉 İYİ Kİ DOĞDUN! Köylüler hediye getirdi: +${money} TL, 5 elmas, 10 havai fişek!`);
+  snapPhoto('Doğum günü partim'); newsLog('Madencimizin doğum günü: köylüler hediyelerle partiye geldi!'); happySound(); save();
+}
+function homePartyFaces(C, faces, ex, t) { // balonlar, pasta ve mumlar
+  const balloon = (x, z, col, k) => { const b = Math.sin(t * 1.5 + k) * 0.08; boxFaces(C, faces, x - 0.22, z - 0.22, x + 0.22, z + 0.22, 2.8 + b, 3.35 + b, col); boxFaces(C, faces, x - 0.01, z - 0.01, x + 0.01, z + 0.01, 1.6, 2.8 + b, '#eeeeee'); };
+  [[0.8, 0.8, '#e53935'], [1.4, 0.6, '#fdd835'], [9.2, 0.8, '#1e88e5'], [8.6, 0.6, '#43a047'], [0.7, 7.2, '#8e24aa'], [9.3, 7.2, '#ff7043']].forEach(([x, z, c], k) => balloon(x, z, c, k));
+  boxFaces(C, faces, 4.5, 3, 5.5, 4, 0, 0.7, '#ffffff');
+  boxFaces(C, faces, 4.65, 3.15, 5.35, 3.85, 0.7, 0.95, '#f8bbd0'); boxFaces(C, faces, 4.8, 3.3, 5.2, 3.7, 0.95, 1.15, '#ffffff');
+  for (const [x, z] of [[4.9, 3.45], [5.1, 3.45], [5.0, 3.6]]) {
+    boxFaces(C, faces, x - 0.02, z - 0.02, x + 0.02, z + 0.02, 1.15, 1.32, '#4fc3f7');
+    if (!home.bdayBlown) { boxFaces(C, faces, x - 0.025, z - 0.025, x + 0.025, z + 0.025, 1.32, 1.4, Math.floor(t * 8) % 2 ? '#ffeb3b' : '#ff9800'); ex.sglows.push({ p: [x, 1.36, z], col: '255,200,60', r: 18 }); }
+  }
+  ex.labels.push({ p: [5, 3.7, 0.2], text: '🎉 İYİ Kİ DOĞDUN! 🎂', bg: 'rgba(194,24,91,0.9)' });
+}
+// ---- taşınma günü: eşyaları nakliye kamyonuna sığdır (Tetris gibi) ----
+const TRUCK_W = 12, TRUCK_H = 6;
+function startMoving() {
+  const others = game.houses.filter(h => h !== home.house);
+  if (!others.length) { showMsg('Taşınmak için ikinci bir ev al (3B şehirde evlere git, satın al).'); return; }
+  home.moveg = { stage: 'pick', others };
+}
+function moveBegin(target) {
+  const h = ensureHomes(), pieces = [];
+  const rooms = [['salon', h], ...Object.entries(h.rooms || {})];
+  for (const [rk, R] of rooms) for (const it of R.items) if (it.gx !== undefined) { const s = HOME3D[it.id] || { fw: 1, fd: 1 }; pieces.push({ it, rk, w: s.fw, d: s.fd }); }
+  pieces.sort((a, b) => b.w * b.d - a.w * a.d);
+  if (!pieces.length) { showMsg('Taşınacak yer eşyası yok. Duvar eşyaları kolayca taşınır.'); }
+  home.moveg = { stage: 'pack', target, pieces, i: 0, placed: [], left: [], rot: 0 };
+}
+function truckFits(M, gx, gz, w, d) {
+  if (gx < 0 || gz < 0 || gx + w > TRUCK_W || gz + d > TRUCK_H) return false;
+  return !M.placed.some(p => gx < p.gx + p.w && p.gx < gx + w && gz < p.gz + p.d && p.gz < gz + d);
+}
+function moveFinish() {
+  const M = home.moveg, from = ensureHomes(), oldHouse = home.house;
+  if (!game.homes[M.target]) game.homes[M.target] = { items: [], m3: true };
+  const to = game.homes[M.target]; to.m3 = true; if (!to.rooms) to.rooms = {};
+  const roomOf = (H, rk) => rk === 'salon' ? H : (H.rooms[rk] || (H.rooms[rk] = { items: [] }));
+  let moved = 0, stay = 0;
+  const take = (R, it) => { const k = R.items.indexOf(it); if (k >= 0) R.items.splice(k, 1); };
+  for (const p of M.placed) { // kamyona sığanlar yeni evde aynı odaya yerleşir (sığmazsa salona)
+    let ok = false;
+    for (const rk of [p.rk, 'salon']) {
+      const R = roomOf(to, rk);
+      for (let rot = 0; rot < 2 && !ok; rot++) for (let gz = 0; gz < ROOM_D && !ok; gz++) for (let gx = 0; gx < ROOM_W && !ok; gx++) if (homeFits(R, rk, p.it.id, gx, gz, rot)) {
+        take(roomOf(from, p.rk), p.it); p.it.gx = gx; p.it.gz = gz; p.it.rot = rot; R.items.push(p.it); ok = true;
+      }
+      if (ok) break;
+    }
+    if (ok) moved++; else stay++;
+  }
+  for (const [rk, R] of [['salon', from], ...Object.entries(from.rooms || {})]) for (const it of [...R.items]) if (it.side) { // duvar eşyaları elde taşınır
+    const T2 = roomOf(to, rk);
+    for (const side of ['b', 'l', 'r']) { let done = false; for (let u = 0; u <= wallLen(side) - HOME3D[it.id].ww && !done; u++) if (homeWallFits(T2, rk, it.id, side, u)) { take(R, it); it.side = side; it.u = u; T2.items.push(it); done = true; moved++; } if (done) break; }
+  }
+  stay += M.left.length;
+  home.moveg = null;
+  enterHome(M.target); overlay = 'home';
+  showMsg(`🚚 ${HOUSES[M.target].name}'e taşındın! ${moved} eşya geldi${stay ? `, ${stay} eşya sığmadı, eski evde (${HOUSES[oldHouse].name}) kaldı 😅` : '. Hepsi sığdı, harika paketleme!'}`);
+  happySound(); save();
+}
+function drawMoveGame(rx, ry, rw, rh) {
+  const M = home.moveg;
+  ctx.fillStyle = '#263238'; ctx.fillRect(rx, ry, rw, rh);
+  text('🚚 TAŞINMA GÜNÜ', rx + 16, ry + 28, 'bold 18px system-ui, sans-serif', '#ffcc80');
+  if (M.stage === 'pick') {
+    text('Hangi evine taşınıyorsun?', rx + 16, ry + 58, '14px system-ui, sans-serif', '#eceff1');
+    M.others.forEach((hi, i) => uiButton(rx + 16 + (i % 3) * 196, ry + 74 + Math.floor(i / 3) * 52, 188, 44, `🏠 ${HOUSES[hi].name}`, () => moveBegin(hi), { bg: '#1565c0', font: 'bold 14px system-ui, sans-serif' }));
+    uiButton(rx + rw - 120, ry + rh - 40, 110, 30, '✖ VAZGEÇ', () => { home.moveg = null; }, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+    return;
+  }
+  const cs = 38, gx0 = rx + 20, gy0 = ry + 70, gw = TRUCK_W * cs, gh = TRUCK_H * cs;
+  text(`${HOUSES[home.house].name} → ${HOUSES[M.target].name} · eşyaları kamyona sığdır! (R: çevir)`, rx + 16, ry + 52, '13px system-ui, sans-serif', '#b0bec5');
+  ctx.fillStyle = '#eceff1'; ctx.fillRect(gx0 - 6, gy0 - 6, gw + 12, gh + 12); // kamyon kasası
+  ctx.fillStyle = '#90a4ae'; ctx.fillRect(gx0, gy0, gw, gh);
+  ctx.fillStyle = '#1565c0'; ctx.fillRect(gx0 + gw + 6, gy0 + gh * 0.35, 70, gh * 0.65 + 6); ctx.fillStyle = '#81d4fa'; ctx.fillRect(gx0 + gw + 30, gy0 + gh * 0.42, 38, 40); // kabin
+  ctx.fillStyle = '#212121'; for (const wx of [gx0 + 50, gx0 + gw - 60, gx0 + gw + 40]) { ctx.beginPath(); ctx.arc(wx, gy0 + gh + 12, 16, 0, Math.PI * 2); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(0,0,0,0.15)'; for (let c = 0; c <= TRUCK_W; c++) { ctx.beginPath(); ctx.moveTo(gx0 + c * cs, gy0); ctx.lineTo(gx0 + c * cs, gy0 + gh); ctx.stroke(); } for (let r = 0; r <= TRUCK_H; r++) { ctx.beginPath(); ctx.moveTo(gx0, gy0 + r * cs); ctx.lineTo(gx0 + gw, gy0 + r * cs); ctx.stroke(); }
+  const colOf = id => ({ sofa: '#bcaaa4', bed: '#1e88e5', table: '#a1887f', shelf: '#8d6e63', maket: '#7cb342', fishtank: '#4fc3f7', bigtank: '#0288d1', pool: '#29b6f6' })[id] || PAINT_COLORS[(id.length * 3) % 8 + 2];
+  for (const p of M.placed) { ctx.fillStyle = colOf(p.it.id); ctx.fillRect(gx0 + p.gx * cs + 2, gy0 + p.gz * cs + 2, p.w * cs - 4, p.d * cs - 4); text(fitText(homeItemName(p.it), '10px system-ui, sans-serif', p.w * cs - 6), gx0 + (p.gx + p.w / 2) * cs, gy0 + (p.gz + p.d / 2) * cs + 4, 'bold 10px system-ui, sans-serif', '#212121', 'center'); }
+  const cur = M.pieces[M.i];
+  if (cur) {
+    const w = M.rot ? cur.d : cur.w, d = M.rot ? cur.w : cur.d;
+    const cx = Math.floor((mouse.x - gx0) / cs - w / 2 + 0.5), cz = Math.floor((mouse.y - gy0) / cs - d / 2 + 0.5), ok = truckFits(M, cx, cz, w, d);
+    if (mouse.x > gx0 && mouse.x < gx0 + gw && mouse.y > gy0 && mouse.y < gy0 + gh) { ctx.fillStyle = ok ? 'rgba(105,240,174,0.6)' : 'rgba(255,82,82,0.55)'; ctx.fillRect(gx0 + cx * cs, gy0 + cz * cs, w * cs, d * cs); }
+    button(gx0, gy0, gw, gh, () => { if (!truckFits(M, cx, cz, w, d)) { sadSound(); return; } M.placed.push({ it: cur.it, rk: cur.rk, gx: cx, gz: cz, w, d }); M.i++; M.rot = 0; beep(400, 0.06, 'triangle', 0.05); });
+    const px = gx0 + gw + 90;
+    text('SIRADAKİ', px, ry + 84, 'bold 12px system-ui, sans-serif', '#ffcc80');
+    ctx.fillStyle = colOf(cur.it.id); ctx.fillRect(px, ry + 92, w * 18, d * 18);
+    text(`${homeItemName(cur.it)} (${w}x${d})`, px, ry + 108 + d * 18, 'bold 12px system-ui, sans-serif', '#ffffff');
+    text(`${M.pieces.length - M.i} eşya kaldı`, px, ry + 126 + d * 18, '12px system-ui, sans-serif', '#b0bec5');
+    uiButton(px, ry + 140 + d * 18, 120, 30, '↻ ÇEVİR (R)', () => { M.rot ^= 1; }, { bg: '#2e7d32', font: 'bold 12px system-ui, sans-serif' });
+    uiButton(px, ry + 176 + d * 18, 120, 30, '⏭ SIĞMIYOR', () => { M.left.push(cur); M.i++; M.rot = 0; }, { bg: '#e65100', font: 'bold 12px system-ui, sans-serif' });
+  } else text('Kamyon hazır! Yola çık.', gx0 + gw + 90, ry + 100, 'bold 14px system-ui, sans-serif', '#69f0ae');
+  uiButton(rx + rw - 170, ry + rh - 40, 160, 32, '🚚 YOLA ÇIK', () => { for (let k = M.i; k < M.pieces.length; k++) M.left.push(M.pieces[k]); M.i = M.pieces.length; moveFinish(); }, { bg: '#1565c0', font: 'bold 13px system-ui, sans-serif' });
+  uiButton(rx + 16, ry + rh - 40, 110, 30, '✖ VAZGEÇ', () => { home.moveg = null; }, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+}
+// ---- salona eklenen düğmeler ----
+function homeExtraActs(acts, hd, rk, power) {
+  const bed = hd.items.find(i => i.id === 'flowerbed');
+  if (bed) acts.push(['🌱 ÇİÇEK DİK', () => plantFlowerbed(bed), '#2e7d32']);
+  if (hd.items.some(i => i.id === 'foosball')) acts.push(['⚽ LANGIRT MAÇI', () => foosStart(), '#1b5e20']);
+  if (hd.items.some(i => i.id === 'turntable')) acts.push([pikapTrack ? `🎶 ${PIKAP_TRACKS[pikapTrack - 1].name} ⏭` : '🎶 PLAK ÇAL', () => {
+    if (!power) { showMsg('Elektrik yok, pikap çalışmaz.'); return; }
+    pikapTrack = (pikapTrack + 1) % (PIKAP_TRACKS.length + 1);
+    showMsg(pikapTrack ? `🎶 Plak döndü: ${PIKAP_TRACKS[pikapTrack - 1].name}` : '🎶 Pikap durdu.');
+  }, '#6a1b9a']);
+  if (rk === 'salon') {
+    if (isMyBirthday()) acts.push([home.bdayBlown ? '🎉 Parti sürüyor!' : '🎂 MUMLARI ÜFLE', () => { if (!home.bdayBlown) blowCandles(); }, '#c2185b']);
+    else if (!game.myBday) acts.push(['🎂 Doğum günün?', askMyBirthday, '#ad1457']);
+    if (game.houses.length > 1) acts.push(['🚚 TAŞINMA GÜNÜ', startMoving, '#0277bd']);
+  }
+}
+
+// ===================== Boyut Atlası =====================
+let ATLAS_ORE = null;
+function atlasOre() {
+  if (!ATLAS_ORE) {
+    ATLAS_ORE = { ...COMPASS_ORE_KEY, past: 'amber', water: 'prismarine', egypt: 'sandDiamond', knight: 'knightWood', magnet: 'magnetite', blackhole: 'bhOre', candy: 'candy', end: 'whiteEnd', purple: 'purpleEnd' };
+    for (const k of PLANET_KEYS) ATLAS_ORE[k] = k;
+  }
+  return ATLAS_ORE;
+}
+function atlasDims() { return [...new Set([...DIM_KEYS, ...COMPASS_DIMS])].filter(k => k !== 'capital' && DIMS[k]); }
+function atlasState(k) {
+  const v = !!(game.stats.visited && game.stats.visited[k]), hasBoss = !!BOSSES[k], b = hasBoss && souvWon(k), ore = atlasOre()[k], o = !!ore && (game.inv[ore] || 0) > 0;
+  return { v, hasBoss, b, ore, o, done: v && (!hasBoss || b) && (!ore || o) };
+}
+function drawAtlas() {
+  const { x, y } = cityRoom(920, 510, '📖 BOYUT ATLASI', '#b39ddb', '#1a1033');
+  closeButton(x + 876, y + 14, () => { overlay = 'dimcompass'; }); // atlas pusuladan açılır, oraya döner
+  const ks = atlasDims(), st = ks.map(atlasState), done = st.filter(s => s.done).length;
+  text(`${ks.length} boyut · tamamlanan ${done} · 👣 gittin · 👑 boss'u yendin · 💎 cevherini topladın`, x + 24, y + 62, '13px system-ui, sans-serif', '#d1c4e9');
+  ctx.fillStyle = '#311b92'; ctx.fillRect(x + 24, y + 70, 872, 10); ctx.fillStyle = '#ffd54f'; ctx.fillRect(x + 24, y + 70, 872 * done / ks.length, 10);
+  ks.forEach((k, i) => {
+    const s = st[i], cw = 122, ch = 50, bx = x + 24 + (i % 7) * (cw + 3), by = y + 88 + Math.floor(i / 7) * (ch + 3);
+    ctx.fillStyle = s.done ? 'rgba(255,213,79,0.25)' : s.v ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.35)'; roundRect(bx, by, cw, ch, 7); ctx.fill();
+    text(fitText(s.v ? DIMS[k].name : '???', 'bold 11px system-ui, sans-serif', cw - 10), bx + 6, by + 16, 'bold 11px system-ui, sans-serif', s.done ? '#ffd54f' : s.v ? '#ffffff' : '#757575');
+    text(`${s.v ? '👣' : '·'} ${s.hasBoss ? (s.b ? '👑' : '♔') : '—'} ${s.ore ? (s.o ? '💎' : '◇') : '—'}`, bx + 6, by + 38, '13px system-ui, sans-serif', '#eceff1');
+  });
+  if (done === ks.length && !game.dimMaster) { game.dimMaster = true; earn(20000); showMsg('🏅 BOYUT USTASI! Bütün boyutları tamamladın: +20.000 TL'); newsLog('Madencimiz bütün boyutları tamamladı: artık bir BOYUT USTASI!'); happySound(); save(); }
+  text(game.dimMaster ? '🏅 Unvanın: BOYUT USTASI' : 'Hepsini tamamla: "Boyut Ustası" unvanı ve 20.000 TL!', x + 24, y + 496, 'bold 13px system-ui, sans-serif', '#ffd54f');
+}
+
+// ===================== 3B şehirde kar (Kasım-Aralık): kardan adam, kartopu, kar küreme =====================
+function isSnowSeason() { const m = new Date().getMonth(); return m === 10 || m === 11 || isWinter(); }
+function citySnowTick(dt) {
+  if (!city.snowballs) city.snowballs = [];
+  for (const b of city.snowballs) {
+    b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt; b.vy -= 18 * dt; b.t += dt;
+    if (!b.enemy) {
+      const hit = (city.peds || []).find(p => Math.hypot(p.x - b.x, p.z - b.z) < 2 && b.y < 4);
+      if (hit && !b.done) {
+        b.done = true; game.stats.snowHits = (game.stats.snowHits || 0) + 1;
+        showMsg(`❄ İsabet! Köylü güldü ve sana kartopu attı! (isabet ${game.stats.snowHits})`); beep(700, 0.08, 'triangle', 0.04);
+        const dx = city.x - hit.x, dz = city.z - hit.z, l = Math.hypot(dx, dz) || 1;
+        city.snowballs.push({ x: hit.x, z: hit.z, y: 3, vx: dx / l * 30, vz: dz / l * 30, vy: 6, t: 0, enemy: true });
+      }
+    } else if (!b.done && Math.hypot(city.x - b.x, city.z - b.z) < 2 && b.y < 6) { b.done = true; showMsg('😄 Kartopu sana çarptı! Hadi karşılık ver!'); beep(200, 0.1, 'square', 0.03); }
+  }
+  city.snowballs = city.snowballs.filter(b => !b.done && b.y > 0 && b.t < 3);
+}
+function buildSnowman() {
+  if (!isSnowSeason()) { showMsg('Kardan adam için kar lazım! (Kasım-Aralık ya da kış)'); return; }
+  if (city.togg || city.mycar || city.riding) { showMsg('Önce araçtan in.'); return; }
+  if (!game.snowmen) game.snowmen = [];
+  if (game.snowmen.length >= 8) game.snowmen.shift();
+  game.snowmen.push({ x: city.x + Math.sin(city.yaw) * 4, z: city.z - Math.cos(city.yaw) * 4 });
+  showMsg('⛄ Kardan adam yaptın! Havuç burnu da var.'); beep(600, 0.1, 'triangle', 0.05); save();
+}
+function throwSnowball() {
+  if (!isSnowSeason()) { showMsg('Kar yok, kartopu atamazsın.'); return; }
+  if (!city.snowballs) city.snowballs = [];
+  city.snowballs.push({ x: city.x, z: city.z, y: 4, vx: Math.sin(city.yaw) * 42, vz: -Math.cos(city.yaw) * 42, vy: 7, t: 0 });
+  beep(400, 0.05, 'triangle', 0.03);
+}
+function citySnowBoxes(C, faces) {
+  if (!isSnowSeason()) return;
+  for (const s of game.snowmen || []) {
+    if (Math.hypot(s.x - C.x, s.z - C.z) > 110) continue;
+    box(C, faces, s.x, s.z, 3, 3, 2.6, '#fafafa'); box(C, faces, s.x, s.z, 2.2, 2.2, 2, '#ffffff', 2.6); box(C, faces, s.x, s.z, 1.6, 1.6, 1.6, '#fafafa', 4.6);
+    box(C, faces, s.x, s.z + 0.9, 0.3, 1.2, 0.3, '#ff6f00', 5.3); box(C, faces, s.x - 0.4, s.z + 0.8, 0.25, 0.1, 0.25, '#212121', 5.7); box(C, faces, s.x + 0.4, s.z + 0.8, 0.25, 0.1, 0.25, '#212121', 5.7);
+    box(C, faces, s.x, s.z, 1.8, 1.8, 0.2, '#212121', 6.2); box(C, faces, s.x, s.z, 1.2, 1.2, 1, '#212121', 6.4); // şapka
+  }
+  for (const b of city.snowballs || []) box(C, faces, b.x, b.z, 0.8, 0.8, 0.8, '#ffffff', b.y);
+  if (!(game.muni && game.muni.plow)) { // belediyenin kar küreme araçları (karlı aylarda hep çalışır)
+    const a = ((city.t * 16) % 300) - 150, b = ((city.t * 13 + 120) % 160) - 80;
+    vehBox(C, faces, a, -40, false, 6, 3, 2.4, '#ff6f00', 0.5); vehBox(C, faces, a + 3.6, -40, false, 0.6, 4.4, 1.4, '#ffd54f', 0.3);
+    vehBox(C, faces, 40, b, true, 6, 3, 2.4, '#ff6f00', 0.5); vehBox(C, faces, 40, b + 3.6, true, 0.6, 4.4, 1.4, '#ffd54f', 0.3);
+  }
+}
+function drawCitySnowHud() { // karlı aylarda: kardan adam ve kartopu düğmeleri
+  if (!isSnowSeason() || city.riding || city.mycar || city.togg) return;
+  uiButton(VIEW_W - 330, VIEW_H - 96, 156, 32, '⛄ KARDAN ADAM YAP', buildSnowman, { bg: 'rgba(21,101,192,0.9)', font: 'bold 12px system-ui, sans-serif' });
+  uiButton(VIEW_W - 168, VIEW_H - 96, 156, 32, '❄ KARTOPU AT', throwSnowball, { bg: 'rgba(0,105,92,0.9)', font: 'bold 12px system-ui, sans-serif' });
+}
+function citySnowOverlay(horizon) {
+  if (!isSnowSeason()) return;
+  const t = performance.now() / 1000;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  for (let i = 0; i < 140; i++) { const h = hash(i, 9090), x = (h % VIEW_W + Math.sin(t + i) * 25 + VIEW_W) % VIEW_W, y = ((h >> 10) % VIEW_H + t * (40 + h % 50)) % VIEW_H; ctx.fillRect(x, y, 2 + (h % 2), 2 + (h % 2)); }
+}
+
+// ===================== Boss Müzesi: yendiğin her boss'un heykeli, ziyaretçiler bilet alır =====================
+const BOSS_EMOJI = { egypt: '🧟', knight: '🐉', past: '🦖', water: '🐙', magnet: '🤖', blackhole: '🌌', atlantis: '🔱', mirror: '👥', mariana: '🦑', chess: '♟️',
+  kapadokya: '🗿', maya: '🐍', tasdevri: '⛰️', himalaya: '🦍', venedik: '🎭', lale: '🌷', lab: '🤖', efsane: '👁️' };
+function bossEmoji(k) { return (TOUR[k] && TOUR[k].bossEmoji) || BOSS_EMOJI[k] || '🏆'; }
+function bossMuseumWon() { return Object.keys(BOSSES).filter(souvWon); }
+function ensureBMuse() { if (!game.bmuse) game.bmuse = { cash: 0, visitors: 0 }; return game.bmuse; }
+function bossMuseumTick(dt) { // her dakika: (2 + heykel sayısı) ziyaretçi, bilet 15 TL
+  const n = bossMuseumWon().length;
+  if (!n) return;
+  const M = ensureBMuse(), per = (2 + n) / 60 * dt;
+  M.visitors += per; M.cash += per * 15;
+}
+function bossMuseumBoxes(C, faces) {
+  const P = cityPlace('bossmuze');
+  if (!P || Math.hypot(P.x - C.x, P.z - C.z) > 140) return;
+  bossMuseumWon().forEach((k, i) => {
+    const x = P.x - 14 + (i % 8) * 4, z = P.z + 12 + Math.floor(i / 8) * 4, d = BOSSES[k];
+    box(C, faces, x, z, 2.4, 2.4, 1, '#bdbdbd'); box(C, faces, x, z, 1.6, 1.6, 2, d.color || '#9e9e9e', 1); box(C, faces, x, z, 1.2, 1.2, 1, d.dark || '#616161', 3);
+  });
+}
+function bossMuseumLabels(C) {
+  const P = cityPlace('bossmuze');
+  if (!P || Math.hypot(P.x - C.x, P.z - C.z) > 70) return;
+  bossMuseumWon().forEach((k, i) => {
+    const x = P.x - 14 + (i % 8) * 4, z = P.z + 12 + Math.floor(i / 8) * 4, p = toCam(C, x, 5.2, z);
+    if (p[2] < 2) return;
+    drawEmoji(bossEmoji(k), VIEW_W / 2 + CITY_F * p[0] / p[2], VIEW_H / 2 - CITY_F * p[1] / p[2], Math.min(40, 260 / p[2] * 2));
+  });
+}
+function drawBossMuseum() {
+  const { x, y } = cityRoom(900, 500, '🗿 BOSS MÜZESİ', '#ffcc80', '#2b1d14');
+  const M = ensureBMuse(), keys = Object.keys(BOSSES), won = bossMuseumWon();
+  text(`${won.length}/${keys.length} heykel · bugüne kadar ${Math.floor(M.visitors)} ziyaretçi · bilet 15 TL · dakikada ${won.length ? 2 + won.length : 0} ziyaretçi`, x + 24, y + 64, '13px system-ui, sans-serif', '#ffe0b2');
+  keys.forEach((k, i) => {
+    const ok = won.includes(k), bx = x + 24 + (i % 10) * 86, by = y + 80 + Math.floor(i / 10) * 86;
+    ctx.fillStyle = ok ? 'rgba(255,213,79,0.15)' : 'rgba(0,0,0,0.3)'; roundRect(bx, by, 80, 80, 8); ctx.fill();
+    ctx.fillStyle = '#9e9e9e'; ctx.fillRect(bx + 22, by + 52, 36, 8);
+    if (ok) drawEmoji(bossEmoji(k), bx + 40, by + 30, 34); else text('?', bx + 40, by + 42, 'bold 28px system-ui, sans-serif', '#616161', 'center');
+    text(fitText(ok ? BOSSES[k].name : '???', '9px system-ui, sans-serif', 76), bx + 40, by + 73, '9px system-ui, sans-serif', ok ? '#fff' : '#757575', 'center');
+  });
+  text(`💰 Kasada ${fmtMoney(Math.floor(M.cash))} TL bilet parası`, x + 24, y + 470, 'bold 15px system-ui, sans-serif', '#ffd54f');
+  uiButton(x + 640, y + 448, 236, 36, '💰 KASAYI TOPLA', () => { const c = Math.floor(M.cash); if (c <= 0) { showMsg('Kasa boş. Ziyaretçiler geldikçe dolar.'); return; } M.cash -= c; earn(c); showMsg(`Bilet parası toplandı: +${c} TL`); happySound(); save(); }, { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' });
+}
+
+// ===================== Araç pazarı: 0 km bayiler, 2. el ilanlar, garaj, hırsız, kamera, kasko =====================
+// kind: car, suv, sport, van, moto, classic (sadece 2. el), plane, heli (şehirde sürülmez, kendi uçağınla uçarsın)
+const CAR_MODELS = [
+  ['egea', 'Fiat Egea', 'car', 3500, 44], ['clio', 'Renault Clio', 'car', 4000, 45], ['i20', 'Hyundai i20', 'car', 4200, 45], ['corsa', 'Opel Corsa', 'car', 4500, 45],
+  ['corolla', 'Toyota Corolla', 'car', 6000, 48], ['focus', 'Ford Focus', 'car', 6500, 48], ['golf', 'Volkswagen Golf', 'car', 7000, 50], ['civic', 'Honda Civic', 'car', 7500, 50],
+  ['octavia', 'Skoda Octavia', 'car', 8000, 50], ['duster', 'Dacia Duster', 'suv', 6000, 44], ['qashqai', 'Nissan Qashqai', 'suv', 10000, 48], ['3008', 'Peugeot 3008', 'suv', 11000, 48],
+  ['sportage', 'Kia Sportage', 'suv', 11000, 48], ['bmw3', 'BMW 3 Serisi', 'car', 18000, 58], ['audia4', 'Audi A4', 'car', 19000, 58], ['mercc', 'Mercedes C Serisi', 'car', 20000, 58],
+  ['modely', 'Tesla Model Y', 'suv', 26000, 62], ['xc90', 'Volvo XC90', 'suv', 30000, 54], ['rangerover', 'Range Rover', 'suv', 45000, 56], ['p911', 'Porsche 911', 'sport', 60000, 72],
+  ['f8', 'Ferrari F8', 'sport', 120000, 80], ['huracan', 'Lamborghini Huracán', 'sport', 130000, 82], ['transit', 'Ford Transit', 'van', 9000, 40], ['doblo', 'Fiat Doblo', 'van', 5500, 40],
+  ['cbr', 'Honda CBR', 'moto', 3000, 62], ['vespa', 'Vespa', 'moto', 1500, 42],
+  ['anadol', 'Anadol', 'classic', 2500, 36], ['murat131', 'Murat 131', 'classic', 2000, 36], ['sahin', 'Tofaş Şahin', 'classic', 2200, 38], ['devrim', 'Devrim', 'classic', 9000, 34],
+  ['cessna', 'Cessna 172', 'plane', 90000, 0], ['g650', 'Gulfstream G650', 'plane', 400000, 0], ['r44', 'Robinson R44 Helikopter', 'heli', 150000, 0],
+].map(([id, name, kind, price, speed]) => ({ id, name, kind, price, speed }));
+const CAR_BY = Object.fromEntries(CAR_MODELS.map(m => [m.id, m]));
+const CAR_COLORS = ['#e53935', '#1e88e5', '#212121', '#fafafa', '#9e9e9e', '#43a047', '#fdd835', '#ff7043', '#6a1b9a'];
+const CAR_KIND_TR = { car: 'Otomobil', suv: 'SUV', sport: 'Spor', van: 'Ticari', moto: 'Motosiklet', classic: 'Klasik', plane: 'Uçak', heli: 'Helikopter' };
+const BUYER_NAMES = ['Ahmet Bey', 'Selin Hanım', 'Galerici Rıza', 'Kemal Usta', 'Deniz', 'Oto Can', 'Ayten Teyze', 'Murat Abi'];
+const galeriUI = { tab: 'bayi', color: 0, offer: null, page: 0 };
+function ensureCars() {
+  if (!game.cars) game.cars = { list: [], active: null, lock: false, cam: false, listings: [], market: [], marketDay: -1, stolen: [], uid: 1, nextThief: Date.now() + 240000, nextBuyer: Date.now() + 30000, accT: 0 };
+  return game.cars;
+}
+function carModel(c) { return CAR_BY[c.m]; }
+function carValue(c) { const M = carModel(c); return Math.round(M.price * (c.km === 0 ? 1 : 0.85) * (1 - Math.min(0.5, c.km / 200000)) * (0.5 + c.cond / 200) / 10) * 10; }
+function carPlate() { const L = 'ABCDEFGHJKLMNPRSTUVYZ'; return `34 ${L[Math.floor(Math.random() * L.length)]}${L[Math.floor(Math.random() * L.length)]} ${100 + Math.floor(Math.random() * 900)}`; }
+function kaskoOn(c) { return c.ins !== undefined && c.ins >= (game.nights || 0); }
+function activeCar() { const G = ensureCars(); return G.list.find(c => c.uid === G.active && !c.stolen) || null; }
+function refreshMarket() {
+  const G = ensureCars();
+  if (G.marketDay === (game.nights || 0) && G.market.length) return;
+  G.marketDay = game.nights || 0; G.market = [];
+  for (let i = 0; i < 8; i++) {
+    const M = CAR_MODELS[Math.floor(Math.random() * CAR_MODELS.length)], c = { m: M.id, km: 10000 + Math.floor(Math.random() * 210000), cond: 40 + Math.floor(Math.random() * 61), col: Math.floor(Math.random() * CAR_COLORS.length) };
+    const v = carValue(c);
+    G.market.push({ ...c, lid: G.uid++, seller: BUYER_NAMES[Math.floor(Math.random() * BUYER_NAMES.length)], price: Math.round(v * (0.95 + Math.random() * 0.3) / 50) * 50, min: Math.round(v * (0.82 + Math.random() * 0.12)) });
+  }
+}
+function addCar(m, col, km, cond) { const G = ensureCars(); const c = { uid: G.uid++, m, col, km, cond, plate: carPlate(), stolen: false }; G.list.push(c); if (!G.active && carModel(c).speed) G.active = c.uid; return c; }
+function buyNewCar(M) {
+  if (M.kind === 'classic') return;
+  if (!pay(M.price, `${M.name} Bayisi`)) return;
+  const c = addCar(M.id, galeriUI.color, 0, 100);
+  showMsg(`🎉 Sıfır ${M.name} senin! Plaka: ${c.plate}. Garajında seni bekliyor.`); snapPhoto(`Yeni ${M.name}`); happySound(); save();
+}
+function buyUsed(L, price) {
+  if (!pay(price, L.seller)) return;
+  const G = ensureCars();
+  G.market = G.market.filter(x => x !== L);
+  const c = addCar(L.m, L.col, L.km, L.cond);
+  galeriUI.offer = null;
+  showMsg(`🤝 ${L.seller}: "Hayırlı olsun!" ${CAR_BY[L.m].name} ${price} TL'ye senin. Plaka: ${c.plate}`); happySound(); save();
+}
+function sendOffer(L, amount) {
+  if (amount >= L.min) { buyUsed(L, amount); return; }
+  const counter = Math.max(L.min, Math.round((amount + L.price) / 2 / 50) * 50);
+  if (counter >= L.price) { showMsg(`${L.seller}: "O fiyata olmaz, ${L.price} TL son fiyat."`); return; }
+  L.price = counter; galeriUI.offer = { lid: L.lid, amount: Math.min(amount + 50, counter) };
+  showMsg(`${L.seller}: "${amount} TL az olur. ${counter} TL'ye veririm, son sözüm!"`); beep(300, 0.1, 'triangle', 0.04);
+}
+function listCar(c, price) {
+  const G = ensureCars();
+  if (G.listings.some(l => l.uid === c.uid)) return;
+  G.listings.push({ uid: c.uid, price, offers: [] });
+  if (G.active === c.uid) G.active = null;
+  showMsg(`📢 ${carModel(c).name} için ilan verdin: ${price} TL. Alıcılar teklif verecek!`); save();
+}
+function carSold(c, amount, who) {
+  const G = ensureCars();
+  G.list = G.list.filter(x => x !== c); G.listings = G.listings.filter(l => l.uid !== c.uid);
+  if (G.active === c.uid) G.active = null;
+  if (city.mycar && !activeCar()) city.mycar = false;
+  earn(amount); showMsg(`🤝 ${carModel(c).name} ${who}'e ${amount} TL'ye satıldı!`); happySound(); save();
+}
+// her kare: alıcı teklifleri, hırsızlar, polis, kaza bekleme süresi, müze bileti
+function updateCarMarket(dt) {
+  bossMuseumTick(dt);
+  if (!game.cars) return;
+  const G = game.cars, now = Date.now();
+  if (G.accT > 0) G.accT -= dt;
+  if (now > G.nextBuyer && G.listings.length) {
+    G.nextBuyer = now + 25000 + Math.random() * 25000;
+    const L = G.listings[Math.floor(Math.random() * G.listings.length)], c = G.list.find(x => x.uid === L.uid);
+    if (c && !c.stolen) {
+      const v = carValue(c), amount = L.price <= v * 1.02 && Math.random() < 0.6 ? L.price : Math.min(L.price, Math.round(v * (0.8 + Math.random() * 0.3) / 50) * 50);
+      const who = BUYER_NAMES[Math.floor(Math.random() * BUYER_NAMES.length)];
+      L.offers.push({ who, amount }); if (L.offers.length > 3) L.offers.shift();
+      showMsg(`🚗 ${who}, ${carModel(c).name} için ${amount} TL teklif verdi! (Oto Galeri → İLANLARIM)`); beep(880, 0.08, 'triangle', 0.04);
+    }
+  }
+  const parked = G.list.filter(c => !c.stolen && !(city.mycar && c.uid === G.active) && carModel(c).speed);
+  if (now > G.nextThief && parked.length) {
+    G.nextThief = now + 300000 + Math.random() * 300000;
+    const c = parked[Math.floor(Math.random() * parked.length)];
+    if (G.lock) showMsg('🔒 Gece bir hırsız garajına girmeye çalıştı ama kilit dayandı!');
+    else if (G.cam && kaskoOn(c)) showMsg('🛡️ Hırsız garaja yaklaştı ama kamerayı görünce kaçtı! Kamera + kasko: araban tamamen güvende.');
+    else {
+      c.stolen = true; if (G.active === c.uid) G.active = null;
+      G.listings = G.listings.filter(l => l.uid !== c.uid);
+      G.stolen.push({ uid: c.uid, footage: G.cam, reported: false, findAt: 0 });
+      showMsg(`🚨 GARAJINDAN ${carModel(c).name} ÇALINDI! ${G.cam ? 'Kamera hırsızı kaydetti: görüntüyü polise ver (Oto Galeri → GARAJIM).' : 'Garaj kilitli değildi... Polise bildir.'}`);
+      sadSound(); newsLog(`Şehirde araba hırsızlığı: ${carModel(c).name} çalındı!`); save();
+    }
+  }
+  for (const S of G.stolen) if (S.reported && !S.done && now > S.findAt) {
+    S.done = true;
+    const c = G.list.find(x => x.uid === S.uid);
+    if (!c) continue;
+    if (S.found) {
+      c.stolen = false; const bonus = 300 + Math.floor(Math.random() * 600); earn(bonus); game.inv.gold += 5;
+      showMsg(`🚓 Polis hırsızı yakaladı! ${carModel(c).name} geri geldi, hırsızın çaldığı şeylerden payına: +${bonus} TL, 5 altın.`); happySound();
+    } else if (kaskoOn(c)) {
+      const v = carValue(c); G.list = G.list.filter(x => x !== c); earn(v);
+      showMsg(`🛡️ Polis hırsızı bulamadı ama KASKO ${carModel(c).name}'in parasını ödedi: +${v} TL`);
+    } else { G.list = G.list.filter(x => x !== c); showMsg(`😢 Polis ${carModel(c).name}'i bulamadı. Kasko olsaydı parası ödenirdi...`); sadSound(); }
+    save();
+  }
+  G.stolen = G.stolen.filter(S => !S.done);
+}
+function reportTheft(S) {
+  const now = Date.now();
+  S.reported = true; S.found = S.footage || Math.random() < 0.25; S.findAt = now + (S.footage ? 40000 : 70000);
+  showMsg(S.footage ? '🎥 Kamera görüntüsünü polise verdin. Polis hırsızın peşinde!' : '📞 Polise bildirdin. Görüntü olmadan bulmak zor...'); beep(500, 0.1, 'square', 0.04); save();
+}
+// şehirde kendi arabanla: trafik arabasına çok yakın hızlı gidersen kaza
+function myCarTick(dt) {
+  const c = city.mycar && activeCar();
+  if (!c) { if (city.mycar) city.mycar = false; return; }
+  const G = game.cars, sp = city.speed || 0;
+  if (sp > 5) c.km += Math.round(sp * dt * 10);
+  if (sp > 30 && G.accT <= 0) for (const t of city.traffic || []) {
+    const x = t.ns ? laneOf(t) : t.pos, z = t.ns ? t.pos : laneOf(t);
+    if (Math.hypot(x - city.x, z - city.z) < 3) {
+      G.accT = 8; const dmg = 15 + Math.floor(Math.random() * 16); c.cond = Math.max(5, c.cond - dmg);
+      const cost = Math.round(carModel(c).price * dmg / 400 / 10) * 10;
+      if (kaskoOn(c)) { c.cond = Math.min(100, c.cond + dmg); showMsg(`💥 KAZA! Ama KASKO tamir parasını ödedi (${cost} TL). Araban yeniden pırıl pırıl.`); }
+      else showMsg(`💥 KAZA! ${carModel(c).name} hasar aldı (durum %${c.cond}). Tamir: ${cost} TL (Oto Galeri → GARAJIM). Kasko yaptırsan sigorta öderdi!`);
+      beep(90, 0.4, 'sawtooth', 0.06); shakeT = 0.4; save();
+      break;
+    }
+  }
+}
+function myCarSpeed() { const c = activeCar(); return c ? carModel(c).speed * (0.6 + c.cond / 250) : 34; }
+function drawMyCarBoxes(C, faces) {
+  const c = activeCar(); if (!c) return;
+  const M = carModel(c), col = CAR_COLORS[c.col] || '#e53935', ns = Math.abs(Math.cos(city.yaw)) > Math.abs(Math.sin(city.yaw));
+  if (M.kind === 'moto') { vehBox(C, faces, city.x, city.z, ns, 3, 1, 1.2, col, 0.6); box(C, faces, city.x, city.z, 1, 1, 1.6, playerLook(1).shirt, 1.8); return; }
+  const len = M.kind === 'van' ? 6.5 : M.kind === 'sport' ? 5.2 : 5, h = M.kind === 'van' ? 2.6 : M.kind === 'sport' ? 1.1 : 1.5;
+  vehBox(C, faces, city.x, city.z, ns, len, 3, h, col, 0.5);
+  vehBox(C, faces, city.x, city.z, ns, len * 0.55, 2.7, M.kind === 'sport' ? 0.9 : 1.1, '#90caf9', 0.5 + h);
+}
+function drawMyCarDash() {
+  if (!city.mycar) return;
+  const c = activeCar(); if (!c) return;
+  const x = 12, y = VIEW_H - 74;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; roundRect(x, y, 330, 62, 12); ctx.fill();
+  text(`🚗 ${carModel(c).name} · ${c.plate}`, x + 12, y + 22, 'bold 13px system-ui, sans-serif', '#fff');
+  text(`${Math.round((city.speed || 0) * 2)} km/s · durum %${c.cond} · ${kaskoOn(c) ? '🛡️ kasko var' : 'kasko yok'}`, x + 12, y + 46, '12px system-ui, sans-serif', '#b3e5fc');
+  uiButton(x + 256, y + 14, 64, 34, '🚶 İN', () => { city.mycar = false; showMsg('Arabanı park ettin.'); }, { bg: '#c62828', font: 'bold 12px system-ui, sans-serif' });
+}
+function driveCar(c) {
+  const G = ensureCars(), M = carModel(c);
+  if (c.stolen) { showMsg('Bu araba çalındı!'); return; }
+  if (M.kind === 'plane' || M.kind === 'heli') { overlay = 'city3d'; openWorldMap('plane'); showMsg(`✈ ${M.name} ile kalkışa hazır! Haritadan nereye uçacağını seç.`); return; }
+  G.active = c.uid; city.togg = false; city.mycar = true; city.riding = false; city.car = null;
+  overlay = 'city3d'; closeTextAsk(); city.bubble = null;
+  showMsg(`🚗 ${M.name} ile yola çıktın! W/S git, A/D dön. 🚶 İN ile park et.`); beep(300, 0.2, 'sawtooth', 0.04, 200);
+}
+// 2B araba çizimi (kartlar için)
+function drawCarIcon(M, x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (M.kind === 'plane') { ctx.fillStyle = col; ctx.fillRect(-30, -4, 60, 8); ctx.fillRect(-6, -22, 10, 44); ctx.fillRect(22, -12, 6, 10); ctx.fillStyle = '#81d4fa'; ctx.fillRect(18, -3, 8, 4); }
+  else if (M.kind === 'heli') { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, 18, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(14, -3, 20, 4); ctx.fillStyle = '#424242'; ctx.fillRect(-26, -14, 52, 2); ctx.fillRect(-1, -14, 2, 6); ctx.fillStyle = '#81d4fa'; ctx.fillRect(-14, -5, 9, 7); }
+  else if (M.kind === 'moto') { ctx.fillStyle = '#212121'; for (const wx of [-14, 14]) { ctx.beginPath(); ctx.arc(wx, 6, 8, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-14, 2); ctx.lineTo(12, 0); ctx.lineTo(16, -8); ctx.lineTo(-6, -8); ctx.fill(); }
+  else {
+    const tall = M.kind === 'suv' || M.kind === 'van', low = M.kind === 'sport';
+    ctx.fillStyle = col; roundRect(-30, -8, 60, low ? 12 : 16, 5); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-18, -8); ctx.lineTo(M.kind === 'van' ? -22 : -12, tall ? -24 : low ? -15 : -20); ctx.lineTo(M.kind === 'van' ? 20 : 12, tall ? -24 : low ? -15 : -20); ctx.lineTo(22, -8); ctx.fill();
+    ctx.fillStyle = '#81d4fa'; ctx.fillRect(-11, tall ? -21 : low ? -13 : -17, 10, tall ? 11 : low ? 5 : 8); ctx.fillRect(2, tall ? -21 : low ? -13 : -17, 9, tall ? 11 : low ? 5 : 8);
+    ctx.fillStyle = '#212121'; for (const wx of [-18, 18]) { ctx.beginPath(); ctx.arc(wx, low ? 4 : 8, 7, 0, Math.PI * 2); ctx.fill(); }
+    if (M.kind === 'classic') { ctx.fillStyle = '#eceff1'; ctx.fillRect(-30, 0, 60, 2); }
+  }
+  ctx.restore();
+}
+function drawGaleri() {
+  const { x, y } = cityRoom(920, 510, '🚗 OTO GALERİ · BAYİLER VE 2. EL PAZARI', '#90caf9', '#0d1b2a');
+  const G = ensureCars(); refreshMarket();
+  [['bayi', '🏭 0 KM BAYİ'], ['ikinci', '🔄 2. EL İLANLAR'], ['ilan', `📢 İLANLARIM (${G.listings.length})`], ['garaj', `🔑 GARAJIM (${G.list.length})`]].forEach(([k, l], i) =>
+    uiButton(x + 24 + i * 176, y + 50, 168, 30, l, () => { galeriUI.tab = k; galeriUI.page = 0; galeriUI.offer = null; }, { bg: galeriUI.tab === k ? '#1565c0' : '#37474f', font: 'bold 12px system-ui, sans-serif' }));
+  const top = y + 92, f = '11px system-ui, sans-serif';
+  if (galeriUI.tab === 'bayi') {
+    text('RENK:', x + 24, top + 14, 'bold 12px system-ui, sans-serif', '#b3e5fc');
+    CAR_COLORS.forEach((c, i) => { ctx.fillStyle = galeriUI.color === i ? '#fff' : '#000'; ctx.fillRect(x + 72 + i * 28, top, 24, 22); ctx.fillStyle = c; ctx.fillRect(x + 74 + i * 28, top + 2, 20, 18); button(x + 72 + i * 28, top, 24, 22, () => { galeriUI.color = i; }); });
+    text('Sıfır kilometre, garantili. Klasikler sadece 2. elde bulunur.', x + 340, top + 15, f, '#90a4ae');
+    const list = CAR_MODELS.filter(m => m.kind !== 'classic'), per = 15, pages = Math.ceil(list.length / per);
+    list.slice(galeriUI.page * per, galeriUI.page * per + per).forEach((M, i) => {
+      const bx = x + 24 + (i % 5) * 176, by = top + 32 + Math.floor(i / 5) * 118;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(bx, by, 170, 112, 10); ctx.fill();
+      drawCarIcon(M, bx + 85, by + 34, 1, CAR_COLORS[galeriUI.color]);
+      text(fitText(M.name, 'bold 12px system-ui, sans-serif', 160), bx + 85, by + 62, 'bold 12px system-ui, sans-serif', '#fff', 'center');
+      text(`${CAR_KIND_TR[M.kind]}${M.speed ? ` · hız ${M.speed}` : ''}`, bx + 85, by + 77, f, '#90caf9', 'center');
+      uiButton(bx + 10, by + 82, 150, 24, `${fmtMoney(M.price)} TL · SATIN AL`, () => buyNewCar(M), { bg: game.money >= M.price ? '#2e7d32' : '#555', font: 'bold 11px system-ui, sans-serif' });
+    });
+    if (pages > 1) for (let p = 0; p < pages; p++) uiButton(x + 24 + p * 46, y + 470, 40, 26, `${p + 1}`, () => { galeriUI.page = p; }, { bg: galeriUI.page === p ? '#1565c0' : '#37474f' });
+  } else if (galeriUI.tab === 'ikinci') {
+    text(`Bugünün ilanları (her gün yenilenir) · TEKLİF VER ile pazarlık yap!`, x + 24, top + 12, '12px system-ui, sans-serif', '#b3e5fc');
+    G.market.forEach((L, i) => {
+      const M = CAR_BY[L.m], bx = x + 24 + (i % 4) * 220, by = top + 22 + Math.floor(i / 4) * 178;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(bx, by, 212, 170, 10); ctx.fill();
+      drawCarIcon(M, bx + 106, by + 32, 1, CAR_COLORS[L.col]);
+      text(fitText(M.name, 'bold 12px system-ui, sans-serif', 200), bx + 106, by + 62, 'bold 12px system-ui, sans-serif', '#fff', 'center');
+      text(`${fmtMoney(L.km)} km · durum %${L.cond} · ${L.seller}`, bx + 106, by + 78, f, '#b0bec5', 'center');
+      text(`${fmtMoney(L.price)} TL`, bx + 106, by + 96, 'bold 15px system-ui, sans-serif', '#ffd54f', 'center');
+      const O = galeriUI.offer && galeriUI.offer.lid === L.lid ? galeriUI.offer : null;
+      if (O) {
+        uiButton(bx + 8, by + 106, 30, 26, '−', () => { O.amount = Math.max(50, O.amount - Math.round(L.price * 0.03 / 50) * 50 || 50); }, { bg: '#455a64' });
+        text(`${fmtMoney(O.amount)} TL`, bx + 106, by + 124, 'bold 13px system-ui, sans-serif', '#80deea', 'center');
+        uiButton(bx + 174, by + 106, 30, 26, '+', () => { O.amount = Math.min(L.price, O.amount + (Math.round(L.price * 0.03 / 50) * 50 || 50)); }, { bg: '#455a64' });
+        uiButton(bx + 8, by + 138, 196, 26, '📨 TEKLİFİ GÖNDER', () => sendOffer(L, O.amount), { bg: '#1565c0', font: 'bold 11px system-ui, sans-serif' });
+      } else {
+        uiButton(bx + 8, by + 106, 96, 26, 'HEMEN AL', () => buyUsed(L, L.price), { bg: game.money >= L.price ? '#2e7d32' : '#555', font: 'bold 11px system-ui, sans-serif' });
+        uiButton(bx + 108, by + 106, 96, 26, '💬 TEKLİF VER', () => { galeriUI.offer = { lid: L.lid, amount: Math.round(L.price * 0.85 / 50) * 50 }; }, { bg: '#6a1b9a', font: 'bold 11px system-ui, sans-serif' });
+      }
+    });
+  } else if (galeriUI.tab === 'ilan') {
+    if (!G.listings.length) text('İlanın yok. GARAJIM sekmesinden bir arabana İLAN VER, istediğin fiyatı yaz.', x + 24, top + 20, '13px system-ui, sans-serif', '#b0bec5');
+    G.listings.forEach((L, i) => {
+      const c = G.list.find(k => k.uid === L.uid); if (!c) return;
+      const by = top + 8 + i * 96, v = carValue(c);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(x + 24, by, 872, 88, 10); ctx.fill();
+      drawCarIcon(carModel(c), x + 74, by + 40, 0.9, CAR_COLORS[c.col]);
+      text(`${carModel(c).name} · ilan fiyatı ${fmtMoney(L.price)} TL · piyasa değeri ~${fmtMoney(v)} TL`, x + 124, by + 22, 'bold 13px system-ui, sans-serif', '#fff');
+      if (!L.offers.length) text('Teklif bekleniyor... (fiyat piyasa değerine yakınsa alıcılar daha çabuk gelir)', x + 124, by + 44, f, '#90a4ae');
+      L.offers.forEach((o, k) => {
+        const ox = x + 124 + k * 250;
+        text(`${o.who}: ${fmtMoney(o.amount)} TL`, ox, by + 46, 'bold 12px system-ui, sans-serif', '#ffd54f');
+        uiButton(ox, by + 54, 70, 26, '✔ SAT', () => carSold(c, o.amount, o.who), { bg: '#2e7d32', font: 'bold 11px system-ui, sans-serif' });
+        uiButton(ox + 74, by + 54, 70, 26, '↔ PAZARLIK', () => {
+          const counter = Math.round((o.amount + L.price) / 2 / 50) * 50;
+          if (counter <= v * 1.12) { o.amount = counter; showMsg(`${o.who}: "Tamam, ${counter} TL olsun!"`); } else { L.offers.splice(k, 1); showMsg(`${o.who}: "O kadar vermem." (gitti)`); }
+        }, { bg: '#6a1b9a', font: 'bold 10px system-ui, sans-serif' });
+        uiButton(ox + 148, by + 54, 60, 26, '✖', () => { L.offers.splice(k, 1); }, { bg: '#455a64', font: 'bold 11px system-ui, sans-serif' });
+      });
+      uiButton(x + 806, by + 8, 84, 24, 'İLANI KALDIR', () => { G.listings = G.listings.filter(l => l !== L); }, { bg: '#b71c1c', font: '10px system-ui, sans-serif' });
+    });
+  } else drawMyGarage(x, top, G, true);
+}
+// garaj: arabaların, kilit, kamera, kasko, polis, tamir, ilan
+function drawMyGarage(x, top, G, inGaleri) {
+  const f = '11px system-ui, sans-serif';
+  uiButton(x + 24, top, 200, 30, G.lock ? '🔒 GARAJ KİLİTLİ (aç)' : G.lockOwned ? '🔓 GARAJ AÇIK (kilitle)' : '🔒 KİLİT TAK · 200 TL', () => {
+    if (!G.lockOwned) { if (!pay(200, 'Çilingir')) return; G.lockOwned = true; G.lock = true; showMsg('🔒 Garaja sağlam kilit takıldı ve kilitlendi.'); save(); return; }
+    G.lock = !G.lock; showMsg(G.lock ? '🔒 Garaj kilitlendi.' : '🔓 Garaj açık! Hırsızlara dikkat.'); save();
+  }, { bg: G.lock ? '#2e7d32' : '#e65100', font: 'bold 12px system-ui, sans-serif' });
+  uiButton(x + 232, top, 200, 30, G.cam ? '🎥 KAMERA TAKILI ✓' : '🎥 KAMERA TAKTIR · 600 TL', () => { if (G.cam) return; if (!pay(600, 'Güvenlik Kamerası')) return; G.cam = true; showMsg('🎥 Garaja kamera takıldı! Hırsız gelirse görüntüsü kaydedilir.'); save(); }, { bg: G.cam ? '#2e7d32' : '#37474f', font: 'bold 12px system-ui, sans-serif' });
+  text('Kamera + kasko olan araba tamamen güvende 🛡️ · Kasko: çalınırsa ya da kaza yaparsan sigorta öder (10 gün)', x + 444, top + 19, f, '#90caf9');
+  for (const S of G.stolen) {
+    const c = G.list.find(k => k.uid === S.uid); if (!c) continue;
+    const i = G.stolen.indexOf(S);
+    text(`🚨 ÇALINDI: ${carModel(c).name} (${c.plate})${S.reported ? ' · polis arıyor...' : ''}`, x + 24, top + 50 + i * 30, 'bold 12px system-ui, sans-serif', '#ff8a80');
+    if (!S.reported) uiButton(x + 400, top + 34 + i * 30, 260, 26, S.footage ? '🎥 GÖRÜNTÜYÜ POLİSE VER' : '🚓 POLİSE BİLDİR', () => reportTheft(S), { bg: '#1565c0', font: 'bold 11px system-ui, sans-serif' });
+  }
+  const yy = top + 44 + G.stolen.length * 30, mine = G.list.filter(c => !c.stolen);
+  if (!mine.length) { text('Garajın boş. 0 KM BAYİ ya da 2. EL İLANLAR\'dan araba al!', x + 24, yy + 20, '13px system-ui, sans-serif', '#b0bec5'); return; }
+  mine.slice(0, 8).forEach((c, i) => {
+    const M = carModel(c), bx = x + 24 + (i % 4) * 220, by = yy + Math.floor(i / 4) * 170, v = carValue(c), listed = G.listings.some(l => l.uid === c.uid);
+    ctx.fillStyle = G.active === c.uid ? 'rgba(105,240,174,0.15)' : 'rgba(255,255,255,0.06)'; roundRect(bx, by, 212, 162, 10); ctx.fill();
+    drawCarIcon(M, bx + 106, by + 30, 0.9, CAR_COLORS[c.col]);
+    text(fitText(`${M.name} · ${c.plate}`, 'bold 11px system-ui, sans-serif', 200), bx + 106, by + 58, 'bold 11px system-ui, sans-serif', '#fff', 'center');
+    text(`${fmtMoney(c.km)} km · %${c.cond} · değer ${fmtMoney(v)} TL`, bx + 106, by + 73, f, '#b0bec5', 'center');
+    text(kaskoOn(c) ? `🛡️ Kasko ${c.ins - (game.nights || 0) + 1} gün${G.cam ? ' · TAM GÜVENDE' : ''}` : 'Kasko yok', bx + 106, by + 87, f, kaskoOn(c) ? '#69f0ae' : '#ffab91', 'center');
+    uiButton(bx + 6, by + 94, 98, 26, M.speed ? '🚗 SÜR' : '✈ UÇ', () => driveCar(c), { bg: '#2e7d32', font: 'bold 11px system-ui, sans-serif' });
+    const prem = Math.round(v * 0.04 / 10) * 10;
+    uiButton(bx + 108, by + 94, 98, 26, kaskoOn(c) ? '🛡️ UZAT' : `🛡️ KASKO ${prem}`, () => { if (!pay(prem, 'Sigorta Şirketi')) return; c.ins = Math.max(c.ins || 0, (game.nights || 0)) + 10; showMsg(`🛡️ ${M.name} için kasko yapıldı: 10 gün güvende!`); save(); }, { bg: '#00695c', font: 'bold 10px system-ui, sans-serif' });
+    const rep = Math.round(M.price * (100 - c.cond) / 400 / 10) * 10;
+    if (c.cond < 100) uiButton(bx + 6, by + 126, 98, 26, `🔧 TAMİR ${rep}`, () => { if (!pay(rep, 'Oto Tamirci')) return; c.cond = 100; showMsg(`🔧 ${M.name} tamir edildi, pırıl pırıl!`); save(); }, { bg: '#6d4c41', font: 'bold 10px system-ui, sans-serif' });
+    if (inGaleri) uiButton(bx + 108, by + 126, 98, 26, listed ? 'İLANDA' : '📢 İLAN VER', () => {
+      if (listed) return;
+      askText(`Satış fiyatı? (piyasa değeri ~${v} TL)`, s => { const p = parseInt(String(s).replace(/\D/g, ''), 10); if (!p || p < 50) { showMsg('Geçerli bir fiyat yaz.'); return; } listCar(c, p); }, 280, 160, 400);
+    }, { bg: listed ? '#555' : '#1565c0', font: 'bold 10px system-ui, sans-serif' });
+  });
+}
+// ===================== Araç Koleksiyonu Garajı: bütün araçların sergisi ve bilgi kartları =====================
+function drawCarCollection() {
+  const { x, y } = cityRoom(920, 510, '🏎 ARAÇ KOLEKSİYONU GARAJI', '#ffcc80', '#1a1a1a');
+  const G = ensureCars(), t = performance.now() / 1000;
+  const specials = [
+    ['TOGG T10X', !!(game.togg && game.togg.own), '🚗', 'Yerli elektrikli araba · TOGG Fabrikası\'nda üretilir'],
+    ['F1 Arabası', !!game.f1, '🏎️', `Grand Prix yarışçısı${game.f1 && game.f1.wins ? ` · ${game.f1.wins} zafer` : ''}`],
+    ['Uçan Araba', !!game.flyCar, '🛸', '10 araba parçasıyla yapılır · gökyüzünde uçar'],
+    ['F-16', !!game.f16, '✈️', 'Savaş uçağı · R: radar ve füze'],
+    ['Bomba Atış Arabası', !!game.bombCar, '💣', 'Sol tıkla bomba atar'],
+    ['Drone', !!game.drone, '🚁', 'Kumandayla uçar · evde şarj olur'],
+    ['Tank', !!game.tank, '🪖', 'Henüz kimse bulamadı... belki bir gün!'],
+  ];
+  text('ÖZEL ARAÇLAR', x + 24, y + 64, 'bold 13px system-ui, sans-serif', '#ffcc80');
+  specials.forEach(([name, own, ic, info], i) => {
+    const bx = x + 24 + i * 125, by = y + 72;
+    ctx.fillStyle = own ? 'rgba(255,213,79,0.15)' : 'rgba(255,255,255,0.04)'; roundRect(bx, by, 119, 120, 10); ctx.fill();
+    ctx.fillStyle = '#424242'; ctx.fillRect(bx + 15, by + 64, 89, 6); // sergi kaidesi
+    if (own) drawEmoji(ic, bx + 60, by + 40 + Math.sin(t * 2 + i) * 2, 40); else text('?', bx + 60, by + 54, 'bold 32px system-ui, sans-serif', '#616161', 'center');
+    text(fitText(own ? name : '???', 'bold 11px system-ui, sans-serif', 112), bx + 60, by + 88, 'bold 11px system-ui, sans-serif', own ? '#fff' : '#757575', 'center');
+    text(fitText(info, '9px system-ui, sans-serif', 112), bx + 60, by + 104, '9px system-ui, sans-serif', '#b0bec5', 'center');
+  });
+  const mine = G.list.filter(c => !c.stolen);
+  text(`SATIN ALDIĞIN ARAÇLAR (${mine.length}) · Oto Galeri'den al, 2. elde sat`, x + 24, y + 214, 'bold 13px system-ui, sans-serif', '#ffcc80');
+  if (!mine.length) text('Henüz araban yok. Şehirdeki OTO GALERİ\'ye git: sıfır ya da ikinci el araba al!', x + 24, y + 240, '13px system-ui, sans-serif', '#b0bec5');
+  mine.slice(0, 12).forEach((c, i) => {
+    const M = carModel(c), bx = x + 24 + (i % 6) * 146, by = y + 224 + Math.floor(i / 6) * 128;
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(bx, by, 140, 122, 10); ctx.fill();
+    drawCarIcon(M, bx + 70, by + 30, 0.8, CAR_COLORS[c.col]);
+    text(fitText(M.name, 'bold 11px system-ui, sans-serif', 132), bx + 70, by + 58, 'bold 11px system-ui, sans-serif', '#fff', 'center');
+    text(`${CAR_KIND_TR[M.kind]} · ${M.speed ? `hız ${M.speed}` : 'uçar'}`, bx + 70, by + 72, '10px system-ui, sans-serif', '#90caf9', 'center');
+    text(`${c.plate} · ${fmtMoney(c.km)} km`, bx + 70, by + 85, '10px system-ui, sans-serif', '#b0bec5', 'center');
+    uiButton(bx + 20, by + 92, 100, 24, M.speed ? '🚗 SÜR' : '✈ UÇ', () => driveCar(c), { bg: '#2e7d32', font: 'bold 11px system-ui, sans-serif' });
+  });
+  text(`Garaj: ${G.lock ? '🔒 kilitli' : '🔓 açık'} · ${G.cam ? '🎥 kamera var' : 'kamera yok'} · güvenlik ve kasko: Oto Galeri → GARAJIM`, x + 24, y + 498, '12px system-ui, sans-serif', '#ffe0b2');
 }
 function homeItemSize(it) {
   if (it.id === 'painting') return { w: 72, h: 50 };
@@ -16283,6 +17062,7 @@ function drawDimCompass() {
   text('🧭 BOYUT PUSULASI', x + 24, y + 38, 'bold 22px system-ui, sans-serif', '#d1c4e9');
   text('Bir boyut seç, GİT. Dönmek için o boyutun girişindeki DÖNÜŞ KAPISI\'nda E.', x + 24, y + 62, '13px system-ui, sans-serif', '#b39ddb');
   closeButton(x + w - 44, y + 14, () => { overlay = null; });
+  uiButton(x + 252, y + 16, 72, 30, '📖 ATLAS', () => { overlay = 'atlas'; }, { bg: '#ff8f00', font: 'bold 12px system-ui, sans-serif' });
   COMPASS_TABS.forEach((tb, i) => uiButton(x + 330 + i * 116, y + 16, 110, 30, tb.name, () => { compassTab = i; },
     { bg: i === compassTab ? '#7e57c2' : '#2d1f52', font: 'bold 12px system-ui, sans-serif' }));
   // 5 sütun x 3 sıra: 15 boyut sığar, kartlar telefonda da dokunarak seçilir
@@ -18779,7 +19559,7 @@ function drawPickTeam() {
 const CITY_OVERLAYS = new Set(['airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
   'funfair', 'hospital', 'firestation', 'police', 'school', 'military', 'sports', 'winter', 'checkpoint', 'jail', 'repair', 'textile', 'histflight', 'hazel', 'toys', 'ebru', 'hotel', 'garage', 'teknofest',
   'doviz', 'municipal', 'tram', 'holding', 'rize', 'avm', 'berber', 'pharmacy', 'pazar', 'uni', 'bogaz',
-  'metro3d', 'icecream', 'concert', 'bookfair', 'passctl', 'customs']);
+  'metro3d', 'icecream', 'concert', 'bookfair', 'passctl', 'customs', 'galeri', 'carcol', 'bossmuseum']);
 function updateCity3dClock(dt) {
   city.t += dt;
   city.planeT += dt;
@@ -19016,6 +19796,16 @@ function updateMusic() {
     || (overlay === 'cinema' && cinema.seated) // film oynarken müzik susar
     || overlay === 'daha17'                     // dizi izlerken de
     || overlay === 'ending';                    // finalde marş çalar
+  // evdeki pikap: plak çalarken oyunun şarkısı susar
+  const pk = pikapTrack && overlay === 'home' && !quiet && !game.elecCut;
+  if (pk) {
+    if (!pikapAudio || pikapAudio._k !== pikapTrack) { if (pikapAudio) pikapAudio.pause(); pikapAudio = new Audio(PIKAP_TRACKS[pikapTrack - 1].src); pikapAudio.loop = true; pikapAudio._k = pikapTrack; }
+    pikapAudio.volume = Math.max(0, Math.min(1, settings.music));
+    if (pikapAudio.paused) pikapAudio.play().catch(() => {});
+    if (bgSong && !bgSong.paused) bgSong.pause();
+    return;
+  }
+  if (pikapAudio && !pikapAudio.paused) pikapAudio.pause();
   const song = quiet ? bgSong : ensureBgSong();
   if (song) {
     if (quiet) { if (!song.paused) song.pause(); }
@@ -19088,6 +19878,9 @@ function drawCityOverlay() {
   else if (overlay === 'detective') drawDetective();
   else if (overlay === 'spy') drawSpy();
   else if (overlay === 'funfair') drawFunfair();
+  else if (overlay === 'galeri') drawGaleri();
+  else if (overlay === 'carcol') drawCarCollection();
+  else if (overlay === 'bossmuseum') drawBossMuseum();
   else if (overlay === 'hospital') drawHospital();
   else if (overlay === 'firestation') drawFireStation();
   else if (overlay === 'police') drawPoliceStation();
@@ -19902,6 +20695,11 @@ HOUSES.forEach((h, i) => CITY_PLACES.push({
   id: `ev${i}`, name: h.name, x: [-60, -20, 20, 60][i % 4], z: i < 4 ? 20 : 60, w: 18 + i, d: 16, h: 9 + i * 2,
   color: h.roof, house: i, keys: [trLower(h.name)],
 }));
+// yeni binalar: Boss Müzesi, Oto Galeri (bayiler ve 2. el pazarı), Araç Koleksiyonu Garajı
+CITY_PLACES.push(
+  { id: 'bossmuze', name: 'Boss Müzesi', x: -25, z: -175, w: 18, d: 14, h: 12, color: '#a1887f', keys: ['boss müze', 'boss muze', 'heykel müze'], front: { x: -25, z: -158 } },
+  { id: 'galeri', name: 'Oto Galeri', x: 25, z: -175, w: 18, d: 14, h: 10, color: '#42a5f5', keys: ['galeri', 'oto galeri', 'bayi', 'araba al', 'ikinci el'], front: { x: 25, z: -158 } },
+  { id: 'aracgaraj', name: 'Araç Koleksiyonu Garajı', x: -80, z: 100, w: 16, d: 12, h: 9, color: '#ff7043', keys: ['araç garaj', 'arac garaj', 'koleksiyon', 'garajım'], front: { x: -80, z: 86 } });
 function placeFront(p) { return p.front || { x: p.x, z: p.z + 20 }; }
 function cityPlace(id) { return CITY_PLACES.find(p => p.id === id); }
 
@@ -20142,7 +20940,7 @@ function cityInteract() {
   if (!p) { cityTalk('Rehber', 'Bir binanın önüne git ve E\'ye bas.'); return; }
   const rooms = { lunapark: 'funfair', hastane: 'hospital', itfaiye: 'firestation', karakol: 'police', okul: 'school', askerlik: 'military', spor: 'sports', kis: 'winter', tekstil: 'textile', findik: 'hazel', oyuncak: 'toys', ebru: 'ebru', kapalicarsi: 'ebru', otel: 'hotel', garaj: 'garage', teknofest: 'teknofest',
     doviz: 'doviz', holding: 'holding', cayfab: 'rize', avm: 'avm', berber: 'berber', semtpazari: 'pazar', uni: 'uni', vapur: 'bogaz',
-    dondurma: 'icecream', konser: 'concert', kitapfuari: 'bookfair' };
+    dondurma: 'icecream', konser: 'concert', kitapfuari: 'bookfair', galeri: 'galeri', aracgaraj: 'carcol', bossmuze: 'bossmuseum' };
   if (p.id === 'ebru') ebruUI.tab = 'make';
   if (p.id === 'kapalicarsi') ebruUI.tab = 'works'; // çarşıda ebru tüccarları: doğrudan eserler sekmesi
   if (rooms[p.id]) { closeTextAsk(); city.bubble = null; overlay = rooms[p.id]; return; }
@@ -20216,10 +21014,10 @@ function updateCity(dt) {
     city.yaw += turn * 2.2 * dt;
     const mv = ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
     if (mv) {
-      const drive = city.togg && game.togg; // TOGG'la çok hızlı, pil biterse yavaş
-      if (drive) game.togg.bat = Math.max(0, game.togg.bat - 0.8 * toggDrainMul() * dt); // garajdaki batarya pili yavaşlatır
-      // kışın kar küreme yoksa TOGG yavaş gider
-      const sp = (drive ? (game.togg.bat > 0 ? 55 : 18) * (snowOnRoads() ? 0.6 : 1) : 34) * mv * dt, nx = city.x + Math.sin(city.yaw) * sp, nz = city.z - Math.cos(city.yaw) * sp;
+      const myCar = !!(city.mycar && activeCar()), toggOn = !!(city.togg && game.togg) && !myCar, drive = toggOn || myCar; // TOGG'la çok hızlı, pil biterse yavaş
+      if (toggOn) game.togg.bat = Math.max(0, game.togg.bat - 0.8 * toggDrainMul() * dt); // garajdaki batarya pili yavaşlatır
+      // kışın kar küreme yoksa TOGG yavaş gider; kendi araban galeriden aldığın modelin hızında
+      const sp = (myCar ? myCarSpeed() * (snowOnRoads() ? 0.7 : 1) : toggOn ? (game.togg.bat > 0 ? 55 : 18) * (snowOnRoads() ? 0.6 : 1) : 34) * mv * dt, nx = city.x + Math.sin(city.yaw) * sp, nz = city.z - Math.cos(city.yaw) * sp;
       // arabayla yoldan çıkılmaz (yolun dışındaysan önce yola çıkabilirsin)
       const ok = (x, z) => !cityBlocked(x, z) && (!drive || !onRoad(city.x, city.z) || onRoad(x, z));
       if (ok(nx, city.z)) city.x = nx;
@@ -20236,6 +21034,8 @@ function updateCity(dt) {
   }
   city.walkers = city.walkers.filter(w => w.t < 6);
   cityLifeTick(dt); // trafik ışıkları, yayalar, acil araçlar, çevirme
+  citySnowTick(dt); // kartopları
+  myCarTick(dt);    // kendi arabanla kaza, kilometre
 }
 
 // ---- 3B çizim: basit perspektif + ressam algoritması (uzaktan yakına) ----
@@ -20310,7 +21110,7 @@ function cityBlockClouds(C, horizon, nf) {
   }
 }
 function cityGrassBlocks(C, nf) {
-  const S = CITY_BLOCK, R = 60, light = mixColor('#9ccc65', '#24452a', nf * 0.8), dark = mixColor('#7cb342', '#163016', nf * 0.8);
+  const snow = isSnowSeason(), S = CITY_BLOCK, R = 60, light = mixColor(snow ? '#f5f7f8' : '#9ccc65', '#24452a', nf * 0.8), dark = mixColor(snow ? '#d9e2e7' : '#7cb342', '#163016', nf * 0.8);
   const gx0 = Math.floor((C.x - R) / S), gx1 = Math.floor((C.x + R) / S), gz0 = Math.floor((C.z - R) / S), gz1 = Math.floor((C.z + R) / S);
   for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) {
     const h = hash(gx + 5000, gz + 5000) % 3;
@@ -20467,7 +21267,7 @@ function drawCity3D() {
     if (horizon > 90) drawMoonPhase(VIEW_W - 140, Math.min(70, horizon - 40), 24, nf);
   }
   cityBlockClouds(C, horizon, nf); // Minecraft gibi köşeli bulutlar
-  ctx.fillStyle = mixColor('#8bc34a', '#1b3a1b', nf * 0.8); ctx.fillRect(0, horizon, VIEW_W, VIEW_H - horizon);
+  ctx.fillStyle = mixColor(isSnowSeason() ? '#e3eaee' : '#8bc34a', '#1b3a1b', nf * 0.8); ctx.fillRect(0, horizon, VIEW_W, VIEW_H - horizon); // Kasım-Aralık: her yer karlı
   cityGrassBlocks(C, nf); // yakındaki çim bloklar halinde, her blok biraz farklı tonda
   const live = game.town.decor.filter(decorAlive);
   if (live.some(d => d.type === 'rainbow')) {
@@ -20548,7 +21348,8 @@ function drawCity3D() {
   for (const w of city.walkers) { box(C, faces, w.x, w.z, 1.4, 1.4, 2.6, w.color); box(C, faces, w.x, w.z, 1.2, 1.2, 1.2, '#f1c27d', 2.6); }
   if (city.car && city.car.bus) { const c = city.car; drawVehicle(C, faces, c.x, c.z, Math.abs(Math.cos(c.yaw)) > Math.abs(Math.sin(c.yaw)), 'bus', '#fbc02d'); }
   else if (city.car) { const c = city.car; box(C, faces, c.x, c.z, 5, 5, 2.2, '#212121', 0.6); box(C, faces, c.x, c.z, 3.6, 3.6, 1.6, '#90caf9', 2.8); }
-  if (!city.riding && city.togg && game.togg) { /* TOGG: kutularla değil, sonra arkadan resim olarak çizilir (drawToggRear) */ }
+  if (!city.riding && city.mycar && activeCar()) drawMyCarBoxes(C, faces); // galeriden aldığın araba
+  else if (!city.riding && city.togg && game.togg) { /* TOGG: kutularla değil, sonra arkadan resim olarak çizilir (drawToggRear) */ }
   else if (!city.riding) { // oyuncu
     const look = playerLook(1);
     box(C, faces, city.x, city.z, 1.8, 1.4, 2.4, look.legs);
@@ -20559,7 +21360,8 @@ function drawCity3D() {
   }
   faces.sort((a, b) => b.depth - a.depth);
   for (const f of faces) { cityPoly(C, f.v, f.color); if (f.tex && f.depth < 150) cityFaceTex(C, f, nf); } // yakın duvarlarda blok deseni ve pencereler
-  if (!city.riding && city.togg && game.togg) drawToggRear(C); // kamera hep arkada: TOGG T10X'in arkası
+  if (!city.riding && city.togg && game.togg && !city.mycar) drawToggRear(C); // kamera hep arkada: TOGG T10X'in arkası
+  bossMuseumLabels(C); citySnowOverlay(horizon); // müzedeki heykellerin emojileri, yağan kar
   if (nf > 0) { ctx.fillStyle = `rgba(8,12,40,${nf * 0.45})`; ctx.fillRect(0, horizon, VIEW_W, VIEW_H - horizon); } // gece karanlığı
   // bina adları
   // bina adları: yakındakiler önce, üst üste binen ve uzaktaki adlar yazılmaz (karmaşa olmasın)
@@ -20912,7 +21714,7 @@ function cityLifeTick(dt) {
   if (P.jailT > 0) { overlay = 'jail'; return; }
   if (P.impound && city.togg) city.togg = false;
   if (!city.peds) city.peds = [];
-  const driving = !!(city.togg && game.togg && !city.riding);
+  const driving = !!(((city.togg && game.togg) || (city.mycar && activeCar())) && !city.riding);
   const sp = city.lx === undefined ? 0 : Math.hypot(city.x - city.lx, city.z - city.lz) / Math.max(dt, 1e-3);
   city.lx = city.x; city.lz = city.z; city.speed = sp;
   if (driving && !city.wasDriving) P.belt = false; // her binişte kemer yeniden takılır
@@ -20980,6 +21782,8 @@ function cityLifeFlats(C, flat) {
 function cityLifeBoxes(C, faces) {
   if (isAnmaDay()) anmaCityFlag(C, faces);
   cityServiceBoxes(C, faces); // tramvay, belediye araçları, pazar, nöbetçi eczane
+  citySnowBoxes(C, faces);    // kardan adamlar, kartopları, kar küreme araçları
+  bossMuseumBoxes(C, faces);  // Boss Müzesi'nin önündeki heykeller
   const lc = { g: '#00e676', y: '#ffd600', r: '#ff1744' };
   for (const [ix, iz] of TL_CROSSES) { // trafik ışıkları: her geliş yönünün sağ köşesinde, lambalar gelen arabaya bakar
     if (Math.hypot(ix - C.x, iz - C.z) > 90) continue;
@@ -24597,8 +25401,8 @@ function updateOverlay() {
     if (pressed.has('Enter')) launchRocket();
   } else if (overlay === 'golf') {
     updateGolf(1 / 60);
-  } else if (overlay === 'dimcompass' || overlay === 'weatherctl') {
-    if (pressed.has('Escape')) overlay = null;
+  } else if (overlay === 'dimcompass' || overlay === 'weatherctl' || overlay === 'atlas') {
+    if (pressed.has('Escape')) overlay = overlay === 'atlas' ? 'dimcompass' : null;
   } else if (overlay === 'friends') {
     if (pressed.has('Escape')) { closeTextAsk(); overlay = null; }
   } else if (overlay === 'radar') {
@@ -24855,6 +25659,7 @@ function update(dt) {
   updateTornado(dt);
   updateSecretRoom();
   updateBirthday(dt);
+  updateCarMarket(dt); // araba alıcıları, hırsızlar, polis, Boss Müzesi bileti
   updateRepublicDay(dt);
   updateEras();
   updateTnt(dt);
@@ -28839,7 +29644,7 @@ function render() {
   if (state === 'setup') { drawSetup(); drawMessage(); return; } // ilk açılış: isim ve cihaz
   // yazı kutusu sadece harita, 3B şehir ve arkadaşlar penceresinde açık kalır
   if (textAsk && overlay !== 'map' && overlay !== 'city3d' && overlay !== 'worldmap' && overlay !== 'museum' && overlay !== 'timeask' && overlay !== 'friends') closeTextAsk();
-  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); drawToggDash(); drawCityLifeHud(); drawMessage(); return; }
+  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawMessage(); return; }
   // şehirdeki binaların içi: arkada şehir görünür
   if (state === 'playing' && CITY_OVERLAYS.has(overlay) && world) { drawCity3D(); drawCityOverlay(); drawMessage(); drawSleepFade(); return; }
   if (state === 'playing' && metroRide && world) { drawMetroRide(); drawMessage(); return; }
@@ -28974,6 +29779,7 @@ function render() {
     else if (overlay === 'radar') drawRadar();
     else if (overlay === 'friends') drawFriends();
     else if (overlay === 'dimcompass') drawDimCompass();
+    else if (overlay === 'atlas') drawAtlas();
     else if (overlay === 'weatherctl') drawWeatherControl();
     else if (overlay === 'craft') drawCraft();
     else if (overlay === 'dye') drawDye();
