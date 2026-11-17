@@ -759,6 +759,8 @@ const ACHIEVEMENTS = [
   { id: 'ebruMuseum', name: 'Ebru Ustası', desc: 'Müzede 3 ebrun sergilensin', test: g => !!(g.ebru && g.ebru.shown.length >= 3) },
   { id: 'hotel5', name: 'Beş Yıldızlı Otel', desc: 'Antalya Sahil Oteli\'ni 5 yıldıza çıkar', test: g => !!(g.hotel && g.hotel.best >= 5) },
   { id: 'garage10', name: 'Usta Eller', desc: 'Garajında 10 araba tamir et', test: g => !!(g.garage && g.garage.done >= 10) },
+  { id: 'evimguzel', name: 'Evim Güzel Evim', desc: 'Misafir Günü\'nde evine 27/30 puan aldır', test: g => !!g.homeAward },
+  { id: 'vankedi', name: 'Van Kedisi Sahibi', desc: 'Van Gölü Boyutu\'ndan bir Van kedisi sahiplen', test: g => !!g.vanCat },
   { id: 'teknofest', name: 'TEKNOFEST Şampiyonu', desc: 'Robotik ve drone yarışlarında altın madalya al', test: g => !!(g.tekno && g.tekno.champion) },
   { id: 'fx10', name: 'Para Koleksiyoncusu', desc: '10 farklı ülkenin parasını topla', test: g => !!(g.fx && Object.keys(g.fx.have).length >= 10) },
   { id: 'muni', name: 'Temiz Şehir', desc: 'Belediyeye çöp kamyonu ve kar küreme aracı al', test: g => !!(g.muni && g.muni.trash && g.muni.plow) },
@@ -4117,7 +4119,7 @@ function drawSleepFade() {
   text('Z z z . . .', VIEW_W / 2, VIEW_H / 2, 'bold 42px system-ui, sans-serif', '#c5cae9', 'center');
   ctx.globalAlpha = 1;
 }
-function homeHasBed() { return game.houses.some(h => game.homes && game.homes[h] && game.homes[h].items.some(it => it.id === 'bed')); }
+function homeHasBed() { return game.houses.some(h => game.homes && game.homes[h] && allHomeItems(game.homes[h]).some(it => it.id === 'bed')); }
 
 // ===================== Madenci seviyesi =====================
 // Kazdıkça XP gelir; seviye atlayınca yetenekler kendiliğinden açılır
@@ -12266,10 +12268,23 @@ const HOME_DECOR = [
   { id: 'window', name: 'Pencere', price: 90, w: 70, h: 60, wall: true, color: '#81d4fa' },
   { id: 'nazar', name: 'Nazar Boncuğu', price: 100, w: 28, h: 40, wall: true, color: '#1e88e5' },
   { id: 'chair', name: 'Sandalye', price: 40, w: 30, h: 50, color: '#8d6e63' },
-  { id: 'maket', name: '3B Şehir Maketi (trenli)', price: 600, w: 120, h: 50, color: '#7cb342' },
+  { id: 'maket', name: '3B Şehir Maketi', price: 600, w: 120, h: 50, color: '#7cb342' },
+  // odaya özel eşyalar (rooms: hangi odalarda satılır)
+  { id: 'trophycase', name: 'Kupa Dolabı', price: 400, rooms: ['salon'] },
+  { id: 'xmastree', name: 'Yılbaşı Ağacı', price: 250, rooms: ['salon'] },
+  { id: 'wardrobe', name: 'Gardırop', price: 220, rooms: ['yatak'] },
+  { id: 'desk', name: 'Çalışma Masası', price: 150, rooms: ['yatak', 'cati'] },
+  { id: 'nightstand', name: 'Komodin', price: 70, rooms: ['yatak'] },
+  { id: 'counter', name: 'Mutfak Tezgâhı', price: 300, rooms: ['mutfak'] },
+  { id: 'fridge', name: 'Buzdolabı', price: 350, rooms: ['mutfak'] },
+  { id: 'stove', name: 'Ocak ve Fırın', price: 280, rooms: ['mutfak'] },
+  { id: 'arcade', name: 'Atari Makinesi', price: 500, rooms: ['oyun'] },
+  { id: 'console', name: 'Oyun Konsolu', price: 450, rooms: ['salon', 'oyun', 'yatak'] },
+  { id: 'telescope', name: 'Teleskop', price: 300, rooms: ['cati'] },
+  { id: 'boxes', name: 'Eski Sandıklar', price: 30, rooms: ['cati'] },
 ];
 // evlerden birinde nazar boncuğu asılı mı (madende göçük ve gaz daha az olur)
-function hasNazar() { return Object.values(game.homes || {}).some(h => h.items && h.items.some(i => i.id === 'nazar')); }
+function hasNazar() { return Object.values(game.homes || {}).some(h => allHomeItems(h).some(i => i.id === 'nazar')); }
 const HOME_MAX_ITEMS = 24, PAINT_W = 24, PAINT_H = 16, MAX_PAINTINGS = 8;
 const PAINT_COLORS = ['#ffffff', '#000000', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa',
   '#f48fb1', '#8d6e63', '#9e9e9e', '#80deea', '#a5d6a7', '#5d4037'];
@@ -12291,7 +12306,8 @@ const HOME_SONGS = [
   { name: 'Neşeye Övgü', notes: [2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 2, 1, 1] },
 ];
 const home = { house: 0, tab: 'salon', sel: null, erase: false, inst: 'piano', hits: {}, song: -1, pos: 0, paint: null, color: 1, editing: -1,
-  yaw: -0.62, rot: 0, moving: null, hover: null, trainA: 0, lastT: 0, px: 6.5, pz: 5.5, face: 0, walk: 0 };
+  yaw: -0.62, rot: 0, moving: null, hover: null, trainA: 0, lastT: 0, px: 6.5, pz: 5.5, face: 0, walk: 0,
+  room: 'salon', tvg: null, mkEdit: null, mkTool: 'rail', mkColor: 0, mkH: 2, guests: null, cat: null };
 function ensureHomes() {
   if (!game.homes) game.homes = {};
   if (!Array.isArray(game.paintings)) game.paintings = [];
@@ -12302,6 +12318,7 @@ function ensureHomes() {
 }
 function enterHome(i) {
   home.house = i; home.tab = 'salon'; home.sel = null; home.erase = false; home.song = -1; home.pos = 0;
+  home.room = 'salon'; home.tvg = null; home.mkEdit = null; home.guests = null; home.moving = null; home.px = 6.5; home.pz = 5.5;
   ensureHomes();
   overlay = 'home';
   beep(523, 0.1, 'triangle', 0.05); setTimeout(() => beep(659, 0.12, 'triangle', 0.05), 100); // zil sesi
@@ -12362,44 +12379,89 @@ function homeRoomRect(x, y) { return { rx: x + 20, ry: y + 92, rw: 610, rh: 360 
 // ===================== 3B SALON =====================
 // Oda 10 x 8 karedir, duvarlar 4 birim yüksek. Kamera odanın çevresinde döner (oyuncak ev gibi: kameraya
 // yakın duvarlar gizlenir). Yer eşyaları karelere, duvar eşyaları duvar şeridine konur. Karakterin odada yürür.
+// ===================== 3B EV: 5 oda (salon, yatak odası, mutfak, oyun odası, çatı katı) =====================
+// Her oda 10 x 8 karedir, duvarlar 4 birim yüksek. Kamera odanın çevresinde döner (oyuncak ev gibi: kameraya
+// yakın duvarlar gizlenir). Yer eşyaları karelere, duvar eşyaları duvar şeridine konur. Karakterin odada yürür,
+// kapının önüne gidince öbür odaya geçer. Salon h.items'ta, diğer odalar h.rooms[oda].items'ta saklanır.
 const ROOM_W = 10, ROOM_D = 8, ROOM_H = 4;
+const HOME_ROOMS = [
+  { key: 'salon', name: 'SALON', icon: '🛋️', floor: ['#e6b980', '#dcae73', '#e9bf88'], wall: '#fffaf0', plank: true },
+  { key: 'yatak', name: 'YATAK ODASI', icon: '🛏️', floor: ['#9fa8da', '#98a2d6', '#a5addd'], wall: '#e3f2fd' },
+  { key: 'mutfak', name: 'MUTFAK', icon: '🍳', floor: ['#fafafa', '#cfd8dc'], wall: '#fff8e1', checker: true },
+  { key: 'oyun', name: 'OYUN ODASI', icon: '🎮', floor: ['#ef9a9a', '#90caf9', '#a5d6a7', '#fff59d'], wall: '#f3e5f5', checker: true },
+  { key: 'cati', name: 'ÇATI KATI', icon: '🔭', floor: ['#8d6e63', '#7d5f53', '#866354'], wall: '#d7ccc8', plank: true, attic: true },
+];
+const ROOM_BY = Object.fromEntries(HOME_ROOMS.map(r => [r.key, r]));
+// kapılar: salondan dört odaya, her odadan salona
+const ROOM_DOORS = {
+  salon: [{ side: 'b', u: 1, to: 'yatak' }, { side: 'l', u: 3, to: 'mutfak' }, { side: 'r', u: 3, to: 'oyun' }, { side: 'b', u: 8, to: 'cati' }],
+  yatak: [{ side: 'b', u: 4, to: 'salon' }], mutfak: [{ side: 'b', u: 4, to: 'salon' }],
+  oyun: [{ side: 'b', u: 4, to: 'salon' }], cati: [{ side: 'b', u: 4, to: 'salon' }],
+};
 const HOME3D = { // fw x fd: yerde kapladığı kareler · ww: duvarda kaç kare genişlik, y0-y1: duvardaki yüksekliği
   sofa: { fw: 3, fd: 1 }, table: { fw: 2, fd: 1 }, lamp: { fw: 1, fd: 1 }, plant: { fw: 1, fd: 1 }, shelf: { fw: 2, fd: 1 },
   bed: { fw: 2, fd: 3 }, fishtank: { fw: 2, fd: 1 }, rug: { fw: 3, fd: 2 }, chair: { fw: 1, fd: 1 }, maket: { fw: 3, fd: 2 },
+  wardrobe: { fw: 2, fd: 1 }, desk: { fw: 2, fd: 1 }, nightstand: { fw: 1, fd: 1 }, counter: { fw: 3, fd: 1 }, fridge: { fw: 1, fd: 1 },
+  stove: { fw: 1, fd: 1 }, arcade: { fw: 1, fd: 1 }, console: { fw: 1, fd: 1 }, telescope: { fw: 1, fd: 1 }, boxes: { fw: 1, fd: 1 },
+  trophycase: { fw: 2, fd: 1 }, xmastree: { fw: 2, fd: 2 }, souv: { fw: 1, fd: 1 },
   tv: { ww: 2, y0: 1.3, y1: 2.4 }, clock: { ww: 1, y0: 2.5, y1: 3.3 }, window: { ww: 2, y0: 1.3, y1: 2.9 },
   nazar: { ww: 1, y0: 1.7, y1: 2.5 }, painting: { ww: 2, y0: 1.4, y1: 2.6 },
 };
+// boyut hatıraları: o boyutun boss'unu yenince salona konur (ad, emoji)
+const SOUVENIRS = {
+  van: ['Van Kedisi Heykeli', '🐈'], zeugma: ['Mozaik Pano', '🎨'], safranbolu: ['Lokum Kutusu', '🍬'], harran: ['Kerpiç Ev Maketi', '🏠'],
+  salda: ['Salda Kumu Şişesi', '🏝️'], ani: ['Ani Kapısı', '🚪'], viking: ['Viking Kalkanı', '🛡️'], savan: ['Fil Heykeli', '🐘'],
+  petra: ['Petra Taşı', '🗿'], akcaagac: ['Akçaağaç Yaprağı', '🍁'], pazar: ['Kayık Maketi', '🛶'], patagonya: ['Buz Kristali', '🧊'],
+  bulut: ['Şişede Bulut', '☁️'], kaleydo: ['Kaleydoskop', '🔮'], emoji: ['Dev Gülen Yüz', '😀'], dunyasonu: ['Ufuk Küresi', '🌍'],
+  jura: ['Ammonit Fosili', '🐚'], kumsaati: ['Kum Saati', '⏳'], balon: ['Altın Balon', '🎈'], hiz: ['Şimşek Kupası', '⚡'],
+  atlantis: ['Poseidon\'un Mızrağı', '🔱'], mirror: ['Ayna Kristali', '💎'], mariana: ['Titanik Maketi', '🚢'], chess: ['Altın Şah', '♟️'],
+  kapadokya: ['Peri Bacası', '⛰️'], maya: ['Tüylü Yılan Heykeli', '🐍'], tasdevri: ['Ateş Taşı', '🔥'], himalaya: ['Zirve Bayrağı', '🚩'],
+  venedik: ['Karnaval Maskesi', '🎭'], lale: ['Lale Vazosu', '🌷'], lab: ['Formül Şişesi', '🧪'], efsane: ['Bozkurt Heykeli', '🐺'],
+  egypt: ['Firavun Tacı', '👑'], knight: ['Ejderha Pulu', '🐉'], past: ['T-Rex Dişi', '🦖'], water: ['Kraken Heykeli', '🐙'],
+  magnet: ['Dev Mıknatıs', '🧲'], blackhole: ['Kara Delik Küresi', '🌌'],
+};
+function souvWon(k) { return !!(game.bossDefeated && game.bossDefeated[k]) || (k === 'blackhole' && game.stats && game.stats.bhKills); }
 function homeIsWall(id) { return !!(HOME3D[id] && HOME3D[id].ww); }
+function curRoom() {
+  const h = ensureHomes();
+  if (home.room === 'salon') return h;
+  if (!h.rooms) h.rooms = {};
+  if (!h.rooms[home.room]) h.rooms[home.room] = { items: [] };
+  return h.rooms[home.room];
+}
+function allHomeItems(h) { return [...((h && h.items) || []), ...Object.values((h && h.rooms) || {}).flatMap(r => r.items || [])]; }
 function homeFoot(id, gx, gz, rot) {
   const s = HOME3D[id] || { fw: 1, fd: 1 }, w = rot % 2 ? s.fd : s.fw, d = rot % 2 ? s.fw : s.fd;
   return { x0: gx, z0: gz, x1: gx + w, z1: gz + d };
 }
 function boxHit(a, b) { return a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1; }
-function homeFits(h, id, gx, gz, rot, skip) {
+function doorFront(d) { return d.side === 'b' ? { gx: d.u, gz: 0 } : d.side === 'f' ? { gx: d.u, gz: ROOM_D - 1 } : d.side === 'l' ? { gx: 0, gz: d.u } : { gx: ROOM_W - 1, gz: d.u }; }
+function homeFits(R, rk, id, gx, gz, rot, skip) {
   const f = homeFoot(id, gx, gz, rot);
   if (f.x0 < 0 || f.z0 < 0 || f.x1 > ROOM_W || f.z1 > ROOM_D) return false;
+  if (ROOM_DOORS[rk].some(d => { const c = doorFront(d); return boxHit(f, { x0: c.gx, z0: c.gz, x1: c.gx + 1, z1: c.gz + 1 }); })) return false; // kapının önü boş kalır
   const rug = id === 'rug';
-  return !h.items.some(o => o !== skip && o.gx !== undefined && (o.id === 'rug') === rug && boxHit(f, homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
+  return !R.items.some(o => o !== skip && o.gx !== undefined && (o.id === 'rug') === rug && boxHit(f, homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
 }
 function wallLen(side) { return side === 'l' || side === 'r' ? ROOM_D : ROOM_W; }
-function homeWallFits(h, id, side, u, skip) {
+function homeWallFits(R, rk, id, side, u, skip) {
   const ww = HOME3D[id].ww;
   if (u < 0 || u + ww > wallLen(side)) return false;
-  return !h.items.some(o => o !== skip && o.side === side && u < o.u + HOME3D[o.id].ww && o.u < u + ww);
+  if (ROOM_DOORS[rk].some(d => d.side === side && u < d.u + 1 && d.u < u + ww)) return false;
+  return !R.items.some(o => o !== skip && o.side === side && u < o.u + HOME3D[o.id].ww && o.u < u + ww);
 }
-function homeMigrate(h) {
+function homeMigrate(h) { // eski 2B salondaki eşyalar 3B salona taşınır
   h.m3 = true;
-  const keep = [];
+  const keep = [], R = { items: keep };
   for (const it of h.items) {
     const n = { id: it.id, p: it.p };
-    h.items = keep;
     if (homeIsWall(it.id)) {
       let ok = false;
-      for (const side of ['b', 'l', 'r']) for (let u = 0; !ok && u <= wallLen(side) - HOME3D[it.id].ww; u++) if (homeWallFits(h, it.id, side, u)) { n.side = side; n.u = u; ok = true; }
+      for (const side of ['b', 'l', 'r']) for (let u = 0; !ok && u <= wallLen(side) - HOME3D[it.id].ww; u++) if (homeWallFits(R, 'salon', it.id, side, u)) { n.side = side; n.u = u; ok = true; }
       if (ok) keep.push(n);
     } else if (HOME3D[it.id]) {
       let ok = false;
-      for (let gz = 0; !ok && gz < ROOM_D; gz++) for (let gx = 0; !ok && gx < ROOM_W; gx++) if (homeFits(h, it.id, gx, gz, 0)) { n.gx = gx; n.gz = gz; n.rot = 0; ok = true; }
+      for (let gz = 0; !ok && gz < ROOM_D; gz++) for (let gx = 0; !ok && gx < ROOM_W; gx++) if (homeFits(R, 'salon', it.id, gx, gz, 0)) { n.gx = gx; n.gz = gz; n.rot = 0; ok = true; }
       if (ok) keep.push(n);
     }
   }
@@ -12454,65 +12516,107 @@ function homePick(C) {
   }
   return null;
 }
-function homeItemAt(h, pk) {
+function homeItemAt(R, pk) {
   if (!pk) return null;
-  if (pk.side) return h.items.find(o => o.side === pk.side && pk.u >= o.u && pk.u < o.u + HOME3D[o.id].ww) || null;
-  const cell = { x0: pk.gx, z0: pk.gz, x1: pk.gx + 1, z1: pk.gz + 1 }, on = h.items.filter(o => o.gx !== undefined && boxHit(cell, homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
+  if (pk.side) return R.items.find(o => o.side === pk.side && pk.u >= o.u && pk.u < o.u + HOME3D[o.id].ww) || null;
+  const cell = { x0: pk.gx, z0: pk.gz, x1: pk.gx + 1, z1: pk.gz + 1 }, on = R.items.filter(o => o.gx !== undefined && boxHit(cell, homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
   return on.find(o => o.id !== 'rug') || on[0] || null;
 }
+function homeItemName(it) {
+  if (it.id === 'painting') return 'Tablo';
+  if (it.id === 'souv') return (SOUVENIRS[it.dim] || ['Hatıra'])[0];
+  return (HOME_DECOR.find(d => d.id === it.id) || { name: 'Eşya' }).name;
+}
+function selId() { return !home.sel ? null : home.sel.painting !== undefined ? 'painting' : home.sel.souv ? 'souv' : home.sel.id; }
 // ---- odaya tıklama: koy, taşı, sil ----
 function homeClick(C) {
-  const h = ensureHomes(), pk = homePick(C);
+  const R = curRoom(), rk = home.room, pk = homePick(C);
   if (!pk) return;
-  if (home.erase) { const it = homeItemAt(h, pk); if (it) removeHomeItem(h.items.indexOf(it)); return; }
+  if (home.erase) { const it = homeItemAt(R, pk); if (it) removeHomeItem(R.items.indexOf(it)); return; }
   if (home.moving) { // taşınan eşyayı yeni yerine koy
     const it = home.moving;
     if (homeIsWall(it.id)) {
       if (!pk.side) { showMsg('Bu eşya duvara asılır: bir duvara tıkla.'); return; }
       const u = Math.min(pk.u, wallLen(pk.side) - HOME3D[it.id].ww);
-      if (!homeWallFits(h, it.id, pk.side, u, it)) { showMsg('Orada yer yok.'); sadSound(); return; }
+      if (!homeWallFits(R, rk, it.id, pk.side, u, it)) { showMsg('Orada yer yok.'); sadSound(); return; }
       it.side = pk.side; it.u = u;
     } else {
       if (pk.side) { showMsg('Yere tıkla.'); return; }
-      if (!homeFits(h, it.id, pk.gx, pk.gz, home.rot, it)) { showMsg('Oraya sığmıyor! Başka kareye koy ya da R ile çevir.'); sadSound(); return; }
+      if (!homeFits(R, rk, it.id, pk.gx, pk.gz, home.rot, it)) { showMsg('Oraya sığmıyor! Başka kareye koy ya da R ile çevir.'); sadSound(); return; }
       it.gx = pk.gx; it.gz = pk.gz; it.rot = home.rot;
     }
     home.moving = null; beep(400, 0.08, 'triangle', 0.05); save();
     return;
   }
   if (!home.sel) { // seçili bir şey yoksa: tıklanan eşyayı taşımaya başla
-    const it = homeItemAt(h, pk);
+    const it = homeItemAt(R, pk);
     if (it) { home.moving = it; home.rot = it.rot || 0; showMsg(`${homeItemName(it)} elinde: yeni yerine tıkla (R: çevir).`); beep(600, 0.06, 'triangle', 0.04); }
     else showMsg('Sağdaki listeden bir eşya seç, sonra odaya tıkla. Bir eşyayı taşımak için üstüne tıkla.');
     return;
   }
-  if (h.items.length >= HOME_MAX_ITEMS) { showMsg(`Oda dolu! En fazla ${HOME_MAX_ITEMS} eşya. Silgiyle yer aç.`); sadSound(); return; }
-  const id = home.sel.painting !== undefined ? 'painting' : home.sel.id, n = { id };
+  if (R.items.length >= HOME_MAX_ITEMS) { showMsg(`Oda dolu! En fazla ${HOME_MAX_ITEMS} eşya. Silgiyle yer aç.`); sadSound(); return; }
+  const id = selId(), n = { id };
   if (id === 'painting') { if (!game.paintings[home.sel.painting]) return; n.p = home.sel.painting; }
+  if (id === 'souv') {
+    n.dim = home.sel.souv;
+    if (allHomeItems(ensureHomes()).some(o => o.id === 'souv' && o.dim === n.dim)) { showMsg('Bu hatıra zaten evinde.'); home.sel = null; return; }
+  }
   if (homeIsWall(id)) {
     if (!pk.side) { showMsg('Bu eşya duvara asılır: bir duvara tıkla.'); return; }
     n.side = pk.side; n.u = Math.min(pk.u, wallLen(pk.side) - HOME3D[id].ww);
-    if (!homeWallFits(h, id, n.side, n.u)) { showMsg('Duvarda orada yer yok.'); sadSound(); return; }
+    if (!homeWallFits(R, rk, id, n.side, n.u)) { showMsg('Duvarda orada yer yok (kapıların çevresi boş kalır).'); sadSound(); return; }
   } else {
     if (pk.side) { showMsg('Bu eşya yere konur: yere tıkla.'); return; }
     n.gx = pk.gx; n.gz = pk.gz; n.rot = home.rot;
-    if (!homeFits(h, id, n.gx, n.gz, n.rot)) { showMsg('Oraya sığmıyor! Başka kareye koy ya da R ile çevir.'); sadSound(); return; }
+    if (!homeFits(R, rk, id, n.gx, n.gz, n.rot)) { showMsg('Oraya sığmıyor! Başka kareye koy ya da R ile çevir. Kapıların önü boş kalmalı.'); sadSound(); return; }
     const f = homeFoot(id, n.gx, n.gz, n.rot);
     if (id !== 'rug' && home.px > f.x0 && home.px < f.x1 && home.pz > f.z0 && home.pz < f.z1) { showMsg('Karakterin orada duruyor, biraz kenara çekil.'); return; }
   }
-  if (id !== 'painting') {
+  if (id === 'souv') { showMsg(`${SOUVENIRS[n.dim][1]} ${SOUVENIRS[n.dim][0]} yerine kondu!`); home.sel = null; }
+  else if (id !== 'painting') {
     const d = HOME_DECOR.find(k => k.id === id);
     if (d.id === 'bed' && game.inv.bed > 0) { game.inv.bed--; showMsg('Çantandaki yatağı koydun. Gece UYU düğmesiyle uyu.'); } // yaptığın yatak parasız konur
     else if (!pay(d.price, 'Mobilyacı')) return;
-    if (id === 'maket') showMsg('🚂 Şehir maketi kuruldu! Elektrik oldukça tren raylarda döner.');
+    if (id === 'maket') showMsg('🚂 Şehir maketi kuruldu! Elektrik oldukça tren döner. MAKETİ DÜZENLE ile kendi rayını ve binalarını yap.');
+    if (id === 'console') showMsg('🎮 Oyun konsolu kuruldu! Bu odada televizyon varsa OYNA düğmesi çıkar.');
+    if (id === 'xmastree') showMsg('🎄 Yılbaşı ağacı kuruldu! SÜSLE düğmesiyle süsle, süsler tamamlanınca altında hediyeler çıkar.');
+    if (id === 'trophycase') showMsg(`🏆 Kupa dolabı kuruldu! İçinde ${homeTrophies().length} kupa var.`);
   }
-  h.items.push(n);
+  R.items.push(n);
   beep(400, 0.08, 'triangle', 0.05);
   save();
 }
-function homeItemName(it) { return it.id === 'painting' ? 'Tablo' : (HOME_DECOR.find(d => d.id === it.id) || { name: 'Eşya' }).name; }
-// ---- karakter: odada W A S D / oklarla yürür, eşyaların içinden geçmez ----
+function removeHomeItem(k) {
+  const R = curRoom(), it = R.items[k];
+  if (!it) return;
+  R.items.splice(k, 1);
+  const d = HOME_DECOR.find(m => m.id === it.id);
+  if (d) { const back = Math.floor(d.price / 2); game.money += back; showMsg(`${d.name} kaldırıldı (+${back} TL geri).`); }
+  else showMsg(it.id === 'souv' ? 'Hatıra kaldırıldı, listede seni bekliyor.' : 'Tablo duvardan indirildi.');
+  beep(250, 0.08, 'triangle', 0.05);
+  save();
+}
+// ---- odalar arasında geçiş ----
+function goRoom(to, from) {
+  home.room = to; home.moving = null; home.mkEdit = null; home.tvg = null;
+  if (home.sel && home.sel.id) { const d = HOME_DECOR.find(m => m.id === home.sel.id); if (d && d.rooms && !d.rooms.includes(to)) home.sel = null; }
+  const back = (ROOM_DOORS[to] || []).find(d => d.to === from);
+  if (back) {
+    const c = doorFront(back), m = 1.25;
+    home.px = back.side === 'l' ? m : back.side === 'r' ? ROOM_W - m : c.gx + 0.5;
+    home.pz = back.side === 'b' ? m : back.side === 'f' ? ROOM_D - m : c.gz + 0.5;
+  } else { home.px = ROOM_W / 2; home.pz = ROOM_D / 2; }
+  showMsg(`${ROOM_BY[to].icon} ${ROOM_BY[to].name}`);
+  beep(420, 0.12, 'triangle', 0.05); setTimeout(() => beep(520, 0.1, 'triangle', 0.04), 90); // kapı gıcırtısı
+}
+// ---- her kare: karakter, kedi, misafirler, maket treni, TV oyunu ----
 function updateHomeSalon(dt) {
+  if (home.tvg) { updateTvGame(dt); return; }
+  if (home.mkEdit) return;
+  const R = curRoom();
+  for (const it of R.items) if (it.id === 'maket') mkTrainStep(it, dt);
+  updateHomeCat(dt, R);
+  updateGuests(dt);
   if (pressed.has('KeyR')) { home.rot = (home.rot + 1) % 4; beep(500, 0.05, 'triangle', 0.04); }
   if (pressed.has('KeyQ')) home.yaw -= 0.35;
   if (pressed.has('KeyE')) home.yaw += 0.35;
@@ -12524,12 +12628,17 @@ function updateHomeSalon(dt) {
   if (!ix && !iz) { home.walk = 0; return; }
   // tuşlar ekrana göre: ileri = kameradan uzağa
   const s = Math.sin(home.yaw), c = Math.cos(home.yaw), l = Math.hypot(ix, iz);
-  const dx = (ix * c - iz * s) / l, dz = (ix * s + iz * c) / l, sp = 3.2 * dt, h = ensureHomes();
+  const dx = (ix * c - iz * s) / l, dz = (ix * s + iz * c) / l, sp = 3.2 * dt;
   const free = (x, z) => x > 0.3 && x < ROOM_W - 0.3 && z > 0.3 && z < ROOM_D - 0.3 &&
-    !h.items.some(o => o.gx !== undefined && o.id !== 'rug' && (f => x > f.x0 - 0.2 && x < f.x1 + 0.2 && z > f.z0 - 0.2 && z < f.z1 + 0.2)(homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
+    !R.items.some(o => o.gx !== undefined && o.id !== 'rug' && (f => x > f.x0 - 0.2 && x < f.x1 + 0.2 && z > f.z0 - 0.2 && z < f.z1 + 0.2)(homeFoot(o.id, o.gx, o.gz, o.rot || 0)));
   if (free(home.px + dx * sp, home.pz)) home.px += dx * sp;
   if (free(home.px, home.pz + dz * sp)) home.pz += dz * sp;
   home.face = Math.atan2(dx, dz); home.walk += dt * 9;
+  // kapının önüne gelince öbür odaya geç
+  for (const d of ROOM_DOORS[home.room]) {
+    const fc = doorFront(d), dist = d.side === 'b' ? home.pz : d.side === 'f' ? ROOM_D - home.pz : d.side === 'l' ? home.px : ROOM_W - home.px;
+    if (home.px >= fc.gx && home.px <= fc.gx + 1 && home.pz >= fc.gz && home.pz <= fc.gz + 1 && dist < 0.5) { goRoom(d.to, home.room); return; }
+  }
 }
 // tablonun küçük resmi (duvara gerilerek çizilir)
 const paintCanvasCache = new Map();
@@ -12543,11 +12652,32 @@ function paintingCanvas(px) {
   paintCanvasCache.set(px, cv);
   return cv;
 }
+// kazandığın kupalar (kupa dolabında 3B kupa olarak durur)
+function homeTrophies() {
+  const L = [], add = (n, col, name) => { for (let i = 0; i < Math.min(n || 0, 3); i++) L.push({ col, name, big: true }); };
+  add(game.worldCup && game.worldCup.titles, '#ffd54f', 'Dünya Kupası');
+  if (game.tekno && game.tekno.champion) L.push({ col: '#4fc3f7', name: 'TEKNOFEST', big: true });
+  add(game.olympics && game.olympics.wins, '#ff7043', 'Olimpiyat');
+  add(game.coach && game.coach.trophies, '#cfd8dc', 'Avrupa Kupası');
+  add(game.f1 && game.f1.wins, '#e53935', 'Grand Prix');
+  add(game.race && game.race.wins, '#b0bec5', 'Araba Yarışı');
+  for (const k of Object.keys(BOSSES)) if (souvWon(k)) L.push({ col: '#ffca28', name: BOSSES[k].name });
+  return L;
+}
+function todayKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function daysToNewYear() {
+  const now = new Date();
+  if (now.getMonth() === 0 && now.getDate() === 1) return 0;
+  return Math.ceil((new Date(now.getFullYear() + 1, 0, 1) - now) / 864e5);
+}
 // bir yer eşyasını kutulara çevirir (yerel koordinat: lz = 0 eşyanın arka yüzü)
-function homeItemFaces(C, faces, it, power, t) {
+function homeItemFaces(C, faces, it, power, t, ex) {
   const s = HOME3D[it.id], rot = it.rot || 0, f = homeFoot(it.id, it.gx, it.gz, rot), W = s.fw, D = s.fd;
   const T = (lx, lz) => rot === 0 ? [f.x0 + lx, f.z0 + lz] : rot === 1 ? [f.x0 + lz, f.z0 + W - lx] : rot === 2 ? [f.x0 + W - lx, f.z0 + D - lz] : [f.x0 + D - lz, f.z0 + lx];
   const B = (lx0, lz0, lx1, lz1, y0, y1, col) => { const a = T(lx0, lz0), b = T(lx1, lz1); boxFaces(C, faces, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), y0, y1, col); };
+  const glass = (lx0, lz0, lx1, lz1, y0, y1, col) => { const n = faces.length; B(lx0, lz0, lx1, lz1, y0, y1, '#4fc3f7'); for (let i = n; i < faces.length; i++) faces[i].color = col; };
+  const P = (lx, y, lz) => { const a = T(lx, lz); return [a[0], y, a[1]]; };
+  const lit = k => ['#ff5252', '#ffeb3b', '#40c4ff', '#69f0ae', '#e040fb'][(k + Math.floor(t * 2)) % 5];
   switch (it.id) {
     case 'sofa':
       B(0.05, 0.15, 2.95, 0.95, 0, 0.45, '#eceff1'); B(0.05, 0.05, 2.95, 0.32, 0, 1.0, '#e0e0e0');
@@ -12565,6 +12695,7 @@ function homeItemFaces(C, faces, it, power, t) {
     case 'lamp':
       B(0.3, 0.3, 0.7, 0.7, 0, 0.06, '#5d4037'); B(0.46, 0.46, 0.54, 0.54, 0.06, 1.6, '#5d4037');
       B(0.25, 0.25, 0.75, 0.75, 1.55, 1.95, power ? '#fff59d' : '#bcaa7a');
+      if (power) ex.glows.push(P(0.5, 1.75, 0.5));
       break;
     case 'plant':
       B(0.3, 0.3, 0.7, 0.7, 0, 0.35, '#d84315'); B(0.22, 0.22, 0.78, 0.78, 0.35, 0.85, '#43a047');
@@ -12579,48 +12710,399 @@ function homeItemFaces(C, faces, it, power, t) {
       B(0.08, 0.15, 1.92, 2.92, 0.32, 0.55, '#fafafa'); B(0.05, 1.1, 1.95, 2.95, 0.55, 0.62, '#1e88e5');
       B(0.2, 0.25, 0.9, 0.75, 0.55, 0.72, '#ffffff'); B(1.1, 0.25, 1.8, 0.75, 0.55, 0.72, '#ffffff');
       break;
-    case 'fishtank': {
+    case 'fishtank':
       B(0.05, 0.1, 1.95, 0.9, 0, 0.7, '#455a64');
       for (let k = 0; k < 3; k++) { const fx = 0.25 + ((t * 0.3 + k * 0.45) % 1.4); B(fx, 0.4, fx + 0.14, 0.5, 0.95 + k * 0.15, 1.03 + k * 0.15, ['#ff7043', '#ffeb3b', '#e91e63'][k]); }
-      const n = faces.length; B(0.1, 0.15, 1.9, 0.85, 0.7, 1.45, '#4fc3f7');
-      for (let i = n; i < faces.length; i++) faces[i].color = 'rgba(79,195,247,0.38)'; // cam
+      glass(0.1, 0.15, 1.9, 0.85, 0.7, 1.45, 'rgba(79,195,247,0.38)');
+      break;
+    case 'wardrobe':
+      B(0, 0.05, 2, 0.75, 0, 2.5, '#a1887f'); B(0.97, 0.74, 1.03, 0.79, 0.1, 2.4, '#6d4c41');
+      B(0.82, 0.75, 0.9, 0.82, 1.2, 1.35, '#ffd54f'); B(1.1, 0.75, 1.18, 0.82, 1.2, 1.35, '#ffd54f');
+      B(0, 0.05, 2, 0.8, 2.5, 2.6, '#8d6e63');
+      break;
+    case 'desk':
+      for (const [a, b] of [[0.1, 0.15], [1.8, 0.15], [0.1, 0.75], [1.8, 0.75]]) B(a, b, a + 0.1, b + 0.1, 0, 0.72, '#5d4037');
+      B(0.05, 0.1, 1.95, 0.9, 0.72, 0.8, '#8d6e63');
+      B(0.7, 0.35, 1.3, 0.7, 0.8, 0.83, '#90a4ae'); B(0.7, 0.3, 1.3, 0.35, 0.83, 1.2, power ? '#4fc3f7' : '#37474f'); // dizüstü bilgisayar
+      B(1.5, 0.3, 1.7, 0.5, 0.8, 1.0, '#ffb300'); // kalemlik
+      break;
+    case 'nightstand':
+      B(0.15, 0.15, 0.85, 0.85, 0, 0.55, '#8d6e63'); B(0.2, 0.84, 0.8, 0.88, 0.25, 0.3, '#ffd54f');
+      B(0.4, 0.4, 0.6, 0.6, 0.55, 0.62, '#5d4037'); B(0.3, 0.3, 0.7, 0.7, 0.62, 0.85, power ? '#fff59d' : '#bcaa7a');
+      if (power) ex.glows.push(P(0.5, 0.75, 0.5));
+      break;
+    case 'counter':
+      B(0, 0.05, 3, 0.9, 0, 0.9, '#eceff1'); B(0, 0.05, 3, 0.95, 0.9, 0.98, '#5d4037');
+      B(1.2, 0.25, 1.8, 0.7, 0.98, 1.0, '#90a4ae'); B(1.45, 0.1, 1.55, 0.2, 0.98, 1.35, '#b0bec5');
+      for (let k = 0; k < 3; k++) B(0.15 + k, 0.9, 0.85 + k, 0.93, 0.5, 0.56, '#b0bec5');
+      B(0.3, 0.3, 0.6, 0.6, 0.98, 1.2, '#ef5350'); B(2.3, 0.3, 2.7, 0.6, 0.98, 1.08, '#ffffff'); // kavanoz ve tabak
+      break;
+    case 'fridge':
+      B(0.08, 0.08, 0.92, 0.9, 0, 2.3, '#eceff1'); B(0.1, 0.89, 0.9, 0.92, 1.45, 1.5, '#b0bec5');
+      B(0.75, 0.9, 0.82, 0.96, 1.6, 2.0, '#9e9e9e'); B(0.75, 0.9, 0.82, 0.96, 0.6, 1.2, '#9e9e9e');
+      for (let k = 0; k < 4; k++) B(0.18 + k * 0.14, 0.9, 0.27 + k * 0.14, 0.93, 1.8 + (k % 2) * 0.15, 1.9 + (k % 2) * 0.15, ['#e53935', '#43a047', '#1e88e5', '#fdd835'][k]); // magnetler
+      break;
+    case 'stove':
+      B(0.05, 0.1, 0.95, 0.9, 0, 0.9, '#cfd8dc'); B(0.05, 0.1, 0.95, 0.9, 0.9, 0.95, '#212121');
+      for (const [a, b] of [[0.18, 0.22], [0.58, 0.22], [0.18, 0.58], [0.58, 0.58]]) B(a, b, a + 0.24, b + 0.2, 0.95, 0.97, power ? '#ff5722' : '#424242');
+      B(0.15, 0.89, 0.85, 0.92, 0.2, 0.7, '#263238'); B(0.6, 0.35, 0.95, 0.65, 0.97, 1.2, '#78909c'); // fırın ve tencere
+      break;
+    case 'arcade':
+      B(0.1, 0.1, 0.9, 0.9, 0, 1.9, '#5e35b1'); B(0.15, 0.6, 0.85, 0.98, 0.85, 1.0, '#311b92');
+      B(0.2, 0.88, 0.8, 0.92, 1.1, 1.6, power ? ['#00e5ff', '#ff4081', '#76ff03'][Math.floor(t * 1.5) % 3] : '#212121');
+      B(0.1, 0.1, 0.9, 0.95, 1.75, 1.95, '#ffca28'); B(0.3, 0.75, 0.38, 0.83, 1.0, 1.12, '#e53935'); B(0.55, 0.78, 0.65, 0.88, 1.0, 1.04, '#2979ff');
+      break;
+    case 'console':
+      B(0.05, 0.2, 0.95, 0.8, 0, 0.45, '#424242'); B(0.25, 0.35, 0.75, 0.65, 0.45, 0.55, '#eceff1');
+      B(0.66, 0.64, 0.72, 0.67, 0.48, 0.52, power ? '#00e676' : '#424242'); B(0.3, 0.68, 0.5, 0.78, 0.45, 0.5, '#212121');
+      ex.labels.push({ p: P(0.5, 0.95, 0.5), text: '🎮 Konsol', bg: 'rgba(49,27,146,0.85)' });
+      break;
+    case 'telescope':
+      for (const [a, b] of [[0.2, 0.2], [0.72, 0.2], [0.46, 0.75]]) B(a, b, a + 0.07, b + 0.07, 0, 1.0, '#5d4037');
+      B(0.35, 0.35, 0.6, 0.6, 1.0, 1.15, '#37474f');
+      for (let k = 0; k < 4; k++) B(0.38, 0.45 - k * 0.1, 0.58, 0.6 - k * 0.1, 1.15 + k * 0.1, 1.3 + k * 0.1, k === 3 ? '#90caf9' : '#eceff1'); // eğik tüp
+      break;
+    case 'boxes':
+      B(0.05, 0.05, 0.65, 0.65, 0, 0.5, '#a1887f'); B(0.35, 0.35, 0.95, 0.95, 0, 0.42, '#8d6e63'); B(0.15, 0.15, 0.55, 0.55, 0.5, 0.85, '#bcaaa4');
+      break;
+    case 'trophycase': { // camlı kupa dolabı: içinde kazandığın kupalar
+      B(0, 0.1, 2, 0.9, 0, 0.2, '#5d4037'); B(0, 0.1, 2, 0.9, 2.2, 2.35, '#5d4037'); B(0, 0.1, 2, 0.18, 0.2, 2.2, '#4e342e');
+      for (const [a, b] of [[0, 0.1], [1.92, 0.1], [0, 0.82], [1.92, 0.82]]) B(a, b, a + 0.08, b + 0.08, 0.2, 2.2, '#5d4037');
+      for (const y of [0.9, 1.55]) B(0.08, 0.18, 1.92, 0.82, y, y + 0.04, '#8d6e63');
+      const cups = homeTrophies().slice(0, 18);
+      cups.forEach((c, i) => {
+        const shelf = Math.floor(i / 6), y = [0.2, 0.94, 1.59][shelf], cx = 0.22 + (i % 6) * 0.31, cz = 0.5, k = c.big ? 1.25 : 0.9;
+        B(cx - 0.08 * k, cz - 0.08 * k, cx + 0.08 * k, cz + 0.08 * k, y, y + 0.05, '#5d4037');
+        B(cx - 0.025, cz - 0.025, cx + 0.025, cz + 0.025, y + 0.05, y + 0.05 + 0.12 * k, c.col);
+        B(cx - 0.09 * k, cz - 0.09 * k, cx + 0.09 * k, cz + 0.09 * k, y + 0.05 + 0.12 * k, y + 0.05 + 0.3 * k, c.col);
+        B(cx - 0.13 * k, cz - 0.02, cx - 0.09 * k, cz + 0.02, y + 0.12 + 0.15 * k, y + 0.12 + 0.24 * k, c.col); B(cx + 0.09 * k, cz - 0.02, cx + 0.13 * k, cz + 0.02, y + 0.12 + 0.15 * k, y + 0.12 + 0.24 * k, c.col);
+      });
+      glass(0.02, 0.12, 1.98, 0.9, 0.2, 2.2, 'rgba(178,235,242,0.22)');
+      ex.labels.push({ p: P(1, 2.65, 0.5), text: `🏆 ${homeTrophies().length} kupa`, bg: 'rgba(130,90,0,0.85)' });
       break;
     }
-    case 'maket': drawMaketFaces(C, faces, B, power, t); break;
+    case 'xmastree': { // yılbaşı ağacı: süsler, yanıp sönen ışıklar, altında hediyeler
+      B(0.8, 0.8, 1.2, 1.2, 0, 0.3, '#c62828');
+      [[0.6, 0.3, 0.9, '#2e7d32'], [0.48, 0.9, 1.4, '#388e3c'], [0.34, 1.4, 1.85, '#43a047'], [0.18, 1.85, 2.15, '#4caf50']].forEach(([r, y0, y1, col]) => B(1 - r, 1 - r, 1 + r, 1 + r, y0, y1, col));
+      B(0.92, 0.92, 1.08, 1.08, 2.15, 2.32, '#ffd54f');
+      const orn = it.orn || 0;
+      const spots = [[0.42, 0.55, 0.42], [1.58, 0.6, 0.5], [1.5, 0.75, 1.58], [0.45, 0.7, 1.55], [0.55, 1.1, 0.55], [1.45, 1.05, 0.6], [1.45, 1.2, 1.45], [0.55, 1.15, 1.45],
+        [0.68, 1.55, 0.68], [1.32, 1.6, 0.7], [1.3, 1.7, 1.32], [0.7, 1.65, 1.3]];
+      for (let k = 0; k < orn && k < 12; k++) { const [a, y, b] = spots[k]; B(a - 0.06, b - 0.06, a + 0.06, b + 0.06, y, y + 0.12, power ? lit(k) : ['#e53935', '#fdd835', '#1e88e5'][k % 3]); }
+      if (orn >= 12 && it.giftDay !== todayKey()) { // hediyeler
+        [[0.05, 0.05, '#e53935', 0.35], [1.55, 0.1, '#1e88e5', 0.28], [0.1, 1.55, '#8e24aa', 0.3], [1.6, 1.5, '#fdd835', 0.25]].forEach(([a, b, col, h]) => {
+          B(a, b, a + 0.38, b + 0.38, 0, h, col); B(a + 0.16, b, a + 0.22, b + 0.38, h, h + 0.02, '#ffffff'); B(a, b + 0.16, a + 0.38, b + 0.22, h, h + 0.02, '#ffffff');
+        });
+      }
+      const dn = daysToNewYear();
+      ex.labels.push({ p: P(1, 2.7, 1), text: dn === 0 ? '🎉 MUTLU YILLAR!' : `🎄 Yılbaşına ${dn} gün · süs ${Math.min(orn, 12)}/12`, bg: 'rgba(27,94,32,0.88)' });
+      break;
+    }
+    case 'souv': { // boyut hatırası: mermer kaide, üstünde emoji heykel
+      B(0.2, 0.2, 0.8, 0.8, 0, 0.7, '#eceff1'); B(0.15, 0.15, 0.85, 0.85, 0.7, 0.78, '#ffd54f'); B(0.15, 0.15, 0.85, 0.85, 0, 0.08, '#bdbdbd');
+      const pos = P(0.5, 1.12, 0.5), sv = SOUVENIRS[it.dim] || ['Hatıra', '⭐'];
+      faces.push({ depth: toCam(C, ...pos)[2] - 0.3, emoji: sv[1], pos, size: 0.62 });
+      break;
+    }
+    case 'maket': drawMaketFaces(C, faces, B, power, t, it, P, ex); break;
   }
-  if (it.id === 'lamp' && power) { const a = T(0.5, 0.5); return { glow: [a[0], 1.75, a[1]] }; }
-  if (it.id === 'maket') { const a = T(1.5, 1); return { label: [a[0], 1.55, a[1]] }; }
-  return null;
 }
-// 3B şehrin maketi: masa, yeşil zemin, şehrin binaları küçültülmüş, çevresinde oval ray ve tren
+// ---- 3B şehrin maketi: masa, yeşil zemin, şehrin binaları küçültülmüş, ray ve tren ----
+// MAKETİ DÜZENLE: 24 x 16 karelik ızgaraya kendi rayını, binalarını ve ağaçlarını koyarsın.
+const MK_W = 24, MK_H = 16, MK_COLORS = ['#ef5350', '#42a5f5', '#ffca28', '#66bb6a', '#ab47bc', '#eceff1'];
 let maketPlaces = null;
-function drawMaketFaces(C, faces, B, power, t) {
+const mkTrains = new WeakMap();
+function mkData(it) { if (!it.mk) it.mk = { r: [], b: {}, tr: [], hide: false }; return it.mk; }
+function mkCell(i) { return [0.06 + (i % MK_W + 0.5) * (2.88 / MK_W), 0.06 + (Math.floor(i / MK_W) + 0.5) * (1.88 / MK_H)]; }
+function mkTrainStep(it, dt) {
+  const M = mkData(it), R = new Set(M.r);
+  if (R.size < 2) return;
+  let s = mkTrains.get(it);
+  if (!s || !R.has(s.hist[0])) { const c0 = M.r[0]; s = { hist: [c0, c0, c0, c0, c0], t: 0 }; mkTrains.set(it, s); }
+  if (game.elecCut) return;
+  s.t += dt * 2.4;
+  while (s.t >= 1) {
+    s.t -= 1;
+    const cur = s.hist[0], prev = s.hist[1], cx = cur % MK_W, cy = Math.floor(cur / MK_W);
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [cx + dx, cy + dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < MK_W && y < MK_H)
+      .map(([x, y]) => y * MK_W + x).filter(i => R.has(i) && i !== prev);
+    let nx;
+    if (!nb.length) nx = prev; // çıkmaz: geri dön
+    else { const straight = cur + (cur - prev); nx = prev !== cur && nb.includes(straight) ? straight : nb[Math.floor(Math.random() * nb.length)]; }
+    s.hist.unshift(nx); s.hist.length = 5;
+  }
+}
+function drawMaketFaces(C, faces, B, power, t, it, P, ex) {
+  const M = mkData(it), y = 0.785;
   for (const [a, b] of [[0.1, 0.1], [2.8, 0.1], [0.1, 1.8], [2.8, 1.8]]) B(a, b, a + 0.1, b + 0.1, 0, 0.65, '#4e342e');
   B(0, 0, 3, 2, 0.65, 0.75, '#6d4c41');
   B(0.06, 0.06, 2.94, 1.94, 0.75, 0.78, '#8bc34a');
-  if (!maketPlaces) maketPlaces = CITY_PLACES.filter(p => !p.flat && p.w && p.d && Math.abs(p.x) <= 200 && Math.abs(p.z) <= 230);
-  for (const p of maketPlaces) {
-    const cx = 1.5 + p.x / 200 * 0.95, cz = 1 + p.z / 230 * 0.56, w = Math.max(0.03, p.w / 200 * 0.95), d = Math.max(0.03, p.d / 230 * 0.56);
-    B(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, 0.78, 0.8 + Math.min(0.32, (p.h || 6) * 0.011), p.color || '#90a4ae');
+  if (!M.hide) {
+    if (!maketPlaces) maketPlaces = CITY_PLACES.filter(p => !p.flat && p.w && p.d && Math.abs(p.x) <= 200 && Math.abs(p.z) <= 230);
+    for (const p of maketPlaces) {
+      const cx = 1.5 + p.x / 200 * 0.95, cz = 1 + p.z / 230 * 0.56, w = Math.max(0.03, p.w / 200 * 0.95), d = Math.max(0.03, p.d / 230 * 0.56);
+      B(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, 0.78, 0.8 + Math.min(0.32, (p.h || 6) * 0.011), p.color || '#90a4ae');
+    }
   }
-  // ray: oval, traversler
-  const RX = 1.32, RZ = 0.82, N = 36, y = 0.785;
-  for (let k = 0; k < N; k++) {
-    const a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2;
-    const P = (a, r) => [1.5 + Math.cos(a) * RX * r, 1 + Math.sin(a) * RZ * r];
-    const q = [P(a0, 0.95), P(a1, 0.95), P(a1, 1.05), P(a0, 1.05)];
-    B(Math.min(...q.map(v => v[0])), Math.min(...q.map(v => v[1])), Math.max(...q.map(v => v[0])), Math.max(...q.map(v => v[1])), y, y + 0.012, '#5d4037');
+  const hw = 2.88 / MK_W / 2, hd = 1.88 / MK_H / 2;
+  for (const [i, v] of Object.entries(M.b)) { const [cx, cz] = mkCell(+i); B(cx - hw + 0.01, cz - hd + 0.01, cx + hw - 0.01, cz + hd - 0.01, 0.78, 0.8 + v[1] * 0.07, MK_COLORS[v[0]]); }
+  for (const i of M.tr) { const [cx, cz] = mkCell(i); B(cx - 0.012, cz - 0.012, cx + 0.012, cz + 0.012, 0.78, 0.84, '#6d4c41'); B(cx - 0.045, cz - 0.045, cx + 0.045, cz + 0.045, 0.84, 0.93, '#2e7d32'); }
+  const cars = [];
+  if (M.r.length >= 2) { // kendi döşediğin ray ve tren
+    for (const i of M.r) { const [cx, cz] = mkCell(i); B(cx - hw, cz - hd, cx + hw, cz + hd, 0.78, 0.792, '#5d4037'); }
+    const s = mkTrains.get(it);
+    if (s) for (let k = 0; k < 3; k++) {
+      const a = mkCell(s.hist[k + 1]), b = mkCell(s.hist[k]);
+      cars.push([a[0] + (b[0] - a[0]) * s.t, a[1] + (b[1] - a[1]) * s.t]);
+    }
+  } else { // hazır oval ray
+    const RX = 1.32, RZ = 0.82, N = 36;
+    for (let k = 0; k < N; k++) {
+      const a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2;
+      const Q = (a, r) => [1.5 + Math.cos(a) * RX * r, 1 + Math.sin(a) * RZ * r];
+      const q = [Q(a0, 0.95), Q(a1, 0.95), Q(a1, 1.05), Q(a0, 1.05)];
+      B(Math.min(...q.map(v => v[0])), Math.min(...q.map(v => v[1])), Math.max(...q.map(v => v[0])), Math.max(...q.map(v => v[1])), y, y + 0.012, '#5d4037');
+    }
+    for (let k = 0; k < 3; k++) { const a = home.trainA - k * 0.24; cars.push([1.5 + Math.cos(a) * RX, 1 + Math.sin(a) * RZ]); }
   }
-  // tren: lokomotif ve iki vagon
-  const A = home.trainA;
-  ['#c62828', '#1e88e5', '#fdd835'].forEach((col, k) => {
-    const a = A - k * 0.24, x = 1.5 + Math.cos(a) * RX, z = 1 + Math.sin(a) * RZ;
-    B(x - 0.07, z - 0.07, x + 0.07, z + 0.07, y + 0.012, y + 0.12, col);
+  cars.forEach(([x, z], k) => { // lokomotif ve iki vagon
+    B(x - 0.07, z - 0.07, x + 0.07, z + 0.07, y + 0.012, y + 0.12, ['#c62828', '#1e88e5', '#fdd835'][k]);
     if (k === 0) { B(x - 0.02, z - 0.02, x + 0.02, z + 0.02, y + 0.12, y + 0.18, '#212121'); if (power) B(x - 0.03, z - 0.03, x + 0.03, z + 0.03, y + 0.08, y + 0.11, '#ffeb3b'); }
   });
+  ex.labels.push({ p: P(1.5, 1.55, 1), text: power ? '🚂 Tren çalışıyor' : '⚡ Elektrik yok: tren durdu', bg: power ? 'rgba(27,94,32,0.85)' : 'rgba(183,28,28,0.85)' });
 }
-function drawHomeSalon(x, y, H, hd) {
+// maket düzenleyici: yukarıdan bakılan ızgara (fareyle boya)
+function drawMaketEditor(rx, ry, rw, rh) {
+  const it = home.mkEdit, M = mkData(it), cell = 19, gw = MK_W * cell, gh = MK_H * cell, gx = rx + 14, gy = ry + 38;
+  ctx.fillStyle = '#1b5e20'; ctx.fillRect(rx, ry, rw, rh);
+  text('🛠 MAKETİ DÜZENLE · fareyi basılı tutup boya', rx + 14, ry + 24, 'bold 14px system-ui, sans-serif', '#ffffff');
+  ctx.fillStyle = '#5d4037'; ctx.fillRect(gx - 6, gy - 6, gw + 12, gh + 12);
+  ctx.fillStyle = '#8bc34a'; ctx.fillRect(gx, gy, gw, gh);
+  if (mouseHeld && mouse.x >= gx && mouse.x < gx + gw && mouse.y >= gy && mouse.y < gy + gh) {
+    const i = Math.floor((mouse.y - gy) / cell) * MK_W + Math.floor((mouse.x - gx) / cell), T = home.mkTool;
+    const drop = () => { M.r = M.r.filter(v => v !== i); delete M.b[i]; M.tr = M.tr.filter(v => v !== i); };
+    if (T === 'erase') drop();
+    else if (T === 'rail' && !M.r.includes(i)) { drop(); M.r.push(i); }
+    else if (T === 'bld' && !(M.b[i] && M.b[i][0] === home.mkColor && M.b[i][1] === home.mkH)) { drop(); M.b[i] = [home.mkColor, home.mkH]; }
+    else if (T === 'tree' && !M.tr.includes(i)) { drop(); M.tr.push(i); }
+  }
+  const R = new Set(M.r);
+  for (let i = 0; i < MK_W * MK_H; i++) {
+    const x = gx + (i % MK_W) * cell, y = gy + Math.floor(i / MK_W) * cell;
+    if (R.has(i)) { // ray: komşulara göre çizilir
+      ctx.fillStyle = '#795548'; ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      ctx.fillStyle = '#cfd8dc'; const c = cell / 2;
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => { const nx = i % MK_W + dx, ny = Math.floor(i / MK_W) + dy; return nx >= 0 && ny >= 0 && nx < MK_W && ny < MK_H && R.has(ny * MK_W + nx); });
+      for (const [dx, dy] of nb) ctx.fillRect(x + c + Math.min(0, dx) * c - (dx ? 0 : 2), y + c + Math.min(0, dy) * c - (dy ? 0 : 2), dx ? c : 4, dy ? c : 4);
+      if (!nb.length) ctx.fillRect(x + c - 2, y + c - 2, 4, 4);
+    } else if (M.b[i]) { const [col, h] = M.b[i]; ctx.fillStyle = MK_COLORS[col]; ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4); text(String(h), x + cell / 2, y + 14, 'bold 11px system-ui, sans-serif', '#263238', 'center'); }
+    else if (M.tr.includes(i)) { ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(x + cell / 2, y + cell / 2, 6, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 1;
+  for (let c = 1; c < MK_W; c++) { ctx.beginPath(); ctx.moveTo(gx + c * cell, gy); ctx.lineTo(gx + c * cell, gy + gh); ctx.stroke(); }
+  for (let r = 1; r < MK_H; r++) { ctx.beginPath(); ctx.moveTo(gx, gy + r * cell); ctx.lineTo(gx + gw, gy + r * cell); ctx.stroke(); }
+  text(M.r.length >= 2 ? `Ray: ${M.r.length} kare · tren senin rayında gider (yan yana karelerden yol yap, ucu kapalıysa geri döner)` : 'Ray döşemezsen tren hazır oval rayda döner. En az 2 kare ray koy.', gx, gy + gh + 22, '11px system-ui, sans-serif', '#c8e6c9');
+}
+function drawMaketTools(cx, y) {
+  text('ARAÇLAR', cx, y + 104, 'bold 12px system-ui, sans-serif', '#ffcc80');
+  [['rail', '🛤 RAY'], ['bld', '🏠 BİNA'], ['tree', '🌳 AĞAÇ'], ['erase', '🧽 SİL']].forEach(([k, l], i) =>
+    uiButton(cx + (i % 2) * 108, y + 112 + Math.floor(i / 2) * 34, 104, 30, l, () => { home.mkTool = k; }, { bg: home.mkTool === k ? '#ff8f00' : '#5d4037', font: 'bold 12px system-ui, sans-serif' }));
+  text('BİNA RENGİ', cx, y + 200, 'bold 12px system-ui, sans-serif', '#ffcc80');
+  MK_COLORS.forEach((c, i) => { ctx.fillStyle = home.mkColor === i ? '#ffffff' : '#3e2723'; ctx.fillRect(cx + i * 35 - 2, y + 208, 32, 32); ctx.fillStyle = c; ctx.fillRect(cx + i * 35, y + 210, 28, 28); button(cx + i * 35, y + 210, 28, 28, () => { home.mkColor = i; home.mkTool = 'bld'; }); });
+  text('BİNA BOYU', cx, y + 262, 'bold 12px system-ui, sans-serif', '#ffcc80');
+  [1, 2, 3, 4].forEach(h => uiButton(cx + (h - 1) * 53, y + 270, 49, 28, `${h} kat`, () => { home.mkH = h; home.mkTool = 'bld'; }, { bg: home.mkH === h ? '#ff8f00' : '#5d4037', font: 'bold 12px system-ui, sans-serif' }));
+  const M = mkData(home.mkEdit);
+  uiButton(cx, y + 312, 215, 30, M.hide ? '🏙 Hazır şehri GÖSTER' : '🏙 Hazır şehri GİZLE', () => { M.hide = !M.hide; }, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+  uiButton(cx, y + 350, 104, 32, '🗑 TEMİZLE', () => { M.r = []; M.b = {}; M.tr = []; }, { bg: '#b71c1c', font: 'bold 12px system-ui, sans-serif' });
+  uiButton(cx + 111, y + 350, 104, 32, '✔ BİTTİ', () => { home.mkEdit = null; save(); showMsg('Maket kaydedildi!'); }, { bg: '#2e7d32', font: 'bold 13px system-ui, sans-serif' });
+}
+// ---- Van kedisi: salonda dolaşır, koltukta uyur (bir gözü mavi, bir gözü yeşil) ----
+function updateHomeCat(dt, R) {
+  if (!game.vanCat || home.room !== 'salon') return;
+  const c = home.cat || (home.cat = { x: 2.5, z: 6.5, tx: 2.5, tz: 6.5, mode: 'walk', t: 2, face: 0, y: 0 });
+  if (c.mode === 'sleep') { c.t -= dt; if (c.t <= 0) { c.mode = 'walk'; c.y = 0; c.t = 0; } return; }
+  const dx = c.tx - c.x, dz = c.tz - c.z, l = Math.hypot(dx, dz);
+  if (l > 0.05) { const sp = Math.min(l, 0.9 * dt); c.x += dx / l * sp; c.z += dz / l * sp; c.face = Math.atan2(dx, dz); c.y = c.sofa ? Math.min(0.45, c.y + dt) : Math.max(0, c.y - dt); return; }
+  c.t -= dt;
+  if (c.t > 0) return;
+  if (c.sofa) { c.mode = 'sleep'; c.t = 10; c.sofa = false; c.y = 0.45; return; }
+  const sofa = R.items.find(o => o.id === 'sofa' && o.gx !== undefined);
+  if (sofa && Math.random() < 0.4) { const f = homeFoot('sofa', sofa.gx, sofa.gz, sofa.rot || 0); c.tx = (f.x0 + f.x1) / 2; c.tz = (f.z0 + f.z1) / 2; c.sofa = true; c.t = 0; return; }
+  for (let k = 0; k < 20; k++) {
+    const x = 0.5 + Math.random() * (ROOM_W - 1), z = 0.5 + Math.random() * (ROOM_D - 1);
+    if (!R.items.some(o => o.gx !== undefined && o.id !== 'rug' && (f => x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1)(homeFoot(o.id, o.gx, o.gz, o.rot || 0)))) { c.tx = x; c.tz = z; break; }
+  }
+  c.t = 1 + Math.random() * 3;
+}
+function homeCatFaces(C, faces, ex) {
+  if (!game.vanCat || home.room !== 'salon' || !home.cat) return;
+  const c = home.cat, y = c.y, along = Math.abs(Math.sin(c.face)) > Math.abs(Math.cos(c.face)), sg = along ? Math.sign(Math.sin(c.face)) || 1 : Math.sign(Math.cos(c.face)) || 1;
+  const bx = (a, b, w, d, y0, y1, col) => { const X = c.x + (along ? a : b), Z = c.z + (along ? b : a), W = along ? w : d, D = along ? d : w; boxFaces(C, faces, X - W / 2, Z - D / 2, X + W / 2, Z + D / 2, y0, y1, col); };
+  if (c.mode === 'sleep') { // kıvrılmış uyuyan kedi
+    bx(0, 0, 0.42, 0.34, y, y + 0.18, '#fafafa'); bx(0.16 * sg, 0.05, 0.18, 0.18, y + 0.05, y + 0.22, '#ffffff');
+    bx(-0.2 * sg, -0.12, 0.08, 0.3, y, y + 0.06, '#eeeeee');
+    ex.labels.push({ p: [c.x, y + 0.6, c.z], text: '💤 Zzz', bg: 'rgba(40,53,147,0.75)' });
+    return;
+  }
+  const step = Math.sin(home.lastT / 120) * 0.03;
+  for (const [a, b] of [[0.15, 0.08], [0.15, -0.08], [-0.15, 0.08], [-0.15, -0.08]]) bx(a * sg, b, 0.06, 0.06, y, y + 0.14 + (a * b > 0 ? step : -step), '#f5f5f5');
+  bx(0, 0, 0.46, 0.22, y + 0.14, y + 0.34, '#fafafa');                      // gövde
+  bx(0.28 * sg, 0, 0.2, 0.2, y + 0.26, y + 0.46, '#ffffff');                // baş
+  bx(0.3 * sg, 0.06, 0.05, 0.05, y + 0.46, y + 0.54, '#ffccbc'); bx(0.3 * sg, -0.06, 0.05, 0.05, y + 0.46, y + 0.54, '#ffccbc'); // kulaklar
+  bx(0.385 * sg, 0.05, 0.02, 0.045, y + 0.36, y + 0.4, '#29b6f6'); bx(0.385 * sg, -0.05, 0.02, 0.045, y + 0.36, y + 0.4, '#66bb6a'); // mavi ve yeşil göz
+  bx(-0.27 * sg, 0, 0.06, 0.06, y + 0.3, y + 0.6, '#eeeeee');                // kuyruk
+}
+// ---- Misafir Günü: köylüler gelir, evine puan verir ----
+const GUEST_NAMES = ['Ayşe Teyze', 'Mehmet Amca', 'Nasreddin Hoca', 'Tüccar Hasan', 'Kazmacı Ali', 'Zeynep', 'Muhtar', 'Elif', 'Can', 'Fatma Nine'];
+const GUEST_SHIRTS = ['#e91e63', '#3949ab', '#43a047', '#ff7043', '#8e24aa', '#00897b'];
+function homeBeauty() { // bütün odalara bakar: çeşit, sayı, süsler, kedi, kupalar, hatıralar
+  const all = allHomeItems(ensureHomes()), ids = new Set(all.map(i => i.id)), has = id => ids.has(id);
+  let s = 1.5 + Math.min(4, ids.size * 0.3) + Math.min(1, all.length / 20);
+  for (const id of ['lamp', 'plant', 'painting', 'rug', 'window', 'maket', 'trophycase', 'souv']) if (has(id)) s += 0.4;
+  if (game.vanCat) s += 0.8;
+  if (all.some(i => i.id === 'xmastree' && (i.orn || 0) >= 12)) s += 0.6;
+  if (Object.keys((ensureHomes().rooms) || {}).some(k => ensureHomes().rooms[k].items.length >= 3)) s += 0.5; // başka odaları da döşemiş
+  return s;
+}
+function startGuests() {
+  if (home.room !== 'salon') { goRoom('salon', home.room); }
+  const wait = Math.ceil(((game.guestNext || 0) - Date.now()) / 1000);
+  if (wait > 0) { showMsg(`Misafirler az önce geldi. ${wait} saniye sonra yeniden çağırabilirsin.`); return; }
+  const base = homeBeauty(), names = [...GUEST_NAMES].sort(() => Math.random() - 0.5).slice(0, 3);
+  home.guests = { t: 9, list: names.map((name, i) => {
+    const score = Math.max(1, Math.min(10, Math.round(base + (Math.random() * 2 - 1))));
+    const say = score >= 9 ? 'Harika bir ev! 😍' : score >= 7 ? 'Çok güzel olmuş!' : score >= 5 ? 'Fena değil, biraz daha eşya koy.' : 'Biraz boş kalmış...';
+    return { name, score, say, x: 3.5 + i * 1.5, z: 5.2 + (i % 2) * 0.6, shirt: GUEST_SHIRTS[(i * 2 + name.length) % GUEST_SHIRTS.length] };
+  }) };
+  game.guestNext = Date.now() + 120000;
+  showMsg('👥 Misafirler geldi! Salonunu geziyorlar...');
+  beep(659, 0.12, 'triangle', 0.05); setTimeout(() => beep(523, 0.15, 'triangle', 0.05), 130); // kapı zili
+}
+function updateGuests(dt) {
+  const G = home.guests;
+  if (!G) return;
+  G.t -= dt;
+  if (G.t > 0) return;
+  const total = G.list.reduce((s, g) => s + g.score, 0), gift = total * 15;
+  earn(gift);
+  game.stats.guestDays = (game.stats.guestDays || 0) + 1;
+  if (total > (game.bestHomeScore || 0)) game.bestHomeScore = total;
+  if (total >= 27 && !game.homeAward) {
+    game.homeAward = true; earn(5000);
+    showMsg(`🏡 EVİM GÜZEL EVİM ÖDÜLÜ! Misafirlerden ${total}/30 puan. +5.000 TL ve +${gift} TL hediye!`);
+    newsLog('Madencimizin evi misafirlerden tam not aldı: "Evim Güzel Evim" ödülü!'); snapPhoto('Evim Güzel Evim ödülü'); happySound();
+  } else showMsg(`👥 Misafirler gitti. Toplam puan: ${total}/30 (en iyisi ${game.bestHomeScore}) · hediye +${gift} TL${game.homeAward ? '' : ' · 27 puan alırsan "Evim Güzel Evim" ödülü!'}`);
+  home.guests = null;
+  save();
+}
+// ---- Yılbaşı ağacı: süsle, hediyeleri aç ----
+function decorateTree(it) {
+  if ((it.orn || 0) >= 12) return;
+  if (!pay(20, 'Süs Dükkânı')) return;
+  it.orn = (it.orn || 0) + 1;
+  showMsg(it.orn >= 12 ? '🎄 Ağaç tamamen süslendi! Altında hediyeler belirdi 🎁' : `🎄 Bir süs taktın (${it.orn}/12)`);
+  beep(880 + it.orn * 40, 0.1, 'triangle', 0.05);
+  save();
+}
+function openTreeGifts(it) {
+  if ((it.orn || 0) < 12 || it.giftDay === todayKey()) return;
+  it.giftDay = todayKey();
+  const big = daysToNewYear() <= 1, money = (200 + Math.floor(Math.random() * 400)) * (big ? 3 : 1);
+  earn(money);
+  const r = Math.random(), extra = r < 0.33 ? ['diamond', 3] : r < 0.66 ? ['firework', 3] : ['simit', 3];
+  game.inv[extra[0]] = (game.inv[extra[0]] || 0) + extra[1];
+  showMsg(`🎁 Hediyeleri açtın: +${money} TL ve ${extra[1]} ${ITEM_NAMES[extra[0]] || extra[0]}!${big ? ' YILBAŞI HEDİYESİ: 3 kat!' : ' Yarın yeni hediyeler gelir.'}`);
+  happySound(); save();
+}
+// ---- TV + konsol: evde mini oyunlar (Elmas Yakala, Yılan) ----
+function tvGameStart(kind) {
+  home.tvg = kind === 'gems' ? { kind, x: 0.5, items: [], t: 30, score: 0, lives: 3, spawn: 0, age: 0, over: false }
+    : kind === 'snake' ? { kind, body: [[8, 7], [7, 7], [6, 7]], dir: [1, 0], next: [1, 0], food: [16, 7], step: 0, score: 0, over: false }
+    : { kind: 'menu' };
+}
+function tvGameEnd(G, per, name) {
+  G.over = true;
+  const prize = Math.min(150, G.score * per);
+  earn(prize);
+  game.stats.tvGames = (game.stats.tvGames || 0) + 1;
+  showMsg(`🎮 ${name} bitti! Skor ${G.score} · +${prize} TL`);
+  beep(330, 0.3, 'triangle', 0.05);
+}
+function updateTvGame(dt) {
+  const G = home.tvg;
+  if (!G || G.over || G.kind === 'menu') return;
+  if (G.kind === 'gems') {
+    G.t -= dt; G.age += dt;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) G.x -= dt * 0.9;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) G.x += dt * 0.9;
+    G.x = Math.max(0.06, Math.min(0.94, G.x));
+    G.spawn -= dt;
+    if (G.spawn <= 0) { G.spawn = Math.max(0.22, 0.5 - G.age * 0.008); G.items.push({ x: 0.05 + Math.random() * 0.9, y: 0, v: 0.35 + Math.random() * 0.25 + G.age * 0.01, rock: Math.random() < 0.28 }); }
+    for (const o of G.items) {
+      o.y += o.v * dt;
+      if (!o.done && o.y > 0.86 && o.y < 0.95 && Math.abs(o.x - G.x) < 0.08) { o.done = true; if (o.rock) { G.lives--; beep(120, 0.2, 'square', 0.05); } else { G.score++; beep(900, 0.05, 'triangle', 0.04); } }
+    }
+    G.items = G.items.filter(o => !o.done && o.y < 1.05);
+    if (G.t <= 0 || G.lives <= 0) tvGameEnd(G, 5, 'Elmas Yakala');
+  } else {
+    const d = pressed.has('KeyW') || pressed.has('ArrowUp') ? [0, -1] : pressed.has('KeyS') || pressed.has('ArrowDown') ? [0, 1] : pressed.has('KeyA') || pressed.has('ArrowLeft') ? [-1, 0] : pressed.has('KeyD') || pressed.has('ArrowRight') ? [1, 0] : null;
+    if (d && !(d[0] === -G.dir[0] && d[1] === -G.dir[1])) G.next = d;
+    G.step += dt;
+    if (G.step < 0.13) return;
+    G.step = 0; G.dir = G.next;
+    const h = [G.body[0][0] + G.dir[0], G.body[0][1] + G.dir[1]];
+    if (h[0] < 0 || h[1] < 0 || h[0] >= 24 || h[1] >= 14 || G.body.some(([x, y]) => x === h[0] && y === h[1])) { tvGameEnd(G, 10, 'Yılan'); return; }
+    G.body.unshift(h);
+    if (h[0] === G.food[0] && h[1] === G.food[1]) {
+      G.score++; beep(800, 0.06, 'triangle', 0.04);
+      do G.food = [Math.floor(Math.random() * 24), Math.floor(Math.random() * 14)]; while (G.body.some(([x, y]) => x === G.food[0] && y === G.food[1]));
+    } else G.body.pop();
+  }
+}
+function drawTvGame(rx, ry, rw, rh) {
+  const G = home.tvg;
+  ctx.fillStyle = '#212121'; ctx.fillRect(rx, ry, rw, rh); // televizyonun çerçevesi
+  const sx = rx + 24, sy = ry + 20, sw = rw - 48, sh = rh - 64;
+  ctx.fillStyle = '#0d1b2a'; roundRect(sx, sy, sw, sh, 10); ctx.fill();
+  if (G.kind === 'menu') {
+    text('🎮 OYUN KONSOLU', sx + sw / 2, sy + 60, 'bold 26px system-ui, sans-serif', '#80deea', 'center');
+    text('Bir oyun seç:', sx + sw / 2, sy + 92, '15px system-ui, sans-serif', '#b0bec5', 'center');
+    uiButton(sx + sw / 2 - 230, sy + 120, 220, 90, '💎 ELMAS YAKALA', () => tvGameStart('gems'), { bg: '#1565c0', font: 'bold 17px system-ui, sans-serif' });
+    uiButton(sx + sw / 2 + 10, sy + 120, 220, 90, '🐍 YILAN', () => tvGameStart('snake'), { bg: '#2e7d32', font: 'bold 17px system-ui, sans-serif' });
+    text('Elmasları sepetle yakala, taşlardan kaç (A/D) · Yılanla elma topla (W A S D)', sx + sw / 2, sy + 245, '12px system-ui, sans-serif', '#90a4ae', 'center');
+  } else if (G.kind === 'gems') {
+    if (mouse.x > sx && mouse.x < sx + sw && mouse.y > sy && mouse.y < sy + sh && mouseHeld) G.x = (mouse.x - sx) / sw;
+    ctx.fillStyle = '#5d4037'; ctx.fillRect(sx, sy + sh * 0.93, sw, sh * 0.07);
+    for (const o of G.items) {
+      const x = sx + o.x * sw, y = sy + o.y * sh;
+      if (o.rock) { ctx.fillStyle = '#757575'; ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#9e9e9e'; ctx.fillRect(x - 5, y - 6, 4, 4); }
+      else gem(x, y, 9, ['#5dade2', '#2ecc71', '#f1c40f', '#e040fb'][Math.floor(o.x * 40) % 4]);
+    }
+    const bx = sx + G.x * sw;
+    ctx.fillStyle = '#ffb300'; ctx.beginPath(); ctx.moveTo(bx - 34, sy + sh * 0.86); ctx.lineTo(bx + 34, sy + sh * 0.86); ctx.lineTo(bx + 24, sy + sh * 0.93); ctx.lineTo(bx - 24, sy + sh * 0.93); ctx.fill();
+    text(`💎 ${G.score}   ❤️ ${G.lives}   ⏱ ${Math.max(0, Math.ceil(G.t))}`, sx + 14, sy + 26, 'bold 16px system-ui, sans-serif', '#ffffff');
+  } else {
+    const cs = Math.min(sw / 24, sh / 14), ox = sx + (sw - cs * 24) / 2, oy = sy + (sh - cs * 14) / 2;
+    ctx.fillStyle = '#1b2a1b'; ctx.fillRect(ox, oy, cs * 24, cs * 14);
+    ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.arc(ox + (G.food[0] + 0.5) * cs, oy + (G.food[1] + 0.5) * cs, cs * 0.4, 0, Math.PI * 2); ctx.fill();
+    G.body.forEach(([x, y], i) => { ctx.fillStyle = i ? '#66bb6a' : '#a5d6a7'; ctx.fillRect(ox + x * cs + 1, oy + y * cs + 1, cs - 2, cs - 2); });
+    text(`🍎 ${G.score}`, sx + 14, sy + 26, 'bold 16px system-ui, sans-serif', '#ffffff');
+  }
+  if (G.over) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; roundRect(sx + sw / 2 - 170, sy + sh / 2 - 60, 340, 120, 12); ctx.fill();
+    text(`OYUN BİTTİ · Skor ${G.score}`, sx + sw / 2, sy + sh / 2 - 24, 'bold 20px system-ui, sans-serif', '#ffd54f', 'center');
+    uiButton(sx + sw / 2 - 150, sy + sh / 2, 140, 40, '↻ TEKRAR', () => tvGameStart(G.kind), { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' });
+    uiButton(sx + sw / 2 + 10, sy + sh / 2, 140, 40, '☰ MENÜ', () => tvGameStart('menu'), { bg: '#455a64', font: 'bold 14px system-ui, sans-serif' });
+  }
+  uiButton(rx + rw - 150, ry + rh - 38, 140, 30, '📺 TV\'Yİ KAPAT', () => { home.tvg = null; }, { bg: '#b71c1c', font: 'bold 12px system-ui, sans-serif' });
+}
+// ---- odanın çizimi ----
+function drawHomeSalon(x, y, H) {
   const { rx, ry, rw, rh } = homeRoomRect(x, y), t = performance.now() / 1000, power = !game.elecCut, night = isNight();
+  const hd = curRoom(), RM = ROOM_BY[home.room];
+  const cx = x + 645, cw = 215;
+  if (home.tvg) { drawTvGame(rx, ry, rw, rh); drawHomeCatalog(x, y, hd, cx, cw); return; }
+  if (home.mkEdit) { drawMaketEditor(rx, ry, rw, rh); drawMaketTools(cx, y); return; }
   HV = { cx: rx + rw / 2, cy: ry + rh / 2 + 4, f: 510 };
   const C = homeCam();
   ctx.save();
@@ -12628,20 +13110,21 @@ function drawHomeSalon(x, y, H, hd) {
   const bg = ctx.createLinearGradient(0, ry, 0, ry + rh); // arka plan: mavi
   bg.addColorStop(0, '#1565c0'); bg.addColorStop(1, '#0d47a1');
   ctx.fillStyle = bg; ctx.fillRect(rx, ry, rw, rh);
-  // parke zemin (açık ahşap şeritler)
-  for (let gz = 0; gz < ROOM_D; gz++) for (let k = 0; k < ROOM_W * 2; k++) {
-    const h = hash(k, gz + 40);
-    homePoly(C, [[k / 2, 0, gz], [k / 2 + 0.5, 0, gz], [k / 2 + 0.5, 0, gz + 1], [k / 2, 0, gz + 1]], ['#e6b980', '#dcae73', '#e9bf88'][h % 3], 'rgba(120,80,40,0.25)');
+  // zemin: parke şeritleri, halıfleks ya da dama fayans
+  for (let gz = 0; gz < ROOM_D; gz++) {
+    if (RM.plank) for (let k = 0; k < ROOM_W * 2; k++) homePoly(C, [[k / 2, 0, gz], [k / 2 + 0.5, 0, gz], [k / 2 + 0.5, 0, gz + 1], [k / 2, 0, gz + 1]], RM.floor[hash(k, gz + 40) % RM.floor.length], 'rgba(60,40,20,0.25)');
+    else for (let gx = 0; gx < ROOM_W; gx++) homePoly(C, [[gx, 0, gz], [gx + 1, 0, gz], [gx + 1, 0, gz + 1], [gx, 0, gz + 1]], RM.checker ? RM.floor[(gx + gz) % RM.floor.length] : RM.floor[hash(gx, gz) % RM.floor.length], RM.checker ? 'rgba(0,0,0,0.12)' : null);
   }
-  // duvarlar: kameraya yakın olanlar gizlenir (oyuncak ev görünümü); kalın beyaz duvar
-  const wf = [], wallCol = mixColor(H.roof, '#ffffff', 0.88);
+  // duvarlar: kameraya yakın olanlar gizlenir (oyuncak ev görünümü); kalın duvar
+  const wf = [], wallCol = home.room === 'salon' ? mixColor(H.roof, '#ffffff', 0.88) : RM.wall;
   if (wallVisible(C, 'b')) boxFaces(C, wf, -0.25, -0.25, ROOM_W + 0.25, 0, 0, ROOM_H, wallCol);
   if (wallVisible(C, 'f')) boxFaces(C, wf, -0.25, ROOM_D, ROOM_W + 0.25, ROOM_D + 0.25, 0, ROOM_H, wallCol);
   if (wallVisible(C, 'l')) boxFaces(C, wf, -0.25, 0, 0, ROOM_D, 0, ROOM_H, wallCol);
   if (wallVisible(C, 'r')) boxFaces(C, wf, ROOM_W, 0, ROOM_W + 0.25, ROOM_D, 0, ROOM_H, wallCol);
   wf.sort((a, b) => b.depth - a.depth).forEach(f => homePoly(C, f.v, f.color, 'rgba(0,0,0,0.12)'));
-  // süpürgelik
-  for (const side of ['b', 'l', 'r', 'f']) if (wallVisible(C, side)) { const L = wallLen(side); homePoly(C, [wallPt(side, 0, 0, 0.01), wallPt(side, L, 0, 0.01), wallPt(side, L, 0.18, 0.01), wallPt(side, 0, 0.18, 0.01)], '#8d6e63'); }
+  for (const side of ['b', 'l', 'r', 'f']) if (wallVisible(C, side)) { const L = wallLen(side); homePoly(C, [wallPt(side, 0, 0, 0.01), wallPt(side, L, 0, 0.01), wallPt(side, L, 0.18, 0.01), wallPt(side, 0, 0.18, 0.01)], '#8d6e63'); } // süpürgelik
+  if (RM.attic) for (const side of ['b', 'l', 'r']) if (wallVisible(C, side)) for (let u = 1; u < wallLen(side); u += 2) // çatı kirişleri
+    homePoly(C, [wallPt(side, u, 4, 0.02), wallPt(side, u + 0.25, 4, 0.02), wallPt(side, u + 0.25, 0.2, 0.02), wallPt(side, u, 0.2, 0.02)], '#6d4c41');
   // halılar (yerde, her şeyin altında)
   for (const it of hd.items) if (it.id === 'rug' && it.gx !== undefined) {
     const f = homeFoot('rug', it.gx, it.gz, it.rot || 0);
@@ -12649,17 +13132,15 @@ function drawHomeSalon(x, y, H, hd) {
     homePoly(C, [[f.x0 + 0.3, 0.012, f.z0 + 0.3], [f.x1 - 0.3, 0.012, f.z0 + 0.3], [f.x1 - 0.3, 0.012, f.z1 - 0.3], [f.x0 + 0.3, 0.012, f.z1 - 0.3]], null, '#c62828');
   }
   // fare: hangi kare / duvar, gölge önizleme
-  const pk = homePick(C);
-  const ghost = home.moving ? home.moving.id : home.sel ? (home.sel.painting !== undefined ? 'painting' : home.sel.id) : null;
+  const pk = homePick(C), ghost = home.moving ? home.moving.id : selId(), rk = home.room;
   if (pk && !home.erase && ghost) {
     if (homeIsWall(ghost) && pk.side) {
-      const s = HOME3D[ghost], u = Math.min(pk.u, wallLen(pk.side) - s.ww), ok = homeWallFits(hd, ghost, pk.side, u, home.moving);
+      const s = HOME3D[ghost], u = Math.min(pk.u, wallLen(pk.side) - s.ww), ok = homeWallFits(hd, rk, ghost, pk.side, u, home.moving);
       homePoly(C, [wallPt(pk.side, u, s.y1, 0.03), wallPt(pk.side, u + s.ww, s.y1, 0.03), wallPt(pk.side, u + s.ww, s.y0, 0.03), wallPt(pk.side, u, s.y0, 0.03)], ok ? 'rgba(105,240,174,0.45)' : 'rgba(255,82,82,0.45)');
     } else if (!homeIsWall(ghost) && !pk.side) {
-      const f = homeFoot(ghost, pk.gx, pk.gz, home.rot), ok = homeFits(hd, ghost, pk.gx, pk.gz, home.rot, home.moving);
+      const f = homeFoot(ghost, pk.gx, pk.gz, home.rot), ok = homeFits(hd, rk, ghost, pk.gx, pk.gz, home.rot, home.moving);
       homePoly(C, [[f.x0, 0.02, f.z0], [f.x1, 0.02, f.z0], [f.x1, 0.02, f.z1], [f.x0, 0.02, f.z1]], ok ? 'rgba(105,240,174,0.45)' : 'rgba(255,82,82,0.45)', ok ? '#00c853' : '#d50000');
-      // eşyanın ön yüzü hangi yana: ok
-      const mx = (f.x0 + f.x1) / 2, mz = (f.z0 + f.z1) / 2, dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][home.rot];
+      const mx = (f.x0 + f.x1) / 2, mz = (f.z0 + f.z1) / 2, dir = [[0, 1], [1, 0], [0, -1], [-1, 0]][home.rot]; // eşyanın ön yüzü: ok
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; const p0 = homeScreen(C, mx, 0.03, mz), p1 = homeScreen(C, mx + dir[0] * 0.9, 0.03, mz + dir[1] * 0.9);
       if (p0 && p1) { ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); }
     }
@@ -12668,8 +13149,15 @@ function drawHomeSalon(x, y, H, hd) {
     if (it && it.gx !== undefined) { const f = homeFoot(it.id, it.gx, it.gz, it.rot || 0); homePoly(C, [[f.x0, 0.02, f.z0], [f.x1, 0.02, f.z0], [f.x1, 0.02, f.z1], [f.x0, 0.02, f.z1]], 'rgba(255,82,82,0.5)', '#d50000'); }
     else if (it) { const s = HOME3D[it.id]; homePoly(C, [wallPt(it.side, it.u, s.y1, 0.03), wallPt(it.side, it.u + s.ww, s.y1, 0.03), wallPt(it.side, it.u + s.ww, s.y0, 0.03), wallPt(it.side, it.u, s.y0, 0.03)], 'rgba(255,82,82,0.5)'); }
   }
-  // eşyalar, duvar eşyaları ve karakter: uzaktan yakına
-  const faces = [], glows = [], labels = [];
+  // eşyalar, kapılar, duvar eşyaları, karakter, kedi, misafirler: uzaktan yakına
+  const faces = [], ex = { glows: [], labels: [] };
+  for (const d of ROOM_DOORS[rk]) { // kapılar
+    if (!wallVisible(C, d.side)) continue;
+    wallBox(C, faces, d.side, d.u + 0.05, d.u + 0.95, 0, 2.4, 0, 0.06, '#5d4037');
+    wallBox(C, faces, d.side, d.u + 0.13, d.u + 0.87, 0, 2.3, 0.06, 0.09, '#8d6e63');
+    wallBox(C, faces, d.side, d.u + 0.7, d.u + 0.78, 1.05, 1.15, 0.09, 0.13, '#ffd54f');
+    ex.labels.push({ p: wallPt(d.side, d.u + 0.5, 2.75, 0.1), text: `🚪 ${ROOM_BY[d.to].icon} ${ROOM_BY[d.to].name}`, bg: 'rgba(78,52,46,0.88)' });
+  }
   for (const it of hd.items) {
     if (it === home.moving) continue;
     if (it.side) {
@@ -12680,8 +13168,10 @@ function drawHomeSalon(x, y, H, hd) {
         const n = faces.length; wallBox(C, faces, side, u0 + 0.1, u1 - 0.1, s.y0 + 0.1, s.y1 - 0.1, 0.06, 0.07, night ? '#1a237e' : '#81d4fa'); for (let i = n; i < faces.length; i++) faces[i].depth -= 0.01;
         const mid = (u0 + u1) / 2; wallBox(C, faces, side, mid - 0.03, mid + 0.03, s.y0 + 0.1, s.y1 - 0.1, 0.07, 0.08, '#fafafa');
       } else if (it.id === 'tv') {
+        const on = power && home.tvg;
         wallBox(C, faces, side, u0, u1, s.y0, s.y1, 0, 0.1, '#111111');
         wallBox(C, faces, side, u0 + 0.08, u1 - 0.08, s.y0 + 0.08, s.y1 - 0.08, 0.1, 0.11, power ? ['#42a5f5', '#66bb6a', '#ffca28', '#ef5350'][Math.floor(t / 2) % 4] : '#263238');
+        if (on) ex.glows.push(wallPt(side, (u0 + u1) / 2, (s.y0 + s.y1) / 2, 0.3));
       } else if (it.id === 'clock') {
         wallBox(C, faces, side, u0 + 0.05, u1 - 0.05, s.y0, s.y1, 0, 0.06, '#eceff1');
         wallBox(C, faces, side, u0 + 0.45, u0 + 0.52, (s.y0 + s.y1) / 2 - 0.02, s.y1 - 0.12, 0.06, 0.07, '#212121');
@@ -12696,11 +13186,15 @@ function drawHomeSalon(x, y, H, hd) {
       continue;
     }
     if (it.gx === undefined || it.id === 'rug') continue;
-    const extra = homeItemFaces(C, faces, it, power, t);
-    if (extra && extra.glow) glows.push(extra.glow);
-    if (extra && extra.label) labels.push(extra.label);
+    homeItemFaces(C, faces, it, power, t, ex);
   }
-  homeAvatarFaces(C, faces, t);
+  homeAvatarFaces(C, faces, playerLook(1), home.px, home.pz, home.face, home.walk);
+  homeCatFaces(C, faces, ex);
+  if (home.guests && rk === 'salon') for (const g of home.guests.list) {
+    const a = Math.atan2(home.px - g.x, home.pz - g.z);
+    homeAvatarFaces(C, faces, { shirt: g.shirt, legs: '#37474f', hat: null }, g.x, g.z, a, 0, true);
+    ex.labels.push({ p: [g.x, 2.35, g.z], text: home.guests.t < 5 ? `${g.name}: ${'⭐'.repeat(Math.ceil(g.score / 2))} ${g.score}/10` : `${g.name}: ${g.say}`, bg: 'rgba(0,0,0,0.72)' });
+  }
   faces.sort((a, b) => b.depth - a.depth);
   for (const f of faces) {
     if (f.img) { // tablo: resmi duvara ger
@@ -12711,76 +13205,99 @@ function drawHomeSalon(x, y, H, hd) {
       ctx.drawImage(f.img, 0, 0); ctx.restore();
       continue;
     }
+    if (f.emoji) { const p = toCam(C, ...f.pos); if (p[2] > CITY_NEAR) drawEmoji(f.emoji, HV.cx + HV.f * p[0] / p[2], HV.cy - HV.f * p[1] / p[2], HV.f * f.size / p[2]); continue; }
     homePoly(C, f.v, f.color, f.color.startsWith('rgba') ? null : 'rgba(0,0,0,0.14)');
   }
   // ışık: gece ve elektrik
   if (night) { ctx.fillStyle = power ? 'rgba(255,170,60,0.10)' : 'rgba(5,10,40,0.55)'; ctx.fillRect(rx, ry, rw, rh); }
   else if (!power) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(rx, ry, rw, rh); }
-  for (const g of glows) { const p = homeScreen(C, ...g); if (!p) continue; const gr = ctx.createRadialGradient(p[0], p[1], 2, p[0], p[1], 80); gr.addColorStop(0, 'rgba(255,236,150,0.55)'); gr.addColorStop(1, 'rgba(255,236,150,0)'); ctx.fillStyle = gr; ctx.fillRect(p[0] - 80, p[1] - 80, 160, 160); }
-  for (const l of labels) {
-    const p = homeScreen(C, ...l); if (!p) continue;
-    const msg = power ? '🚂 Tren çalışıyor' : '⚡ Elektrik yok: tren durdu', f = 'bold 11px system-ui, sans-serif', w = ctx.measureText ? (ctx.font = f, ctx.measureText(msg).width) : 120;
-    ctx.fillStyle = power ? 'rgba(27,94,32,0.85)' : 'rgba(183,28,28,0.85)'; roundRect(p[0] - w / 2 - 6, p[1] - 13, w + 12, 18, 6); ctx.fill();
-    text(msg, p[0], p[1], f, '#ffffff', 'center');
+  for (const g of ex.glows) { const p = homeScreen(C, ...g); if (!p) continue; const gr = ctx.createRadialGradient(p[0], p[1], 2, p[0], p[1], 80); gr.addColorStop(0, 'rgba(255,236,150,0.55)'); gr.addColorStop(1, 'rgba(255,236,150,0)'); ctx.fillStyle = gr; ctx.fillRect(p[0] - 80, p[1] - 80, 160, 160); }
+  for (const l of ex.labels) {
+    const p = homeScreen(C, ...l.p); if (!p) continue;
+    const f = 'bold 11px system-ui, sans-serif'; ctx.font = f; const w = ctx.measureText(l.text).width;
+    ctx.fillStyle = l.bg; roundRect(p[0] - w / 2 - 6, p[1] - 13, w + 12, 18, 6); ctx.fill();
+    text(l.text, p[0], p[1], f, '#ffffff', 'center');
   }
   ctx.restore();
   button(rx, ry, rw, rh, () => homeClick(C)); // odaya tıkla
-  // üst bilgi ve kontroller
-  ctx.fillStyle = 'rgba(13,71,161,0.85)'; roundRect(rx + 6, ry + 6, rw - 12, 24, 6); ctx.fill();
-  const info = home.erase ? 'SİLGİ: kaldırmak istediğin eşyaya tıkla (yarı parası geri)' : home.moving ? `${homeItemName(home.moving)} taşınıyor: yeni yerine tıkla · R çevir` : home.sel ? 'Yeşil kareye tıkla: koy · R: çevir' : 'Sağdan eşya seç · eşyaya tıkla: taşı';
-  text(`${hd.items.length}/${HOME_MAX_ITEMS} eşya · ${info}`, rx + 14, ry + 23, 'bold 12px system-ui, sans-serif', '#ffffff');
-  text(power ? '⚡ Elektrik var' : '⚡ Elektrik KESİK', rx + rw - 12, ry + 23, 'bold 12px system-ui, sans-serif', power ? '#b9f6ca' : '#ff8a80', 'right');
+  // üst bilgi: oda adı, oda düğmeleri, elektrik
+  ctx.fillStyle = 'rgba(13,71,161,0.88)'; roundRect(rx + 6, ry + 6, rw - 12, 24, 6); ctx.fill();
+  const info = home.erase ? 'SİLGİ: kaldırmak istediğin eşyaya tıkla' : home.moving ? `${homeItemName(home.moving)} taşınıyor: yeni yerine tıkla · R çevir` : home.sel ? 'Yeşil kareye tıkla: koy · R: çevir' : 'Eşyaya tıkla: taşı · kapıdan yürü: öbür oda';
+  text(`${RM.icon} ${RM.name} · ${hd.items.length}/${HOME_MAX_ITEMS} · ${info}`, rx + 14, ry + 23, 'bold 11px system-ui, sans-serif', '#ffffff');
+  text(power ? '⚡ Elektrik var' : '⚡ Elektrik KESİK', rx + rw - 12, ry + 23, 'bold 11px system-ui, sans-serif', power ? '#b9f6ca' : '#ff8a80', 'right');
+  HOME_ROOMS.forEach((r, i) => uiButton(rx + 6 + i * 92, ry + 34, 88, 22, `${r.icon} ${r.name.split(' ')[0]}`, () => { if (r.key !== home.room) goRoom(r.key, home.room); },
+    { bg: r.key === home.room ? '#ff8f00' : 'rgba(13,71,161,0.85)', font: 'bold 10px system-ui, sans-serif' }));
+  // alt kontroller
   const by = ry + rh - 36;
   uiButton(rx + 8, by, 40, 28, '⟲', () => { home.yaw -= 0.35; }, { bg: '#1565c0', font: 'bold 16px system-ui, sans-serif' });
   uiButton(rx + 52, by, 40, 28, '⟳', () => { home.yaw += 0.35; }, { bg: '#1565c0', font: 'bold 16px system-ui, sans-serif' });
   uiButton(rx + 96, by, 112, 28, '↻ ÇEVİR (R)', () => { home.rot = (home.rot + 1) % 4; }, { bg: '#2e7d32', font: 'bold 12px system-ui, sans-serif' });
   if (home.moving || home.sel) uiButton(rx + 212, by, 92, 28, '✖ BIRAK', () => { home.moving = null; home.sel = null; }, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+  uiButton(rx + rw - 150, by, 140, 28, home.erase ? 'SİLGİ AÇIK (kapat)' : '🧽 SİLGİ', () => { home.erase = !home.erase; home.moving = null; },
+    { bg: home.erase ? '#c62828' : '#4e342e', font: 'bold 12px system-ui, sans-serif' });
   text('WASD: yürü · Q/E: odayı döndür', rx + rw - 10, by - 8, 'bold 11px system-ui, sans-serif', '#e3f2fd', 'right');
-  // katalog
-  const cx = x + 645, cw = 215;
+  // odaya göre düğmeler: misafir, ağaç, konsol, maket
+  const acts = [];
+  if (rk === 'salon') { const wait = Math.ceil(((game.guestNext || 0) - Date.now()) / 1000); acts.push([home.guests ? '👥 Misafirler burada' : wait > 0 ? `👥 Misafir ${wait} sn` : '👥 MİSAFİR ÇAĞIR', () => { if (!home.guests) startGuests(); }, '#6a1b9a']); }
+  const tree = hd.items.find(i => i.id === 'xmastree');
+  if (tree && (tree.orn || 0) < 12) acts.push(['🎄 SÜSLE (20 TL)', () => decorateTree(tree), '#2e7d32']);
+  else if (tree && tree.giftDay !== todayKey()) acts.push(['🎁 HEDİYELERİ AÇ', () => openTreeGifts(tree), '#c62828']);
+  if (hd.items.some(i => i.id === 'console')) acts.push([hd.items.some(i => i.id === 'tv') ? (power ? '🎮 OYNA' : '🎮 Elektrik yok') : '🎮 Önce duvara TV as', () => {
+    if (!hd.items.some(i => i.id === 'tv')) { home.sel = { id: 'tv' }; showMsg('Konsolu bağlamak için bu odaya televizyon as.'); return; }
+    if (!power) { showMsg('Elektrik kesik! Önce faturayı öde.'); sadSound(); return; }
+    tvGameStart('menu');
+  }, '#311b92']);
+  const mk = hd.items.find(i => i.id === 'maket');
+  if (mk) acts.push(['🛠 MAKETİ DÜZENLE', () => { home.mkEdit = mk; home.mkTool = home.mkTool || 'rail'; home.mkColor = home.mkColor || 0; home.mkH = home.mkH || 2; }, '#00695c']);
+  acts.forEach(([l, fn, bgc], i) => uiButton(rx + 8 + i * 150, by - 34, 146, 26, l, fn, { bg: bgc, font: 'bold 11px system-ui, sans-serif' }));
+  drawHomeCatalog(x, y, hd, cx, cw);
+}
+// ---- katalog: odaya uygun eşyalar, boyut hatıraları, tablolar ----
+function drawHomeCatalog(x, y, hd, cx, cw) {
   text(`MOBİLYACI · Paran ${fmtMoney(game.money)} TL`, cx, y + 104, 'bold 12px system-ui, sans-serif', '#ffcc80');
-  HOME_DECOR.forEach((d, i) => {
-    const iy = y + 110 + i * 20, on = home.sel && home.sel.id === d.id && !home.erase;
-    uiButton(cx, iy, cw, 18, `${d.name} · ${d.price} TL${d.wall ? ' (duvar)' : ''}`, () => { home.sel = { id: d.id }; home.erase = false; home.moving = null; if (homeIsWall(d.id)) showMsg('Duvar eşyası: bir duvara tıkla.'); },
-      { bg: on ? '#ff8f00' : game.money >= d.price ? '#6d4c41' : '#555', font: '11px system-ui, sans-serif' });
+  const list = HOME_DECOR.filter(d => !d.rooms || d.rooms.includes(home.room)), half = (cw - 4) / 2;
+  list.forEach((d, i) => {
+    const bx = cx + (i % 2) * (half + 4), iy = y + 110 + Math.floor(i / 2) * 21, on = home.sel && home.sel.id === d.id && !home.erase;
+    uiButton(bx, iy, half, 19, fitText(`${d.name} ${d.price}`, '10px system-ui, sans-serif', half - 6), () => { home.sel = { id: d.id }; home.erase = false; home.moving = null; if (homeIsWall(d.id)) showMsg(`${d.name}: duvar eşyası, bir duvara tıkla.`); },
+      { bg: on ? '#ff8f00' : game.money >= d.price ? (d.rooms ? '#00695c' : '#6d4c41') : '#555', font: '10px system-ui, sans-serif' });
   });
-  const py = y + 110 + HOME_DECOR.length * 20 + 4;
+  let py = y + 110 + Math.ceil(list.length / 2) * 21 + 6;
+  // boyut hatıraları: yenilen boss'ların hatırası (her biri bir kez konur)
+  const placed = new Set(allHomeItems(ensureHomes()).filter(i => i.id === 'souv').map(i => i.dim));
+  const won = Object.keys(SOUVENIRS).filter(souvWon), free = won.filter(k => !placed.has(k));
+  text(`🗿 HATIRALAR · ${won.length}/${Object.keys(SOUVENIRS).length}`, cx, py + 10, 'bold 12px system-ui, sans-serif', '#ffcc80');
+  if (!won.length) text('Boyutların boss\'unu yen, hatıra kazan!', cx, py + 28, '11px system-ui, sans-serif', '#bcaaa4');
+  else if (!free.length) text('Hepsi evinde duruyor ✓', cx, py + 28, '11px system-ui, sans-serif', '#a5d6a7');
+  free.slice(0, 14).forEach((k, i) => {
+    const bx = cx + (i % 7) * 31, by2 = py + 16 + Math.floor(i / 7) * 31, on = home.sel && home.sel.souv === k;
+    ctx.fillStyle = on ? '#ff8f00' : '#6d4c41'; roundRect(bx, by2, 28, 28, 5); ctx.fill();
+    drawEmoji(SOUVENIRS[k][1], bx + 14, by2 + 15, 18);
+    button(bx, by2, 28, 28, () => { home.sel = { souv: k }; home.erase = false; home.moving = null; showMsg(`${SOUVENIRS[k][1]} ${SOUVENIRS[k][0]}: yere tıkla, koy.`); });
+  });
+  py += won.length && free.length ? 16 + Math.ceil(Math.min(14, free.length) / 7) * 31 + 4 : 36;
   text(`TABLOLARIM (${game.paintings.length})`, cx, py + 10, 'bold 12px system-ui, sans-serif', '#ffcc80');
   if (!game.paintings.length) text('TUVAL sekmesinde çiz!', cx, py + 28, '11px system-ui, sans-serif', '#bcaaa4');
   game.paintings.forEach((px, i) => {
-    const tx = cx + (i % 4) * 54, ty = py + 16 + Math.floor(i / 4) * 36, on = home.sel && home.sel.painting === i && !home.erase;
+    const tx = cx + (i % 4) * 54, ty = py + 16 + Math.floor(i / 4) * 34, on = home.sel && home.sel.painting === i && !home.erase;
+    if (ty + 30 > y + 476) return;
     ctx.fillStyle = on ? '#ff8f00' : '#8d6e63'; ctx.fillRect(tx - 2, ty - 2, 50, 32);
     drawPaintingPixels(px, tx, ty, 46 / PAINT_W);
     button(tx, ty, 46, 28, () => { home.sel = { painting: i }; home.erase = false; home.moving = null; });
   });
-  uiButton(rx + rw - 150, by, 140, 28, home.erase ? 'SİLGİ AÇIK (kapat)' : '🧽 SİLGİ', () => { home.erase = !home.erase; home.moving = null; },
-    { bg: home.erase ? '#c62828' : '#4e342e', font: 'bold 12px system-ui, sans-serif' });
 }
-// karakterin: bloklu küçük madenci (senin kıyafetinle), ayağının altında beyaz halka
-function homeAvatarFaces(C, faces, t) {
-  const L = playerLook(1), x = home.px, z = home.pz, sw = Math.sin(home.walk) * 0.12, a = home.face;
-  const fx = Math.sin(a), fz = Math.cos(a), sx = fz, sz = -fx; // ileri ve yan
+// karakter: bloklu küçük insan (kıyafet renkleriyle), ayağının altında beyaz halka
+function homeAvatarFaces(C, faces, L, x, z, a, walk, guest) {
+  const sw = Math.sin(walk) * 0.12, fx = Math.sin(a), fz = Math.cos(a), sx = fz, sz = -fx; // ileri ve yan
   const P = (f, s) => [x + fx * f + sx * s, z + fz * f + sz * s];
   const blk = (f, s, hw, y0, y1, col) => { const [cx, cz] = P(f, s); boxFaces(C, faces, cx - hw, cz - hw, cx + hw, cz + hw, y0, y1, col); };
-  const ring = homeScreen(C, x, 0.01, z);
-  if (ring) faces.push({ depth: 1e9, v: [[x - 0.35, 0.01, z - 0.35], [x + 0.35, 0.01, z - 0.35], [x + 0.35, 0.01, z + 0.35], [x - 0.35, 0.01, z + 0.35]], color: 'rgba(255,255,255,0.75)' });
+  if (!guest) faces.push({ depth: 1e9, v: [[x - 0.35, 0.01, z - 0.35], [x + 0.35, 0.01, z - 0.35], [x + 0.35, 0.01, z + 0.35], [x - 0.35, 0.01, z + 0.35]], color: 'rgba(255,255,255,0.75)' });
   const hex = c => (typeof c === 'string' && /^#[0-9a-f]{3,6}$/i.test(c) ? c : '#1e88e5');
   blk(sw, 0.1, 0.09, 0, 0.75, hex(L.legs)); blk(-sw, -0.1, 0.09, 0, 0.75, hex(L.legs));
   blk(0, 0, 0.2, 0.75, 1.45, hex(L.shirt));
   blk(-sw, 0.27, 0.07, 0.85, 1.42, hex(L.shirt)); blk(sw, -0.27, 0.07, 0.85, 1.42, hex(L.shirt));
   blk(0, 0, 0.17, 1.45, 1.8, '#f1c27d');
   blk(0.16, 0.07, 0.03, 1.6, 1.66, '#212121'); blk(0.16, -0.07, 0.03, 1.6, 1.66, '#212121');
-  if (L.hat) blk(0, 0, 0.19, 1.8, 1.9, hex(L.hat));
-}
-function removeHomeItem(k) {
-  const h = ensureHomes(), it = h.items[k];
-  if (!it) return;
-  h.items.splice(k, 1);
-  const d = HOME_DECOR.find(m => m.id === it.id);
-  if (d) { const back = Math.floor(d.price / 2); game.money += back; showMsg(`${d.name} kaldırıldı (+${back} TL geri).`); }
-  else showMsg('Tablo duvardan indirildi.');
-  beep(250, 0.08, 'triangle', 0.05);
-  save();
+  if (L.hat) blk(0, 0, 0.19, 1.8, 1.9, hex(L.hat)); else blk(-0.03, 0, 0.18, 1.78, 1.86, '#5d4037');
 }
 function homeItemSize(it) {
   if (it.id === 'painting') return { w: 72, h: 50 };
@@ -12885,7 +13402,7 @@ function drawDecor(it, x, y) {
 function drawHome() {
   const H = HOUSES[home.house], hd = ensureHomes();
   const { x, y } = cityRoom(880, 480, `EVİM · ${H.name.toUpperCase()}`, '#ffcc80', '#3e2723');
-  const tabs = [['salon', 'SALON'], ['paint', 'TUVAL 🖼'], ['music', 'MÜZİK 🎵'], ['trophy', 'KUPA ODASI 🏆'], ['charge', 'ŞARJ 🔌'], ['fridge', 'MUTFAK 🧲']];
+  const tabs = [['salon', 'EVİM 3B 🏠'], ['paint', 'TUVAL 🖼'], ['music', 'MÜZİK 🎵'], ['trophy', 'KUPA ODASI 🏆'], ['charge', 'ŞARJ 🔌'], ['fridge', 'MUTFAK 🧲']];
   tabs.forEach(([id, label], i) => uiButton(x + 20 + i * 124, y + 52, 118, 30, label, () => { home.tab = id; if (id === 'paint' && !home.paint) newPainting(); },
     { bg: home.tab === id ? '#ff8f00' : '#5d4037', font: 'bold 12px system-ui, sans-serif' }));
   if (home.tab === 'salon') drawHomeSalon(x, y, H, hd);
@@ -12895,9 +13412,9 @@ function drawHome() {
   else if (home.tab === 'fridge') drawHomeKitchen(x, y);
   else drawHomeTrophies(x, y);
   // uyku: sadece evde, salonda yatak varsa
-  const bed = (hd.items || []).some(it => it.id === 'bed');
-  if (sleepT <= 0) uiButton(x + 400, y + 14, 210, 28, !bed ? '🛏 Önce salona yatak koy' : isNight() ? '😴 YATAĞINDA UYU' : '🛏 Gece uyuyabilirsin',
-    () => { if (!bed) { home.tab = 'salon'; home.sel = { id: 'bed' }; home.erase = false; showMsg('Sağdan Yatak seçili: odaya tıkla, koy.'); return; } trySleep(); },
+  const bed = allHomeItems(hd).some(it => it.id === 'bed');
+  if (sleepT <= 0) uiButton(x + 400, y + 14, 210, 28, !bed ? '🛏 Önce eve yatak koy' : isNight() ? '😴 YATAĞINDA UYU' : '🛏 Gece uyuyabilirsin',
+    () => { if (!bed) { home.tab = 'salon'; home.sel = { id: 'bed' }; home.erase = false; showMsg('Sağdan Yatak seçili: bir odaya tıkla, koy (yatak odası en iyisi!).'); return; } trySleep(); },
     { bg: bed && isNight() ? '#283593' : '#5d4037', border: bed && isNight() ? '#ffd54f' : undefined, font: 'bold 12px system-ui, sans-serif' });
   text('ESC: şehre dön', x + 860, y + 474, '11px system-ui, sans-serif', '#bcaaa4', 'right');
 }
@@ -15063,8 +15580,17 @@ function efsaneInteract() {
   }
   return false;
 }
+const VAN_CAT_COL = 16;
+function vanCatHere() { return dim === 'van' && !game.vanCat && Math.abs(centerCol() - VAN_CAT_COL) <= 2 && Math.abs(feetRow() - (TOUR_SURFACE - 1)) <= 2; }
 function extraDimInteract() {
   if (efsaneInteract()) return true;
+  if (vanCatHere()) {
+    game.vanCat = true;
+    showMsg('🐱 Van kedisini sahiplendin! Bir gözü mavi, bir gözü yeşil. Seni evinin salonunda bekliyor, koltukta uyumayı çok seviyor.');
+    snapPhoto('Van kedim'); newsLog('Madencimiz Van Gölü\'nden bir Van kedisi sahiplendi!');
+    happySound(); save();
+    return true;
+  }
   const door = aniDoorHere();
   if (door !== null) {
     const others = game.dimExtra.ani.doors.filter(c => c !== door), to = others[Math.floor(Math.random() * others.length)];
@@ -15113,6 +15639,7 @@ function extraDimHint() {
   if (efsaneForgeHere()) return `E: körüğe bas, demir dağı erit (${efsaneState().pumps}/${ERGENEKON_PUMPS})`;
   if (sahmeranHere()) return 'E: Şahmeran ile konuş';
   if (aniDoorHere() !== null) return 'E: kapıdan geç, bakalım hangi kapıdan çıkacaksın!';
+  if (vanCatHere()) return 'E: Van kedisini sahiplen 🐱';
   return '';
 }
 // ---- gizli sandık (Venedik köprü altları, Kapadokya yer altı şehri) ----
@@ -15184,6 +15711,17 @@ function drawTourDecor(D, X, t) {
     if (D.boats && wet && h % 9 === 0) { drawEmoji(D.boats, c * TILE + 16, gr * TILE - 10 + Math.sin(t * 2 + c) * 3, 34); continue; }
     if (!wet && h % 11 === 0 && D.props.length) drawEmoji(D.props[(h >> 4) % D.props.length], c * TILE + 16, gr * TILE - 14 + (D.key === 'balon' ? Math.sin(t * 3 + c) * 4 : 0), 26);
     if (D.faces && !wet && getTile(c, gr) !== T.AIR && h % 3 === 0) drawEmoji(['😀', '😊', '🙂', '😄', '😆'][(h >> 3) % 5], c * TILE + 16, (gr + 1) * TILE + 16, 22); // gülen bloklar
+  }
+  if (D.key === 'van' && !game.vanCat) { // sahipsiz Van kedisi: bir gözü mavi, bir gözü yeşil
+    const x = VAN_CAT_COL * TILE + 16, y = S * TILE, tail = Math.sin(t * 3) * 4;
+    ctx.fillStyle = '#fafafa'; ctx.beginPath(); ctx.ellipse(x, y - 9, 12, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 11, y - 17, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 6, y - 22); ctx.lineTo(x + 8, y - 29); ctx.lineTo(x + 11, y - 23); ctx.moveTo(x + 12, y - 23); ctx.lineTo(x + 15, y - 29); ctx.lineTo(x + 17, y - 21); ctx.fill();
+    ctx.strokeStyle = '#eeeeee'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 11, y - 10); ctx.quadraticCurveTo(x - 20, y - 20 + tail, x - 16, y - 28); ctx.stroke();
+    ctx.fillStyle = '#eeeeee'; for (const lx of [-7, -2, 4, 8]) ctx.fillRect(x + lx, y - 4, 3, 4);
+    ctx.fillStyle = '#29b6f6'; ctx.fillRect(x + 8, y - 19, 3, 3); ctx.fillStyle = '#66bb6a'; ctx.fillRect(x + 13, y - 19, 3, 3);
+    ctx.fillStyle = '#f48fb1'; ctx.fillRect(x + 12, y - 15, 2, 2);
+    text('🐱 Sahipsiz Van kedisi · E: sahiplen', x, y - 38, 'bold 12px system-ui, sans-serif', '#ffffff', 'center');
   }
   if (D.key === 'ani' && X.doors) X.doors.forEach((c, i) => { // kapı kemerleri ve numaraları
     const x = c * TILE + 32, y = (S - 3) * TILE;
