@@ -25969,34 +25969,54 @@ function drawPerson(cx, feetY, o, scale = 1) {
     ctx.scale(scale, scale);
     ctx.translate(-cx, -feetY);
   }
-  const facing = o.facing || 1;
-  ctx.fillStyle = o.legs || '#2c3e50';
-  ctx.fillRect(cx - 6, feetY - 10, 5, 10);
-  ctx.fillRect(cx + 1, feetY - 10, 5, 10);
-  if (o.boots) {
-    ctx.fillStyle = o.boots;
-    ctx.fillRect(cx - 7, feetY - 4, 6, 4);
-    ctx.fillRect(cx + 1, feetY - 4, 6, 4);
-  }
-  ctx.fillStyle = o.shirt;
-  ctx.fillRect(cx - 7, feetY - 21, 14, 12);
+  // boyutlar eskisiyle aynı (ayak → baş 31 piksel): üstüne çizilen şapka, maske, sopa yerinde kalır
+  const f = o.facing || 1, y = feetY, X = (dx, w) => f > 0 ? cx + dx : cx - dx - w; // bakış yönüne göre aynala
+  const dk = (c, k) => (typeof c === 'string' && c[0] === '#' ? shade(c, k) : c);
+  const R = (x, yy, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, yy, w, h); };
+  const skin = o.skin || '#f1c27d', shirt = o.shirt || '#3b6e8f', legs = o.legs || '#2c3e50', line = 'rgba(20,15,30,0.55)';
+  // kontur (ince koyu kenar): bacaklar, gövde ve kollar, baş
+  R(cx - 7, y - 11, 14, 11, line);
+  R(cx - 10, y - 22, 20, 12, line);
+  R(cx - 6, y - 30, 12, 10, line); R(cx - 5, y - 31, 10, 1, line);
+  // bacaklar: iç yanları gölgeli, ayakkabı ucu baktığı yöne
+  R(cx - 6, y - 10, 5, 10, legs); R(cx + 1, y - 10, 5, 10, legs);
+  R(cx - 2, y - 10, 1, 9, dk(legs, 0.75)); R(cx + 1, y - 10, 1, 9, dk(legs, 0.75));
+  const shoe = o.boots || '#3e2723';
+  R(X(-6, 6), y - 3, 6, 3, shoe); R(X(1, 6), y - 3, 6, 3, shoe);
+  R(X(-6, 6), y - 3, 6, 1, dk(shoe, 1.35)); R(X(1, 6), y - 3, 6, 1, dk(shoe, 1.35));
+  // kollar (gövdenin iki yanında), eller
+  R(cx - 9, y - 21, 3, 9, dk(shirt, 0.82)); R(cx + 6, y - 21, 3, 9, dk(shirt, 0.82));
+  R(cx - 9, y - 13, 3, 2, skin); R(cx + 6, y - 13, 3, 2, skin);
+  // gövde: arka yanı gölge, üstü parlak, kemer
+  R(cx - 7, y - 21, 14, 12, shirt);
+  R(X(-7, 3), y - 21, 3, 12, dk(shirt, 0.8));
+  R(cx - 7, y - 21, 14, 1, dk(shirt, 1.25));
   if (o.stripe) { // forma: ortadan dikey çizgi ve yaka
-    ctx.fillStyle = o.stripe;
-    ctx.fillRect(cx - 2, feetY - 21, 4, 12);
-    ctx.fillRect(cx - 7, feetY - 21, 14, 2);
+    R(cx - 2, y - 21, 4, 12, o.stripe);
+    R(cx - 7, y - 21, 14, 2, o.stripe);
+  } else R(cx - 2, y - 21, 4, 1, dk(shirt, 0.65)); // yaka
+  R(cx - 7, y - 10, 14, 1, dk(legs, 0.6)); // kemer
+  // baş: yuvarlatılmış köşeler, arka yanı ve çene gölgeli
+  R(cx - 5, y - 29, 10, 9, skin);
+  R(X(-5, 2), y - 29, 2, 9, dk(skin, 0.88)); R(cx - 5, y - 21, 10, 1, dk(skin, 0.85));
+  // gözler: akı ve bakış yönünde gözbebeği (yaratıkların parlayan gözleri tek renk)
+  const eye = o.eye || '#222', glow = !/^#(0{3}|0{6}|111|111111|222|222222)$/i.test(eye);
+  for (const ex of [X(-1, 2), X(2, 2)]) {
+    if (glow) R(ex, y - 26, 2, 2, eye);
+    else { R(ex, y - 26, 2, 2, '#ffffff'); R(f > 0 ? ex + 1 : ex, y - 26, 1, 2, eye); }
   }
-  ctx.fillStyle = o.skin || '#f1c27d';
-  ctx.fillRect(cx - 5, feetY - 29, 10, 9);
-  ctx.fillStyle = o.eye || '#222';
-  ctx.fillRect(cx + (facing > 0 ? 1 : -3), feetY - 26, 2, 2);
-  if (o.hair) drawHair(cx, feetY, o.hair, facing); // berberde yaptırılan saç
+  R(X(3, 1), y - 27, 1, 1, dk(skin, 0.7)); // kaş ucu
+  R(X(0, 3), y - 23, 3, 1, '#9c4a3c');     // gülümseme
+  R(X(-3, 1), y - 24, 1, 1, 'rgba(255,110,110,0.45)'); R(X(4, 1), y - 24, 1, 1, 'rgba(255,110,110,0.45)'); // yanaklar
+  if (o.hair) drawHair(cx, y, o.hair, f); // berberde yaptırılan saç
+  else if (!o.hat) { R(cx - 5, y - 30, 10, 2, '#5d4037'); R(X(-5, 3), y - 29, 3, 3, '#5d4037'); } // kısa saç
   if (o.hat) {
-    ctx.fillStyle = o.hat;
-    ctx.fillRect(cx - 6, feetY - 31, 12, o.helmet ? 5 : 4);
+    R(cx - 6, y - 31, 12, o.helmet ? 5 : 4, o.hat);
+    R(cx - 6, y - 31, 12, 1, dk(o.hat, 1.3));
     if (o.helmet) {
-      ctx.fillRect(cx - 6, feetY - 31, 2, 8);
-      ctx.fillRect(cx + 4, feetY - 31, 2, 8);
-    }
+      R(cx - 6, y - 31, 2, 8, o.hat);
+      R(cx + 4, y - 31, 2, 8, o.hat);
+    } else R(X(6, 3), y - 28, 3, 1, dk(o.hat, 0.75)); // şapka siperi
   }
   ctx.restore();
 }
