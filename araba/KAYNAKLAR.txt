@@ -43,3 +43,17 @@ transit-yan.jpg : Vauxford · CC BY-SA 4.0
 vespa-yan.jpg : AVMOTO · CC BY-SA 4.0
 xc90-arka.jpg : Mr.choppers · CC BY-SA 3.0
 xc90-yan.jpg : M 93 · CC BY-SA 3.0 de
+f8-arka.jpg : Mr.choppers · CC BY-SA 3.0
+clio-arka.jpg : M 93 · CC BY-SA 3.0 de
+corsa-arka.jpg : ClearHam · CC0
+corolla-arka.jpg : Mateusmatsuda · CC BY 4.0
+octavia-arka.jpg : LuvsMG481 · CC BY-SA 4.0
+duster-arka.jpg : Corvettec6r · CC BY 4.0
+qashqai-arka.jpg : LuvsMG481 · CC BY-SA 4.0
+sportage-arka.jpg : Benespit · CC BY-SA 4.0
+audia4-arka.jpg : Tokumeigakarinoaoshima · CC BY-SA 4.0
+mercc-arka.jpg : Tokumeigakarinoaoshima · CC BY-SA 4.0
+transit-arka.jpg : Elise240SX · CC BY-SA 4.0
+anadol-arka.jpg : Mr.choppers · CC BY-SA 3.0
+i20-arka.jpg : M 93 · CC BY-SA 3.0 de
+3008-arka.jpg : M 93 · CC BY-SA 3.0 de

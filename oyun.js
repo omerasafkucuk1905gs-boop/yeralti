@@ -13781,7 +13781,7 @@ const CAR_BY = Object.fromEntries(CAR_MODELS.map(m => [m.id, m]));
 const CAR_COLORS = ['#e53935', '#1e88e5', '#212121', '#fafafa', '#9e9e9e', '#43a047', '#fdd835', '#ff7043', '#6a1b9a'];
 const CAR_KIND_TR = { car: 'Otomobil', suv: 'SUV', sport: 'Spor', van: 'Ticari', moto: 'Motosiklet', classic: 'Klasik', plane: 'Uçak', heli: 'Helikopter' };
 const BUYER_NAMES = ['Ahmet Bey', 'Selin Hanım', 'Galerici Rıza', 'Kemal Usta', 'Deniz', 'Oto Can', 'Ayten Teyze', 'Murat Abi'];
-const galeriUI = { tab: 'bayi', color: 0, offer: null, page: 0 };
+const galeriUI = { tab: 'bayi', color: 0, offer: null, page: 0, sell: null };
 function ensureCars() {
   if (!game.cars) game.cars = { list: [], active: null, lock: false, cam: false, listings: [], market: [], marketDay: -1, stolen: [], uid: 1, nextThief: Date.now() + 240000, nextBuyer: Date.now() + 30000, accT: 0 };
   return game.cars;
@@ -13934,6 +13934,11 @@ function driveCar(c) {
 // 2B araba çizimi (kartlar için)
 // ---- gerçek araba fotoğrafları (Wikimedia Commons, serbest lisanslı): araba/<model>-yan.jpg ve -arka.jpg ----
 const CAR_CREDITS = [ // [model, yan/arka, fotoğrafçı, lisans] — araba/KAYNAKLAR.txt
+  ['f8', 'arka', 'Mr.choppers', 'CC BY-SA 3.0'], ['clio', 'arka', 'M 93', 'CC BY-SA 3.0 de'], ['corsa', 'arka', 'ClearHam', 'CC0'],
+  ['corolla', 'arka', 'Mateusmatsuda', 'CC BY 4.0'], ['octavia', 'arka', 'LuvsMG481', 'CC BY-SA 4.0'], ['duster', 'arka', 'Corvettec6r', 'CC BY 4.0'],
+  ['qashqai', 'arka', 'LuvsMG481', 'CC BY-SA 4.0'], ['sportage', 'arka', 'Benespit', 'CC BY-SA 4.0'], ['audia4', 'arka', 'Tokumeigakarinoaoshima', 'CC BY-SA 4.0'],
+  ['mercc', 'arka', 'Tokumeigakarinoaoshima', 'CC BY-SA 4.0'], ['transit', 'arka', 'Elise240SX', 'CC BY-SA 4.0'], ['anadol', 'arka', 'Mr.choppers', 'CC BY-SA 3.0'],
+  ['i20', 'arka', 'M 93', 'CC BY-SA 3.0 de'], ['3008', 'arka', 'M 93', 'CC BY-SA 3.0 de'],
   ['3008', 'yan', 'Alexander-93', 'CC BY-SA 4.0'],
   ['audia4', 'yan', 'Alexander-93', 'CC BY-SA 4.0'],
   ['bmw3', 'arka', 'Vauxford', 'CC BY-SA 4.0'],
@@ -14142,10 +14147,20 @@ function drawMyGarage(x, top, G, inGaleri) {
     uiButton(bx + 108, by + 94, 98, 26, kaskoOn(c) ? '🛡️ UZAT' : `🛡️ KASKO ${prem}`, () => { if (!pay(prem, 'Sigorta Şirketi')) return; c.ins = Math.max(c.ins || 0, (game.nights || 0)) + 10; showMsg(`🛡️ ${M.name} için kasko yapıldı: 10 gün güvende!`); save(); }, { bg: '#00695c', font: 'bold 10px system-ui, sans-serif' });
     const rep = Math.round(M.price * (100 - c.cond) / 400 / 10) * 10;
     if (c.cond < 100) uiButton(bx + 6, by + 126, 98, 26, `🔧 TAMİR ${rep}`, () => { if (!pay(rep, 'Oto Tamirci')) return; c.cond = 100; showMsg(`🔧 ${M.name} tamir edildi, pırıl pırıl!`); save(); }, { bg: '#6d4c41', font: 'bold 10px system-ui, sans-serif' });
-    if (inGaleri) uiButton(bx + 108, by + 126, 98, 26, listed ? 'İLANDA' : '📢 İLAN VER', () => {
-      if (listed) return;
-      askText(`Satış fiyatı? (piyasa değeri ~${v} TL)`, s => { const p = parseInt(String(s).replace(/\D/g, ''), 10); if (!p || p < 50) { showMsg('Geçerli bir fiyat yaz.'); return; } listCar(c, p); }, 280, 160, 400);
-    }, { bg: listed ? '#555' : '#1565c0', font: 'bold 10px system-ui, sans-serif' });
+    const S = galeriUI.sell && galeriUI.sell.uid === c.uid ? galeriUI.sell : null;
+    if (inGaleri && S) { // ilan fiyatı: − / + ile seç, YAYINLA (yazı kutusu yok, telefonda da çalışır)
+      const step = Math.max(50, Math.round(v * 0.05 / 50) * 50);
+      ctx.fillStyle = 'rgba(13,27,42,0.95)'; roundRect(bx + 2, by + 92, 208, 66, 8); ctx.fill();
+      uiButton(bx + 6, by + 96, 34, 26, '−', () => { S.price = Math.max(50, S.price - step); }, { bg: '#455a64', font: 'bold 16px system-ui, sans-serif' });
+      text(`${fmtMoney(S.price)} TL`, bx + 106, by + 114, 'bold 14px system-ui, sans-serif', S.price > v * 1.15 ? '#ff8a80' : '#ffd54f', 'center');
+      uiButton(bx + 172, by + 96, 34, 26, '+', () => { S.price += step; }, { bg: '#455a64', font: 'bold 16px system-ui, sans-serif' });
+      uiButton(bx + 6, by + 128, 120, 26, '📢 YAYINLA', () => { listCar(c, S.price); galeriUI.sell = null; }, { bg: '#2e7d32', font: 'bold 11px system-ui, sans-serif' });
+      uiButton(bx + 130, by + 128, 76, 26, 'VAZGEÇ', () => { galeriUI.sell = null; }, { bg: '#455a64', font: 'bold 10px system-ui, sans-serif' });
+    } else if (inGaleri) uiButton(bx + 108, by + 126, 98, 26, listed ? 'İLANDA ✓' : '📢 İLAN VER', () => {
+      if (listed) { galeriUI.tab = 'ilan'; return; }
+      galeriUI.sell = { uid: c.uid, price: Math.round(v * 1.05 / 50) * 50 };
+      showMsg(`Fiyatı − / + ile seç. Piyasa değeri ~${fmtMoney(v)} TL: buna yakınsa alıcılar çabuk gelir.`);
+    }, { bg: listed ? '#2e7d32' : '#1565c0', font: 'bold 10px system-ui, sans-serif' });
   });
 }
 // ===================== Araç Koleksiyonu Garajı: bütün araçların sergisi ve bilgi kartları =====================
