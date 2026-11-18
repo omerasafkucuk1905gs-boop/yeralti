@@ -13646,16 +13646,17 @@ function atlasState(k) {
   return { v, hasBoss, b, ore, o, done: v && (!hasBoss || b) && (!ore || o) };
 }
 function drawAtlas() {
+  const ks = atlasDims(), rows = Math.ceil(ks.length / 7), rh = Math.min(53, Math.floor(386 / rows)); // kutular alttaki yazıya binmesin
   const { x, y } = cityRoom(920, 510, '📖 BOYUT ATLASI', '#b39ddb', '#1a1033');
   closeButton(x + 876, y + 14, () => { overlay = 'dimcompass'; }); // atlas pusuladan açılır, oraya döner
-  const ks = atlasDims(), st = ks.map(atlasState), done = st.filter(s => s.done).length;
+  const st = ks.map(atlasState), done = st.filter(s => s.done).length;
   text(`${ks.length} boyut · tamamlanan ${done} · 👣 gittin · 👑 boss'u yendin · 💎 cevherini topladın`, x + 24, y + 62, '13px system-ui, sans-serif', '#d1c4e9');
   ctx.fillStyle = '#311b92'; ctx.fillRect(x + 24, y + 70, 872, 10); ctx.fillStyle = '#ffd54f'; ctx.fillRect(x + 24, y + 70, 872 * done / ks.length, 10);
   ks.forEach((k, i) => {
-    const s = st[i], cw = 122, ch = 50, bx = x + 24 + (i % 7) * (cw + 3), by = y + 88 + Math.floor(i / 7) * (ch + 3);
+    const s = st[i], cw = 122, ch = rh - 3, bx = x + 24 + (i % 7) * (cw + 3), by = y + 88 + Math.floor(i / 7) * rh;
     ctx.fillStyle = s.done ? 'rgba(255,213,79,0.25)' : s.v ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.35)'; roundRect(bx, by, cw, ch, 7); ctx.fill();
-    text(fitText(s.v ? DIMS[k].name : '???', 'bold 11px system-ui, sans-serif', cw - 10), bx + 6, by + 16, 'bold 11px system-ui, sans-serif', s.done ? '#ffd54f' : s.v ? '#ffffff' : '#757575');
-    text(`${s.v ? '👣' : '·'} ${s.hasBoss ? (s.b ? '👑' : '♔') : '—'} ${s.ore ? (s.o ? '💎' : '◇') : '—'}`, bx + 6, by + 38, '13px system-ui, sans-serif', '#eceff1');
+    text(fitText(s.v ? DIMS[k].name : '???', 'bold 11px system-ui, sans-serif', cw - 10), bx + 6, by + 15, 'bold 11px system-ui, sans-serif', s.done ? '#ffd54f' : s.v ? '#ffffff' : '#757575');
+    text(`${s.v ? '👣' : '·'} ${s.hasBoss ? (s.b ? '👑' : '♔') : '—'} ${s.ore ? (s.o ? '💎' : '◇') : '—'}`, bx + 6, by + ch - 8, '13px system-ui, sans-serif', '#eceff1');
   });
   if (done === ks.length && !game.dimMaster) { game.dimMaster = true; earn(20000); showMsg('🏅 BOYUT USTASI! Bütün boyutları tamamladın: +20.000 TL'); newsLog('Madencimiz bütün boyutları tamamladı: artık bir BOYUT USTASI!'); happySound(); save(); }
   text(game.dimMaster ? '🏅 Unvanın: BOYUT USTASI' : 'Hepsini tamamla: "Boyut Ustası" unvanı ve 20.000 TL!', x + 24, y + 496, 'bold 13px system-ui, sans-serif', '#ffd54f');
@@ -13750,15 +13751,16 @@ function bossMuseumLabels(C) {
   });
 }
 function drawBossMuseum() {
-  const { x, y } = cityRoom(900, 500, '🗿 BOSS MÜZESİ', '#ffcc80', '#2b1d14');
   const M = ensureBMuse(), keys = Object.keys(BOSSES), won = bossMuseumWon();
+  const cols = 12, rows = Math.ceil(keys.length / cols), cs = Math.min(71, Math.floor(356 / rows)), bs = cs - 5, k1 = bs / 80, bot = 80 + rows * cs + 6; // heykeller kasa satırına binmesin
+  const { x, y } = cityRoom(900, 510, '🗿 BOSS MÜZESİ', '#ffcc80', '#2b1d14');
   text(`${won.length}/${keys.length} heykel · bugüne kadar ${Math.floor(M.visitors)} ziyaretçi · bilet 15 TL · dakikada ${won.length ? 2 + won.length : 0} ziyaretçi`, x + 24, y + 64, '13px system-ui, sans-serif', '#ffe0b2');
   keys.forEach((k, i) => {
-    const ok = won.includes(k), bx = x + 24 + (i % 10) * 86, by = y + 80 + Math.floor(i / 10) * 86;
-    ctx.fillStyle = ok ? 'rgba(255,213,79,0.15)' : 'rgba(0,0,0,0.3)'; roundRect(bx, by, 80, 80, 8); ctx.fill();
-    ctx.fillStyle = '#9e9e9e'; ctx.fillRect(bx + 22, by + 52, 36, 8);
-    if (ok) drawEmoji(bossEmoji(k), bx + 40, by + 30, 34); else text('?', bx + 40, by + 42, 'bold 28px system-ui, sans-serif', '#616161', 'center');
-    text(fitText(ok ? BOSSES[k].name : '???', '9px system-ui, sans-serif', 76), bx + 40, by + 73, '9px system-ui, sans-serif', ok ? '#fff' : '#757575', 'center');
+    const ok = won.includes(k), bx = x + 24 + (i % cols) * cs, by = y + 80 + Math.floor(i / cols) * cs, mx = bx + bs / 2;
+    ctx.fillStyle = ok ? 'rgba(255,213,79,0.15)' : 'rgba(0,0,0,0.3)'; roundRect(bx, by, bs, bs, 8); ctx.fill();
+    ctx.fillStyle = '#9e9e9e'; ctx.fillRect(mx - 18 * k1, by + 52 * k1, 36 * k1, 8 * k1);
+    if (ok) drawEmoji(bossEmoji(k), mx, by + 30 * k1, 34 * k1); else text('?', mx, by + 42 * k1, `bold ${Math.round(28 * k1)}px system-ui, sans-serif`, '#616161', 'center');
+    text(fitText(ok ? BOSSES[k].name : '???', '9px system-ui, sans-serif', bs - 4), mx, by + bs - 5, '9px system-ui, sans-serif', ok ? '#fff' : '#757575', 'center');
   });
   text(`💰 Kasada ${fmtMoney(Math.floor(M.cash))} TL bilet parası`, x + 24, y + 470, 'bold 15px system-ui, sans-serif', '#ffd54f');
   uiButton(x + 640, y + 448, 236, 36, '💰 KASAYI TOPLA', () => { const c = Math.floor(M.cash); if (c <= 0) { showMsg('Kasa boş. Ziyaretçiler geldikçe dolar.'); return; } M.cash -= c; earn(c); showMsg(`Bilet parası toplandı: +${c} TL`); happySound(); save(); }, { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' });
@@ -13970,7 +13972,10 @@ function driveCar(c) {
   if (M.kind === 'plane' || M.kind === 'heli') { overlay = 'city3d'; openWorldMap('plane'); showMsg(`✈ ${M.name} ile kalkışa hazır! Haritadan nereye uçacağını seç.`); return; }
   if (c.park && Math.hypot(c.park.x - city.x, c.park.z - city.z) > 8) { showMsg(`📍 ${M.name} sokakta park halinde. Yanına git ve E'ye bas.`); return; }
   if (c.park) { city.x = c.park.x; city.z = c.park.z; city.yaw = c.park.yaw || 0; } // sokakta bıraktığın yerden bin
-  else { const f = garageFront(); city.x = f.x; city.z = f.z; } // garajdan çık
+  else { // garajdan çık: kamera evin içinde kalmasın diye araba kapının biraz önünden, evden uzağa bakarak başlar
+    const P = cityPlace('garajev'), f = garageFront(), dx = f.x - P.x, dz = f.z - P.z, l = Math.hypot(dx, dz) || 1;
+    city.x = f.x + dx / l * 14; city.z = f.z + dz / l * 14; city.yaw = Math.atan2(dx / l, -dz / l);
+  }
   c.park = null;
   G.active = c.uid; city.togg = false; city.mycar = true; city.riding = false; city.car = null;
   overlay = 'city3d'; closeTextAsk(); city.bubble = null;
