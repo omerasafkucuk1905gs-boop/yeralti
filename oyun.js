@@ -6936,6 +6936,7 @@ function drawSettings() {
   uiButton(x + 234, y + 314, 200, 34, '⚙ İSİM / CİHAZ', () => { overlay = null; startSetup('name'); }, { bg: '#37474f', font: 'bold 12px system-ui, sans-serif' });
   // 3B şehir grafiği: GERÇEKÇİ (WebGL: ışık, gölge, çim, deniz) ya da BASİT (eski çizim, yavaş bilgisayarlar için)
   uiButton(x + 24, y + 358, 200, 34, cityHD() ? '🎨 Grafik: GERÇEKÇİ' : '🎨 Grafik: BASİT', () => setGfx(!cityHD()), { bg: cityHD() ? '#ad1457' : '#455a64', font: 'bold 13px system-ui, sans-serif' });
+  uiButton(x + 24, y + 402, 200, 34, settings.hero === 'woman' ? '👤 3B Karakter: KADIN' : '👤 3B Karakter: KASLI ADAM', () => { settings.hero = settings.hero === 'woman' ? 'man' : 'woman'; saveSettings(); showMsg(settings.hero === 'woman' ? '👤 3B şehirde karakterin: deri ceketli kadın' : '👤 3B şehirde karakterin: kaslı adam'); }, { bg: '#5d4037', font: 'bold 13px system-ui, sans-serif' });
   uiButton(x + 234, y + 358, 200, 34, settings.showFps ? '📈 Kare hızı: GÖSTER' : '📈 Kare hızı: GİZLİ', () => { settings.showFps = !settings.showFps; saveSettings(); }, { bg: settings.showFps ? '#2e7d32' : '#455a64', font: 'bold 13px system-ui, sans-serif' });
   // tuşlar
   text('⌨ TUŞLAR', x + 470, y + 172, 'bold 15px system-ui, sans-serif', '#fff');
@@ -13768,14 +13769,19 @@ function buildSnowman() {
   if (city.togg || city.mycar || city.riding) { showMsg('Önce araçtan in.'); return; }
   if (!game.snowmen) game.snowmen = [];
   if (game.snowmen.length >= 8) game.snowmen.shift();
+  city.throwAnim = { kind: 'build', t0: performance.now() }; // eğilip karı yuvarlar
   game.snowmen.push({ x: city.x + Math.sin(city.yaw) * 4, z: city.z - Math.cos(city.yaw) * 4 });
   showMsg('⛄ Kardan adam yaptın! Havuç burnu da var.'); beep(600, 0.1, 'triangle', 0.05); save();
 }
 function throwSnowball() {
   if (!isSnowSeason()) { showMsg('Kar yok, kartopu atamazsın.'); return; }
   if (!city.snowballs) city.snowballs = [];
-  city.snowballs.push({ x: city.x, z: city.z, y: 4, vx: Math.sin(city.yaw) * 42, vz: -Math.cos(city.yaw) * 42, vy: 7, t: 0 });
-  beep(400, 0.05, 'triangle', 0.03);
+  if (city.throwAnim && performance.now() - city.throwAnim.t0 < 700) return; // önceki atış bitsin
+  city.throwAnim = { kind: 'throw', t0: performance.now() }; // eğil, kar al, kolu kaldır, fırlat
+  setTimeout(() => { // top elden çıkınca uçar
+    city.snowballs.push({ x: city.x + Math.cos(city.yaw) * 1.1, z: city.z + Math.sin(city.yaw) * 1.1, y: 5.5, vx: Math.sin(city.yaw) * 42, vz: -Math.cos(city.yaw) * 42, vy: 7, t: 0 });
+    beep(400, 0.05, 'triangle', 0.03);
+  }, 420);
 }
 function citySnowBoxes(C, faces) {
   if (!isSnowSeason()) return;
@@ -13793,7 +13799,7 @@ function citySnowBoxes(C, faces) {
   }
 }
 function drawCitySnowHud() { // karlı aylarda: kardan adam ve kartopu düğmeleri
-  if (!isSnowSeason() || city.riding || city.mycar || city.togg) return;
+  if (!isSnowSeason() || city.riding || city.mycar || city.togg || city.yacht) return;
   uiButton(VIEW_W - 330, VIEW_H - 96, 156, 32, '⛄ KARDAN ADAM YAP', buildSnowman, { bg: 'rgba(21,101,192,0.9)', font: 'bold 12px system-ui, sans-serif' });
   uiButton(VIEW_W - 168, VIEW_H - 96, 156, 32, '❄ KARTOPU AT', throwSnowball, { bg: 'rgba(0,105,92,0.9)', font: 'bold 12px system-ui, sans-serif' });
 }
@@ -21390,7 +21396,9 @@ function updateCity(dt) {
   if (pressed.has('KeyM')) { exitCity(); overlay = 'map'; return; }
   if (pressed.has('KeyI')) { exitCity(); overlay = 'league'; return; }
   updateCar(dt);
-  if (!city.riding) {
+  seaTick(dt); // taşlar, su sıçramaları
+  if (city.yacht) yachtTick(dt); // yatla denizde gezinti
+  else if (!city.riding) {
     const turn = ((keys.has('KeyD') || keys.has('ArrowRight')) ? 1 : 0) - ((keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : 0);
     city.yaw += turn * 2.2 * dt;
     const mv = ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
@@ -21431,9 +21439,9 @@ const CITY_CAMS = [
 ];
 function cityCam() {
   const cx = city.riding && city.car ? city.car.x : city.x, cz = city.riding && city.car ? city.car.z : city.z;
-  const M = CITY_CAMS[city.camMode || 0] || CITY_CAMS[0], extra = city.riding ? 7 : 0;
+  const M = CITY_CAMS[city.camMode || 0] || CITY_CAMS[0], extra = city.riding ? 7 : city.yacht ? 16 : 0; // yatta kamera geride ve yüksekte
   const front = city.mycar && city.camFront, yaw = city.yaw + (front ? Math.PI : 0), back = M.back + (M.back > 0 ? extra : 0), p = M.p; // ÖNDEN BAK: kamera arabanın önünde
-  return { x: cx - Math.sin(yaw) * back, z: cz + Math.cos(yaw) * back, y: M.y + (city.riding ? 3 : 0), sin: Math.sin(yaw), cos: Math.cos(yaw), sp: Math.sin(p), cp: Math.cos(p), p };
+  return { x: cx - Math.sin(yaw) * back, z: cz + Math.cos(yaw) * back, y: M.y + (city.riding ? 3 : city.yacht ? 7 : 0), sin: Math.sin(yaw), cos: Math.cos(yaw), sp: Math.sin(p), cp: Math.cos(p), p };
 }
 function toCam(C, x, y, z) {
   const dx = x - C.x, dz = z - C.z, dy = y - C.y;
@@ -21936,20 +21944,33 @@ function glBuildExtras() { // bulutlar, yıldızlar, ay, sokak lambaları, deniz
   // deniz: dalgalanan, gökyüzünü yansıtan su (kendi gölgelendiricisi)
   const wg = new THREE.PlaneGeometry(1000, 360, 140, 50); wg.rotateX(-Math.PI / 2);
   G.waterMat = new THREE.ShaderMaterial({ transparent: true, fog: false,
-    uniforms: { t: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, skyCol: { value: new THREE.Color('#9cc8ea') }, deepCol: { value: new THREE.Color('#0e4f7a') }, sunCol: { value: new THREE.Color('#fff1d6') }, fogCol: { value: new THREE.Color('#e4ecf4') }, camPos: { value: new THREE.Vector3() }, nf: { value: 0 } },
-    vertexShader: `uniform float t; varying vec3 vW; varying vec3 vN;
-      float H(vec2 q){ return sin(q.x*0.09 + t*1.1)*0.28 + sin(q.y*0.13 - t*0.9)*0.22 + sin((q.x+q.y)*0.045 + t*0.6)*0.35 + sin(q.x*0.31 - q.y*0.27 + t*2.0)*0.06; }
-      void main(){ vec4 w = modelMatrix*vec4(position,1.0); float e = 0.6;
+    uniforms: { t: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, skyCol: { value: new THREE.Color('#9cc8ea') }, deepCol: { value: new THREE.Color('#0e4f7a') }, shallowCol: { value: new THREE.Color('#2bb3c0') }, sunCol: { value: new THREE.Color('#fff1d6') }, fogCol: { value: new THREE.Color('#e4ecf4') }, camPos: { value: new THREE.Vector3() }, nf: { value: 0 }, shore: { value: CITY_SEA },
+      rip: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) } },
+    vertexShader: `uniform float t; uniform vec4 rip[8]; varying vec3 vW; varying vec3 vN; varying float vH;
+      float H(vec2 q){
+        float h = sin(q.x*0.09 + t*1.1)*0.28 + sin(q.y*0.13 - t*0.9)*0.22 + sin((q.x+q.y)*0.045 + t*0.6)*0.35 + sin(q.x*0.31 - q.y*0.27 + t*2.0)*0.06;
+        for (int i = 0; i < 8; i++) { float age = t - rip[i].z; if (age > 0.0 && age < 5.0) { float d = distance(q, rip[i].xy); float ring = exp(-pow((d - age * 6.0) / 1.4, 2.0)); h += rip[i].w * ring * sin(d * 2.2 - age * 10.0) * exp(-age * 0.7); } }
+        return h; }
+      void main(){ vec4 w = modelMatrix*vec4(position,1.0); float e = 0.5;
         float hx = H(w.xz+vec2(e,0.0)) - H(w.xz-vec2(e,0.0)); float hz = H(w.xz+vec2(0.0,e)) - H(w.xz-vec2(0.0,e));
-        vN = normalize(vec3(-hx/(2.0*e), 1.0, -hz/(2.0*e))); w.y += H(w.xz); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform vec3 sunDir; uniform vec3 skyCol; uniform vec3 deepCol; uniform vec3 sunCol; uniform vec3 fogCol; uniform vec3 camPos; uniform float nf; varying vec3 vW; varying vec3 vN;
-      void main(){ vec3 V = normalize(camPos - vW); vec3 N = normalize(vN);
-        float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.8 + 0.1;
-        vec3 R = reflect(-V, N); float sp = pow(max(dot(R, sunDir), 0.0), 160.0) * (1.0 - nf);
-        vec3 c = mix(deepCol, skyCol, fr) + sunCol * sp * 2.5;
+        vN = normalize(vec3(-hx/(2.0*e), 1.0, -hz/(2.0*e))); vH = H(w.xz); w.y += vH; vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `uniform vec3 sunDir; uniform vec3 skyCol; uniform vec3 deepCol; uniform vec3 shallowCol; uniform vec3 sunCol; uniform vec3 fogCol; uniform vec3 camPos; uniform float nf; uniform float t; uniform float shore; varying vec3 vW; varying vec3 vN; varying float vH;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){ vec3 V = normalize(camPos - vW);
+        vec3 N = normalize(vN + vec3(sin(vW.x*1.7 + t*3.0)*0.04 + sin(vW.z*2.3 - t*2.4)*0.03, 0.0, cos(vW.z*1.9 + t*2.7)*0.04)); // küçük dalgacıklar
+        float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.85 + 0.08;
+        float depthK = smoothstep(0.0, 70.0, vW.z - shore); // kıyıda turkuaz, açıkta lacivert
+        vec3 water = mix(mix(shallowCol, deepCol, depthK), skyCol, fr);
+        vec3 R = reflect(-V, N); float sp = pow(max(dot(R, sunDir), 0.0), 220.0) * (1.0 - nf);
+        float glint = step(0.985, hash(floor(vW.xz * 2.0) + floor(t * 6.0))) * pow(max(dot(R, sunDir), 0.0), 8.0) * (1.0 - nf); // güneş parıltıları
+        vec3 c = water + sunCol * (sp * 2.6 + glint * 1.5);
+        float foam = smoothstep(9.0, 0.0, vW.z - shore) * (0.55 + 0.45 * sin(vW.x * 0.35 + t * 1.6)); // kıyıda köpük
+        foam += smoothstep(0.62, 0.9, vH) * 0.6; // dalga tepelerinde beyaz köpük
+        c = mix(c, vec3(0.93, 0.97, 1.0) * (1.0 - nf * 0.7), clamp(foam, 0.0, 0.85));
         float d = length(camPos - vW); c = mix(c, fogCol, smoothstep(140.0, 620.0, d));
         gl_FragColor = vec4(c, 0.97); }` });
-  G.water = new THREE.Mesh(wg, G.waterMat); G.water.position.set(0, -0.5, CITY_SEA + 175); S.add(G.water);
+  G.water = new THREE.Mesh(wg, G.waterMat); G.water.position.set(0, SEA_Y, CITY_SEA + 175); S.add(G.water);
+  G.yacht = glYachtModel(); G.yacht.visible = false; S.add(G.yacht);
   // yuvarlak ağaçlar (parktaki kutu ağaçların yerine) — rüzgârda hafif sallanır
   G.treeTrunk = new THREE.InstancedMesh((() => { const g = new THREE.CylinderGeometry(0.3, 0.45, 4, 8); g.translate(0, 2, 0); return g; })(), new THREE.MeshStandardMaterial({ color: '#6d4c35', roughness: 0.95 }), 300);
   const crownM = new THREE.MeshStandardMaterial({ color: '#3f8f35', roughness: 0.85, flatShading: true });
@@ -22247,6 +22268,46 @@ function glMuscleModel() { // OYUNCU: kaslı adam — geniş göğüs ve omuz, p
   grp.userData = { legs, arms, skin, shirt, pants, hair, hat, ph: 0, muscle: true };
   return grp;
 }
+function glWomanModel() { // OYUNCU (kadın): bordo deri ceket, siyah bluz, kot pantolon, bağcıklı bot, at kuyruğu saç
+  const grp = new THREE.Group(), mat = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const skin = mat('#c98e62', 0.55), jacket = mat('#7a2320', 0.42, 0.15), top = mat('#1b1b1f', 0.8), jeans = mat('#2c3d5c', 0.85), boot = mat('#151515', 0.45), hair = mat('#3b2316', 0.6), lip = mat('#9c3b3b', 0.5);
+  const part = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.scale.set(sx, sy, sz); me.castShadow = true; return me; };
+  const sph = (r, s = 18) => new THREE.SphereGeometry(r, s, Math.max(8, s * 0.7 | 0));
+  const legs = [], arms = [];
+  for (const sx of [-0.3, 0.3]) { // bacaklar: dar kot, diz, bağcıklı bot
+    const hip = new THREE.Group(); hip.position.set(sx, 2.75, 0);
+    const th = new THREE.CylinderGeometry(0.3, 0.21, 1.35, 14); th.translate(0, -0.68, 0); hip.add(part(th, jeans, 0, 0, 0));
+    const sh = new THREE.CylinderGeometry(0.21, 0.16, 1.1, 12); sh.translate(0, -1.9, 0); hip.add(part(sh, jeans, 0, 0, 0));
+    const bt = new THREE.CylinderGeometry(0.2, 0.2, 0.75, 12); bt.translate(0, -2.32, 0); hip.add(part(bt, boot, 0, 0, 0));
+    hip.add(part(new THREE.BoxGeometry(0.4, 0.22, 0.78), boot, 0, -2.66, 0.14));
+    for (let k = 0; k < 3; k++) hip.add(part(new THREE.BoxGeometry(0.22, 0.03, 0.05), mat('#9e9e9e'), 0, -2.1 - k * 0.15, 0.2));
+    grp.add(hip); legs.push(hip);
+  }
+  grp.add(part(new THREE.CylinderGeometry(0.5, 0.52, 0.55, 16), jeans, 0, 2.85, 0, 1, 1, 0.8)); // kalça
+  grp.add(part(new THREE.CylinderGeometry(0.46, 0.4, 1.0, 16), top, 0, 3.55, 0, 1, 1, 0.75)); // bel (siyah bluz)
+  const jk = new THREE.CylinderGeometry(0.6, 0.5, 1.55, 18, 1, true); jk.translate(0, 3.9, 0); grp.add(part(jk, jacket, 0, 0, 0, 1, 1, 0.8)); // ceket
+  jacket.side = THREE.DoubleSide;
+  grp.add(part(new THREE.BoxGeometry(0.34, 1.35, 0.05), top, 0, 3.9, 0.42)); // önü açık ceketin içindeki bluz
+  for (const sx of [-1, 1]) grp.add(part(new THREE.BoxGeometry(0.28, 0.5, 0.08), jacket, sx * 0.25, 4.5, 0.4, 1, 1, 1)); // yaka
+  grp.add(part(sph(0.6), jacket, 0, 4.62, 0, 1.05, 0.3, 0.75)); // omuzlar
+  for (const sx of [-1, 1]) { // kollar: ceket kolu, el
+    const sho = new THREE.Group(); sho.position.set(sx * 0.68, 4.55, 0); sho.rotation.z = sx * 0.08;
+    const up = new THREE.CylinderGeometry(0.19, 0.16, 1.05, 12); up.translate(0, -0.52, 0); sho.add(part(up, jacket, 0, 0, 0));
+    const lo = new THREE.CylinderGeometry(0.16, 0.13, 0.95, 12); lo.translate(0, -1.5, 0); sho.add(part(lo, jacket, 0, 0, 0));
+    sho.add(part(sph(0.13), skin, 0, -2.05, 0.02, 0.9, 1.2, 0.8));
+    grp.add(sho); arms.push(sho);
+  }
+  grp.add(part(new THREE.CylinderGeometry(0.13, 0.15, 0.4, 10), skin, 0, 4.9, 0)); // boyun
+  grp.add(part(sph(0.46, 22), skin, 0, 5.45, 0, 0.92, 1.1, 0.98)); // yüz
+  grp.add(part(new THREE.SphereGeometry(0.5, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hair, 0, 5.52, -0.04, 0.95, 1.05, 1.02)); // saç
+  grp.add(part(sph(0.26), hair, 0, 5.6, -0.48)); // topuz
+  const tail = new THREE.CylinderGeometry(0.16, 0.05, 1.1, 10); tail.translate(0, -0.55, 0); const pt = part(tail, hair, 0, 5.55, -0.6); pt.rotation.x = -0.35; grp.add(pt); // at kuyruğu
+  for (const ex of [-0.16, 0.16]) { grp.add(part(sph(0.055, 8), mat('#2a1a10', 0.3), ex, 5.5, 0.42)); grp.add(part(new THREE.BoxGeometry(0.17, 0.035, 0.04), hair, ex, 5.63, 0.43)); }
+  grp.add(part(new THREE.BoxGeometry(0.18, 0.05, 0.05), lip, 0, 5.25, 0.43));
+  const hat = part(new THREE.CylinderGeometry(0.5, 0.52, 0.28, 16), mat('#e53935'), 0, 6.0, 0); hat.visible = false; grp.add(hat);
+  grp.userData = { legs, arms, skin, shirt: mat('#000'), pants: mat('#000'), hair: mat('#000'), hat, ph: 0, fixed: true }; // kendi kıyafeti: renkleri değişmez
+  return grp;
+}
 function glHumanModel() { // yuvarlak hatlı insan: yürürken kol ve bacaklar sallanır
   const grp = new THREE.Group(), mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
   const skin = mat('#f1c27d'), shirt = mat('#1e88e5'), pants = mat('#37474f'), hair = mat('#4e342e'), shoe = mat('#212121');
@@ -22305,7 +22366,15 @@ function glRender() {
   G.lampLights.forEach((L, i) => { const n2 = near[i]; L.intensity = nf > 0.2 && G.q > 0 && n2 ? nf * 1.8 : 0; if (n2) L.position.set(n2[1], 8, n2[2]); });
   // deniz
   const W = G.waterMat.uniforms; W.t.value = tt; W.sunDir.value.copy(st.dir); W.camPos.value.copy(G.cam.position); W.nf.value = nf;
-  W.skyCol.value.set(sky3('#9cc8ea', '#f3a98a', '#1a2350')); W.deepCol.value.set(sky3('#0e4f7a', '#3b3a6a', '#050b22')); W.sunCol.value.set(mixColor('#fff1d6', '#ff9a52', low)); W.fogCol.value.set(fogC);
+  W.skyCol.value.set(sky3('#9cc8ea', '#f3a98a', '#1a2350')); W.deepCol.value.set(sky3('#0b4a78', '#3b3a6a', '#050b22')); W.shallowCol.value.set(sky3('#1fa9b8', '#4f7f93', '#0a1d33'));
+  seaRipples.forEach((r, i) => W.rip.value[i].set(r[0], r[1], r[2], r[3])); for (let i = seaRipples.length; i < 8; i++) W.rip.value[i].set(0, 0, -99, 0);
+  // yat: dalgada iner kalkar, yalpalar; hızlanınca arkada köpük izi
+  if (city.yacht) {
+    const Y = city.yacht, h0 = seaWaveH(Y.x, Y.z, tt), fx = Math.sin(Y.yaw), fz = -Math.cos(Y.yaw);
+    const pitch = (seaWaveH(Y.x + fx * 6, Y.z + fz * 6, tt) - seaWaveH(Y.x - fx * 6, Y.z - fz * 6, tt)) / 12, roll = (seaWaveH(Y.x - fz * 2.5, Y.z + fx * 2.5, tt) - seaWaveH(Y.x + fz * 2.5, Y.z - fx * 2.5, tt)) / 5;
+    G.yacht.visible = true; G.yacht.position.set(Y.x, SEA_Y + h0 + 0.4, Y.z); G.yacht.rotation.set(roll, Math.PI / 2 - Y.yaw, pitch + Math.min(0.06, Math.max(0, Y.sp) / 600), 'YXZ');
+    G.yacht.userData.radar.rotation.y = tt * 3; G.yacht.userData.wake.material.opacity = Math.min(0.85, Math.abs(Y.sp) / 30);
+  } else G.yacht.visible = false; W.sunCol.value.set(mixColor('#fff1d6', '#ff9a52', low)); W.fogCol.value.set(fogC);
   // yağmurda yollar ıslak ve parlak
   const wet = typeof weather !== 'undefined' && weather && weather.type === 'rain' && !snow;
   G.flats.material.roughness = wet ? 0.22 : 0.92; G.flats.material.metalness = wet ? 0.3 : 0; GLQ.wet = wet;
@@ -22344,24 +22413,166 @@ function glRender() {
   }
   for (const h of G.pools.human) h.visible = false;
   if (G.player) G.player.visible = false;
+  if (G.playerW) G.playerW.visible = false;
   const t = performance.now() / 1000;
   let hi = 0;
   GLQ.humans.forEach(H => {
     let o;
-    if (H.key === 'player') { if (!G.player) { G.player = glMuscleModel(); G.scene.add(G.player); } o = G.player; } // oyuncu: kaslı adam
+    if (H.key === 'player' && settings.hero === 'woman') { if (!G.playerW) { G.playerW = glWomanModel(); G.scene.add(G.playerW); } o = G.playerW; } // oyuncu: kadın karakter
+    else if (H.key === 'player') { if (!G.player) { G.player = glMuscleModel(); G.scene.add(G.player); } o = G.player; } // oyuncu: kaslı adam
     else { o = G.pools.human[hi]; if (!o) { o = glHumanModel(); G.pools.human.push(o); G.scene.add(o); } hi++; }
     o.visible = true; const u = o.userData, L = H.look || {}, px = o.position.x, pz = o.position.z, moved = Math.hypot(H.x - px, H.z - pz);
-    o.position.set(H.x, 0, H.z);
-    if (H.key === 'player' && !GLQ.playerWalk) o.rotation.y = Math.PI - yaw;
+    o.position.set(H.x, H.y || 0, H.z);
+    if (H.key === 'player' && !GLQ.playerWalk) o.rotation.y = Math.PI - (city.yacht ? city.yacht.yaw : yaw);
     else if (moved > 0.01 && moved < 3) o.rotation.y = Math.atan2(H.x - px, H.z - pz);
-    const walk = H.key === 'player' ? (city.speed || 0) > 0.5 || GLQ.playerWalk : true, sw = walk ? Math.sin(t * 8 + u.ph) * 0.55 : 0;
+    const walk = H.key === 'player' ? ((city.speed || 0) > 0.5 && !city.yacht) || GLQ.playerWalk : true, sw = walk ? Math.sin(t * 8 + u.ph) * 0.55 : 0;
     u.legs[0].rotation.x = sw; u.legs[1].rotation.x = -sw; u.arms[0].rotation.x = -sw * 0.8; u.arms[1].rotation.x = sw * 0.8;
-    u.shirt.color.set(L.shirt || '#1e88e5'); u.pants.color.set(L.legs || '#37474f'); u.hair.color.set(L.hair || '#3e2723');
-    u.hat.visible = !!L.hat; if (L.hat) u.hat.material.color.set(L.hat);
+    o.rotation.order = 'YXZ'; o.rotation.x = 0; if (H.key === 'player') o.scale.y = 1; // eğilme kendi yönüne göre olsun
+    // atma ve eğilme animasyonu (kartopu, taş, kardan adam)
+    const TA = H.key === 'player' && city.throwAnim, ta = TA ? (performance.now() - TA.t0) / 1000 : 99;
+    if (TA && TA.kind === 'throw' && ta < 0.75) {
+      const k1 = Math.min(1, ta / 0.2), k2 = Math.min(1, Math.max(0, (ta - 0.2) / 0.2)), k3 = Math.min(1, Math.max(0, (ta - 0.4) / 0.15)), k4 = Math.max(0, (ta - 0.55) / 0.2);
+      const bend = 0.45 * (k1 - k2); // eğil, yerden kar / taş al
+      o.rotation.x = bend; o.scale.y = 1 - bend * 0.25;
+      u.arms[1].rotation.x = -0.7 * k1 + 3.3 * k2 - 3.8 * k3 + 1.2 * Math.min(1, k4); // sağ kol: yere uzan → başın arkasına kaldır → ileri fırlat → indir
+      u.arms[0].rotation.x = -0.5 * (k1 - k2) - 0.5 * k2 * (1 - Math.min(1, k4)); // sol kol dengede öne
+      u.legs[0].rotation.x = -0.3 * k3 * (1 - Math.min(1, k4)); u.legs[1].rotation.x = 0.3 * k3 * (1 - Math.min(1, k4));
+    } else if (TA && TA.kind === 'build' && ta < 1.3) { // çömel, iki elle kar yuvarla
+      const k = Math.min(1, ta / 0.25) * Math.min(1, (1.3 - ta) / 0.25);
+      o.rotation.x = 0.55 * k; o.scale.y = 1 - 0.3 * k;
+      const roll = Math.sin(ta * 10) * 0.25 * k; u.arms[0].rotation.x = -1.1 * k + roll; u.arms[1].rotation.x = -1.1 * k - roll;
+      u.legs[0].rotation.x = -0.6 * k; u.legs[1].rotation.x = -0.6 * k;
+    }
+    if (!u.fixed) {
+      u.shirt.color.set(L.shirt || '#1e88e5'); u.pants.color.set(L.legs || '#37474f'); u.hair.color.set(L.hair || '#3e2723');
+      u.hat.visible = !!L.hat; if (L.hat) u.hat.material.color.set(L.hat);
+    }
   });
   G.R.render(G.scene, G.cam);
 }
 
+// ===================== DENİZ: yat gezintisi, suya taş atma, dalga halkaları =====================
+const YACHT_PRICE = 100, SEA_Y = -1.1; // yat kiralama ücreti, deniz yüzeyinin yüksekliği
+const seaRipples = []; // [x, z, başlangıç (sn), güç] — suda halka halka yayılan dalgalar (en fazla 8)
+function seaRipple(x, z, amp) { seaRipples.push([x, z, performance.now() / 1000, amp]); if (seaRipples.length > 8) seaRipples.shift(); }
+function seaWaveH(x, z, t) { // gölgelendiricideki dalga ile aynı: yat dalgada iner kalkar
+  return Math.sin(x * 0.09 + t * 1.1) * 0.28 + Math.sin(z * 0.13 - t * 0.9) * 0.22 + Math.sin((x + z) * 0.045 + t * 0.6) * 0.35 + Math.sin(x * 0.31 - z * 0.27 + t * 2.0) * 0.06;
+}
+function nearPier() { return !city.yacht && !city.riding && !city.mycar && !city.togg && Math.abs(city.x) < 8 && city.z > CITY_SEA + 14 && city.z < CITY_SEA + 40; }
+function nearShore() { return !city.riding && !city.mycar && !(city.togg && game.togg) && (city.yacht || city.z > CITY_SEA - 14); }
+function boardYacht() {
+  if (!pay(YACHT_PRICE, 'Yat kiralama')) return;
+  city.yacht = { x: 0, z: CITY_SEA + 54, yaw: Math.PI, sp: 0, wake: 0 }; // iskelenin ucunda, burnu denize dönük
+  city.x = city.yacht.x; city.z = city.yacht.z; city.yaw = city.yacht.yaw;
+  showMsg('⛵ Yat kiraladın! W ileri · S geri · A/D dümen · 💦 taş at · iskeleye dönünce ⚓ İN'); happySound();
+}
+function leaveYacht() {
+  const Y = city.yacht; if (!Y) return;
+  if (Y.z > CITY_SEA + 62 || Math.abs(Y.x) > 14) { showMsg('⚓ İnmek için iskelenin ucuna yanaş (sahile doğru gel).'); return; }
+  city.yacht = null; city.x = 0; city.z = CITY_SEA + 30; city.yaw = 0;
+  showMsg('⚓ İskeleye indin. Güzel bir gezintiydi!'); beep(500, 0.1, 'triangle', 0.04);
+}
+function yachtTick(dt) {
+  const Y = city.yacht;
+  const turn = ((keys.has('KeyD') || keys.has('ArrowRight')) ? 1 : 0) - ((keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : 0);
+  const mv = ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
+  Y.sp = Math.max(-8, Math.min(44, Y.sp + mv * 16 * dt)); Y.sp *= 1 - 0.4 * dt; // su yavaşlatır
+  Y.yaw += turn * dt * (0.25 + Math.min(1, Math.abs(Y.sp) / 14)) * 0.9 * Math.sign(Y.sp || 1);
+  const nx = Y.x + Math.sin(Y.yaw) * Y.sp * dt, nz = Y.z - Math.cos(Y.yaw) * Y.sp * dt;
+  if (nz < CITY_SEA + 44 || nz > CITY_SEA + 330 || Math.abs(nx) > 470) { Y.sp *= -0.3; showMsg('🌊 Sığ su / açık deniz sınırı: geri dön.'); } // kıyıya ve iskeleye çarpmasın
+  else { Y.x = nx; Y.z = nz; }
+  Y.wake -= dt; if (Math.abs(Y.sp) > 4 && Y.wake <= 0) { Y.wake = 0.35; seaRipple(Y.x - Math.sin(Y.yaw) * 8, Y.z + Math.cos(Y.yaw) * 8, 0.12); } // arkada köpük izi
+  city.x = Y.x; city.z = Y.z; city.yaw = Y.yaw; city.speed = Math.abs(Y.sp);
+  if (pressed.has('KeyE')) leaveYacht();
+}
+function throwStone() {
+  if (city.throwAnim && performance.now() - city.throwAnim.t0 < 700) return;
+  city.throwAnim = { kind: 'throw', t0: performance.now() };
+  setTimeout(() => {
+    if (!city.stones) city.stones = [];
+    const p = city.yacht ? 34 : 30;
+    city.stones.push({ x: city.x + Math.cos(city.yaw) * 1.1, z: city.z + Math.sin(city.yaw) * 1.1, y: city.yacht ? 7.5 : 5.5, vx: Math.sin(city.yaw) * p, vz: -Math.cos(city.yaw) * p, vy: 9 });
+    beep(300, 0.05, 'triangle', 0.03);
+  }, 420);
+}
+function seaTick(dt) {
+  if (city.stones) {
+    const t = performance.now() / 1000;
+    for (const s of city.stones) {
+      s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt; s.vy -= 22 * dt;
+      const water = s.z > CITY_SEA, floor = water ? SEA_Y + seaWaveH(s.x, s.z, t) : 0.2;
+      if (s.y <= floor) {
+        s.done = true;
+        if (water) { // şıp! su sıçrar, halka halka dalga yayılır
+          seaRipple(s.x, s.z, 0.35);
+          if (!city.splash) city.splash = [];
+          for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; city.splash.push({ x: s.x, z: s.z, y: floor, vx: Math.cos(a) * (2 + k % 3), vz: Math.sin(a) * (2 + k % 3), vy: 6 + (k % 4) * 1.5 }); }
+          beep(900, 0.08, 'sine', 0.04, -600); showMsg('💦 Şıp! Taş suya düştü, halka halka dalgalar yayıldı.');
+        } else beep(160, 0.05, 'square', 0.02);
+      }
+    }
+    city.stones = city.stones.filter(s => !s.done);
+  }
+  if (city.splash) { for (const d of city.splash) { d.x += d.vx * dt; d.z += d.vz * dt; d.y += d.vy * dt; d.vy -= 20 * dt; } city.splash = city.splash.filter(d => d.y > SEA_Y - 0.5); }
+}
+function seaBoxes(C, faces) { // taşlar, su damlaları (3B'de ışıklı küçük kutular), klasik çizimde yat
+  for (const s of city.stones || []) box(C, faces, s.x, s.z, 0.6, 0.6, 0.5, '#6d6a66', s.y);
+  for (const d of city.splash || []) box(C, faces, d.x, d.z, 0.3, 0.3, 0.3, '#d8f1ff', d.y);
+  if (city.yacht && !glCapture) { const Y = city.yacht; box(C, faces, Y.x, Y.z, 6, 14, 2.4, '#fafafa', -0.5); box(C, faces, Y.x, Y.z, 4, 6, 2, '#90caf9', 1.9); } // basit çizim
+}
+function drawSeaHud() {
+  if (city.yacht) {
+    uiButton(VIEW_W - 330, VIEW_H - 136, 156, 32, '⚓ İSKELEYE İN (E)', leaveYacht, { bg: 'rgba(21,101,192,0.9)', font: 'bold 12px system-ui, sans-serif' });
+    uiButton(VIEW_W - 168, VIEW_H - 136, 156, 32, '💦 SUYA TAŞ AT', throwStone, { bg: 'rgba(93,64,55,0.92)', font: 'bold 12px system-ui, sans-serif' });
+    text(`⛵ ${Math.round(Math.abs(city.yacht.sp) * 1.2)} knot`, VIEW_W - 170, VIEW_H - 146, 'bold 13px system-ui, sans-serif', '#e1f5fe', 'center');
+    return;
+  }
+  if (nearPier()) uiButton(VIEW_W - 330, VIEW_H - 136, 156, 32, `⛵ YAT KİRALA · ${YACHT_PRICE} TL`, boardYacht, { bg: 'rgba(13,71,161,0.92)', font: 'bold 12px system-ui, sans-serif' });
+  if (nearShore()) uiButton(VIEW_W - 168, VIEW_H - 136, 156, 32, '💦 SUYA TAŞ AT', throwStone, { bg: 'rgba(93,64,55,0.92)', font: 'bold 12px system-ui, sans-serif' });
+}
+function glYachtModel() { // lüks yat: beyaz gövde, lacivert şerit, tik güverte, kamara, köprü üstü, korkuluk, radar
+  const grp = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: '#f7f8fa', metalness: 0.15, roughness: 0.22 });
+  const navy = new THREE.MeshStandardMaterial({ color: '#0d2a4d', metalness: 0.3, roughness: 0.3 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#14202c', metalness: 0.9, roughness: 0.08 });
+  const chrome = new THREE.MeshStandardMaterial({ color: '#d7dde2', metalness: 0.95, roughness: 0.15 });
+  const teak = new THREE.MeshStandardMaterial({ roughness: 0.6, map: glTex(256, 64, (g, w, h) => { g.fillStyle = '#a8743f'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { g.fillStyle = ['#b07c45', '#9c6a36', '#a97840'][y / 8 % 3]; g.fillRect(0, y + 1, w, 6); g.fillStyle = '#3a2614'; g.fillRect(0, y, w, 1); } }) });
+  const hullShape = (s) => { const sh = new THREE.Shape(); sh.moveTo(-8 * s, -2.6 * s); sh.lineTo(3 * s, -2.75 * s); sh.quadraticCurveTo(7 * s, -2.4 * s, 9 * s, 0); sh.quadraticCurveTo(7 * s, 2.4 * s, 3 * s, 2.75 * s); sh.lineTo(-8 * s, 2.6 * s); sh.lineTo(-8 * s, -2.6 * s); return sh; };
+  const ext = (sh, depth, bevel) => { const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: !!bevel, bevelThickness: bevel || 0, bevelSize: bevel || 0, bevelSegments: 3, curveSegments: 14 }); g.rotateX(Math.PI / 2); return g; }; // şekil yukarıdan görünüş, kalınlık aşağı
+  const hull = new THREE.Mesh(ext(hullShape(1), 2.6, 0.25), white); hull.position.y = 2.4; hull.castShadow = true; grp.add(hull);
+  const stripe = new THREE.Mesh(ext(hullShape(1.012), 0.45), navy); stripe.position.y = 0.95; grp.add(stripe);
+  const keel = new THREE.Mesh(ext(hullShape(0.9), 1.2), navy); keel.position.y = 0.0; grp.add(keel);
+  const deck = new THREE.Mesh(ext(hullShape(0.93), 0.12), teak); deck.position.y = 2.72; deck.receiveShadow = true; grp.add(deck);
+  // kamara (yan profil: önü eğik)
+  const cab = new THREE.Shape(); cab.moveTo(-5.5, 0); cab.lineTo(3.2, 0); cab.lineTo(1.6, 2.1); cab.lineTo(-5.2, 2.1); cab.lineTo(-5.5, 0);
+  const cg = new THREE.ExtrudeGeometry(cab, { depth: 3.8, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelSegments: 3 }); cg.translate(0, 2.72, -1.9);
+  const cabin = new THREE.Mesh(cg, white); cabin.castShadow = true; grp.add(cabin);
+  const win = new THREE.Shape(); win.moveTo(-5, 0.7); win.lineTo(2.6, 0.7); win.lineTo(1.75, 1.75); win.lineTo(-4.8, 1.75); win.lineTo(-5, 0.7);
+  const wg = new THREE.ExtrudeGeometry(win, { depth: 4.25, bevelEnabled: false }); wg.translate(0, 2.72, -2.125); grp.add(new THREE.Mesh(wg, glass)); // kamara camları (iki yan + ön)
+  // köprü üstü (flybridge), ön cam, radar direği
+  const fb = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 3.4), white); fb.position.set(-2.4, 4.95, 0); fb.castShadow = true; grp.add(fb);
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 3.0), glass); ws.position.set(-0.4, 5.45, 0); ws.rotation.z = -0.35; grp.add(ws);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 2.4), new THREE.MeshStandardMaterial({ color: '#e8e2d4', roughness: 0.8 })); seat.position.set(-3.6, 5.4, 0); grp.add(seat);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 8), chrome); mast.position.set(-3.6, 6.2, 0); grp.add(mast);
+  const radar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.15, 0.25), chrome); radar.position.set(-3.6, 7.3, 0); grp.add(radar); grp.userData.radar = radar;
+  // korkuluk (paslanmaz çelik)
+  const railPts = [[-7.6, -2.35], [3, -2.45], [6.6, -1.3], [8.3, 0], [6.6, 1.3], [3, 2.45], [-7.6, 2.35]];
+  for (let k = 0; k < railPts.length - 1; k++) {
+    const [ax, az] = railPts[k], [bx, bz] = railPts[k + 1], len = Math.hypot(bx - ax, bz - az);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 6), chrome); r.rotation.z = Math.PI / 2; r.rotation.y = -Math.atan2(bz - az, bx - ax); r.position.set((ax + bx) / 2, 3.5, (az + bz) / 2); grp.add(r);
+    for (let s = 0; s <= 1; s += 0.5) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 5), chrome); p.position.set(ax + (bx - ax) * s, 3.05, az + (bz - az) * s); grp.add(p); }
+  }
+  // arka platform ve küçük Türk bayrağı
+  const plat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.2, 5), teak); plat.position.set(-8.7, 0.9, 0); grp.add(plat);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 5), chrome); pole.position.set(-7.8, 3.6, 0); grp.add(pole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, map: glTex(96, 64, (g) => { g.fillStyle = '#e30a17'; g.fillRect(0, 0, 96, 64); g.fillStyle = '#fff'; g.beginPath(); g.arc(36, 32, 16, 0, Math.PI * 2); g.fill(); g.fillStyle = '#e30a17'; g.beginPath(); g.arc(40, 32, 13, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3 : 7; g.lineTo(58 + Math.cos(a + Math.PI / 2) * r, 32 + Math.sin(a + Math.PI / 2) * r); } g.fill(); }) }));
+  flag.position.set(-8.5, 4.3, 0); grp.add(flag);
+  // arkadaki köpük izi
+  if (!GL3.foamTex) GL3.foamTex = glTex(128, 128, (g) => { for (let i = 0; i < 260; i++) { const x = 64 + (Math.random() - 0.5) * (20 + i / 3), y = i / 2.1, r = 2 + Math.random() * 5; g.fillStyle = `rgba(255,255,255,${0.5 * (1 - y / 128)})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); } });
+  const wake = new THREE.Mesh(new THREE.PlaneGeometry(9, 26).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ map: GL3.foamTex, transparent: true, opacity: 0, depthWrite: false }));
+  wake.position.set(-21, 0.85, 0); grp.add(wake); grp.userData.wake = wake;
+  return grp;
+}
 function glPost(C) { // 3B görüntünün üstüne (2B tuvalde) hafif sinema efektleri
   const st = GLQ.st, nf = st.nf, low = st.low * (1 - nf), W = VIEW_W, H = VIEW_H, t = performance.now() / 1000;
   ctx.save();
@@ -22495,6 +22706,7 @@ function drawCity3DCore(GLM) {
   megaCityBoxes(C, faces);  // tersanedeki gemi, rampadaki roket
   cityLifeBoxes(C, faces);  // trafik ışıkları, duraklar, arabalar, yayalar, acil araçlar, yangın, hız treni
   if (HD && !GLM) palmBoxes(C, faces); // ULTRA: yol kenarında palmiyeler (3B'de sabit modeller)
+  seaBoxes(C, faces); // suya atılan taşlar, sıçrayan damlalar (klasik çizimde yat da)
   if (game.town.buildings.park && !GLM) for (const o of [-8, 0, 8]) { const pk = cityPlace('park'); box(C, faces, pk.x + o, pk.z, 1, 1, 3, '#6d4c41'); box(C, faces, pk.x + o, pk.z, 4, 4, 4, '#2e7d32', 3); }
   for (const d of live) decorBoxes(C, faces, d);
   portBoxes(C, faces);
@@ -22524,6 +22736,9 @@ function drawCity3DCore(GLM) {
       if (A.type === 'in') { if (at < 0.75) pos = lerp(P(4, 0.8), P(1.9, 0.4), ramp(0, 0.75)); else if (at < 1.15) pos = lerp(P(1.9, 0.4), P(0.6, 0.2), ramp(0.75, 1.15)); }
       else if (at > 0.25) pos = lerp(P(1.2, 0.3), P(3.6, 0), ramp(0.3, 1.1));
       if (pos) { glHuman(pos[0], pos[1], playerLook(1), 'player'); GLQ.playerWalk = true; }
+    } else if (city.yacht) { // yatta: güvertenin arka tarafında, dalgayla birlikte iner kalkar
+      const Y = city.yacht, wy = SEA_Y + seaWaveH(Y.x, Y.z, performance.now() / 1000) + 0.4, fx = Math.sin(Y.yaw), fz = -Math.cos(Y.yaw);
+      GLQ.humans.push({ x: Y.x - fx * 6.4, z: Y.z - fz * 6.4, y: wy + 2.72, look: playerLook(1), key: 'player' });
     } else if (!city.riding && !(city.mycar && activeCar()) && !(city.togg && game.togg)) glHuman(city.x, city.z, playerLook(1), 'player');
     if (game.town.buildings.park) { const pk = cityPlace('park'); GLQ.trees = [-8, 0, 8].map(o => [pk.x + o, pk.z, 1]); } else GLQ.trees = [];
   }
@@ -31285,7 +31500,7 @@ function render() {
   if (state === 'setup') { drawSetup(); drawMessage(); return; } // ilk açılış: isim ve cihaz
   // yazı kutusu sadece harita, 3B şehir ve arkadaşlar penceresinde açık kalır
   if (textAsk && overlay !== 'map' && overlay !== 'city3d' && overlay !== 'worldmap' && overlay !== 'museum' && overlay !== 'timeask' && overlay !== 'friends') closeTextAsk();
-  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawMessage(); return; }
+  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawSeaHud(); drawMessage(); return; }
   // şehirdeki binaların içi: arkada şehir görünür
   if (state === 'playing' && CITY_OVERLAYS.has(overlay) && world) { drawCity3D(); drawCityOverlay(); drawMessage(); drawSleepFade(); return; }
   if (state === 'playing' && metroRide && world) { drawMetroRide(); drawMessage(); return; }
