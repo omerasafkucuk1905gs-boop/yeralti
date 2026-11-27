@@ -21844,7 +21844,49 @@ function glInit() {
   } catch (e) { console.warn('3B şehir (WebGL) açılamadı, klasik çizime dönülüyor', e); GL3 = { failed: true }; return false; }
 }
 function glCol(s) { let c = GL3.colors.get(s); if (!c) { c = new THREE.Color(); try { c.setStyle(String(s).replace(/rgba\(([^,]+),([^,]+),([^,]+),[^)]+\)/, 'rgb($1,$2,$3)')); } catch (e) { c.set('#999'); } GL3.colors.set(s, c); } return c; }
-function glBuildFacades() { // bina cepheleri: 2x2 pencere bir karo; gece yanan pencereler ayrı doku
+function glBuildFacades() { // bina cepheleri: tuğla, sıva (panjurlu), cam gökdelen, modern; gece yanan pencereler ayrı doku
+  const noise = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * a})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } };
+  const glassWin = (g, x, y, ww, hh) => {
+    const gr = g.createLinearGradient(x, y, x + ww * 0.7, y + hh); gr.addColorStop(0, '#a9d4f0'); gr.addColorStop(0.5, '#4d7ea8'); gr.addColorStop(1, '#22384f');
+    g.fillStyle = gr; g.fillRect(x, y, ww, hh);
+    g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.moveTo(x, y + hh * 0.65); g.lineTo(x + ww * 0.4, y); g.lineTo(x + ww * 0.55, y); g.lineTo(x, y + hh * 0.9); g.fill();
+  };
+  const lit = (g, w, h, cells) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); cells.forEach(([x, y, ww, hh], i) => { if (i % 3 !== 1) { g.fillStyle = i % 2 ? '#ffd27a' : '#ffe6a8'; g.fillRect(x, y, ww, hh); } }); };
+  const cells2x2 = (w, h, mx, my) => { const c = []; for (let r = 0; r < 2; r++) for (let k = 0; k < 2; k++) c.push([k * w / 2 + mx, r * h / 2 + my, w / 2 - mx * 2, h / 2 - my * 2 - 10]); return c; };
+  const S = 256;
+  // TUĞLA
+  const brickCells = cells2x2(S, S, 30, 22);
+  const brick = glTex(S, S, (g, w, h) => {
+    g.fillStyle = '#a65a3f'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 8) for (let x = -((y / 8) % 2) * 9; x < w; x += 18) { g.fillStyle = ['#b0623f', '#9b4f36', '#a85b40', '#8f4a33'][(x * 7 + y * 3 & 0xff) % 4]; g.fillRect(x + 1, y + 1, 16, 6); }
+    noise(g, w, h, 600, 0.06);
+    brickCells.forEach(([x, y, ww, hh]) => { g.fillStyle = '#efe9df'; g.fillRect(x - 6, y - 6, ww + 12, hh + 16); glassWin(g, x, y, ww, hh); g.fillStyle = '#efe9df'; g.fillRect(x + ww / 2 - 2, y, 4, hh); g.fillRect(x, y + hh * 0.45, ww, 3); });
+  });
+  const brickLit = glTex(S, S, (g, w, h) => lit(g, w, h, brickCells));
+  // SIVA + PANJUR (evler)
+  const plCells = cells2x2(S, S, 36, 24);
+  const plaster = glTex(S, S, (g, w, h) => {
+    g.fillStyle = '#f2e6cf'; g.fillRect(0, 0, w, h); noise(g, w, h, 1500, 0.05);
+    plCells.forEach(([x, y, ww, hh]) => {
+      g.fillStyle = '#fbf7ef'; g.fillRect(x - 5, y - 5, ww + 10, hh + 14); glassWin(g, x, y, ww, hh);
+      g.fillStyle = '#4e7d5b'; for (const sx of [x - 26, x + ww + 6]) { g.fillRect(sx, y - 2, 20, hh + 4); g.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 0; k < hh; k += 6) g.fillRect(sx + 2, y + k, 16, 2); g.fillStyle = '#4e7d5b'; }
+      g.fillStyle = '#e5d6b8'; g.fillRect(x - 8, y + hh + 6, ww + 16, 5);
+    });
+  });
+  const plasterLit = glTex(S, S, (g, w, h) => lit(g, w, h, plCells));
+  // CAM GÖKDELEN (giydirme cephe)
+  const glCells = []; for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) glCells.push([k * 64 + 3, r * 64 + 6, 58, 54]);
+  const glass = glTex(S, S, (g, w, h) => {
+    g.fillStyle = '#5f6f7c'; g.fillRect(0, 0, w, h);
+    glCells.forEach(([x, y, ww, hh], i) => { const gr = g.createLinearGradient(0, y, 0, y + hh); gr.addColorStop(0, ['#bfe0f5', '#9ccbe9', '#b3d8f0'][i % 3]); gr.addColorStop(1, '#35597a'); g.fillStyle = gr; g.fillRect(x, y, ww, hh); });
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.moveTo(0, h * 0.9); g.lineTo(w * 0.6, 0); g.lineTo(w * 0.8, 0); g.lineTo(0, h); g.fill();
+  });
+  const glassLit = glTex(S, S, (g, w, h) => lit(g, w, h, glCells));
+  GL3.styles = { brick: [brick, brickLit], plaster: [plaster, plasterLit], glass: [glass, glassLit] };
+  GL3.tileTex = glTex(128, 128, (g, w, h) => { // kiremit
+    g.fillStyle = '#9c3b26'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 16) for (let x = -((y / 16) % 2) * 8; x < w; x += 16) { const gr = g.createLinearGradient(0, y, 0, y + 16); gr.addColorStop(0, '#c4573a'); gr.addColorStop(1, '#8a3320'); g.fillStyle = gr; g.beginPath(); g.ellipse(x + 8, y + 8, 7.5, 9, 0, 0, Math.PI); g.fill(); }
+  });
   const wall = (g, w, h, lit) => {
     g.fillStyle = lit ? '#000' : '#f3efe8'; g.fillRect(0, 0, w, h);
     if (!lit) for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.04})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
@@ -21866,10 +21908,15 @@ function glBuildFacades() { // bina cepheleri: 2x2 pencere bir karo; gece yanan 
 function glPlaceMesh(p) { // bir binanın modeli (bir kez yapılır)
   let M = GL3.places.get(p.id);
   if (M) return M;
-  const CELL = 6, geo = new THREE.BoxGeometry(p.w, p.h, p.d); geo.translate(0, p.h / 2, 0);
+  // cephe türü: ev → sıva/panjur, yüksek bina → cam gökdelen, diğerleri tuğla ya da modern
+  const style = p.house !== undefined ? (hash(p.x, p.z) % 3 ? 'plaster' : 'brick') : p.h >= 22 ? 'glass' : ['brick', 'modern', 'plaster', 'modern'][hash(p.x + 3, p.z) % 4];
+  const CELL = style === 'glass' ? 10 : 6, geo = new THREE.BoxGeometry(p.w, p.h, p.d); geo.translate(0, p.h / 2, 0);
   const uv = geo.attributes.uv, dims = [[p.d, p.h], [p.d, p.h], [0, 0], [0, 0], [p.w, p.h], [p.w, p.h]];
   for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(dims[f][0] / CELL)), uv.getY(i) * Math.max(1, Math.round(dims[f][1] / CELL))); }
-  const wallMat = new THREE.MeshStandardMaterial({ map: GL3.facade, color: p.color || '#ddd', roughness: 0.7, emissive: '#ffcf70', emissiveMap: GL3.facadeLit, emissiveIntensity: 0 });
+  const [fm, fl] = style === 'modern' ? [GL3.facade, GL3.facadeLit] : GL3.styles[style];
+  const tint = style === 'brick' ? '#ffffff' : style === 'glass' ? mixColor('#ffffff', p.color || '#ffffff', 0.25) : (p.color || '#ddd');
+  const wallMat = new THREE.MeshStandardMaterial({ map: fm, color: tint, roughness: style === 'glass' ? 0.2 : 0.8, metalness: style === 'glass' ? 0.5 : 0, emissive: '#ffcf70', emissiveMap: fl, emissiveIntensity: 0 });
+  wallMat.userData.tintable = style !== 'brick' && style !== 'glass'; wallMat.userData.glassy = style === 'glass';
   const roofMat = new THREE.MeshStandardMaterial({ map: GL3.roofTex, color: shade(p.color || '#aaa', 0.75), roughness: 0.95 });
   const body = new THREE.Mesh(geo, [wallMat, wallMat, roofMat, roofMat, wallMat, wallMat]); body.castShadow = body.receiveShadow = true;
   const grp = new THREE.Group(); grp.add(body); grp.position.set(p.x, 0, p.z);
@@ -21877,13 +21924,32 @@ function glPlaceMesh(p) { // bir binanın modeli (bir kez yapılır)
   if (p.house !== undefined && p.h < 16) { // ev: kiremit çatı
     const sh = new THREE.Shape(); sh.moveTo(-p.w / 2 - 0.8, 0); sh.lineTo(p.w / 2 + 0.8, 0); sh.lineTo(0, Math.min(7, p.w * 0.35)); sh.lineTo(-p.w / 2 - 0.8, 0);
     const rg = new THREE.ExtrudeGeometry(sh, { depth: p.d + 1.6, bevelEnabled: false }); rg.translate(0, p.h, -p.d / 2 - 0.8);
-    const roof = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: '#b5452f', roughness: 0.8 })); roof.castShadow = true; grp.add(roof);
+    const tex = GL3.tileTex.clone(); tex.needsUpdate = true; tex.repeat.set(0.25, 0.25);
+    const roof = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 })); roof.castShadow = true; grp.add(roof);
+    // ahşap kapı, kapı basamağı, baca
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.6, 0.3), new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.6 })); door.position.set(0, 1.8, p.d / 2 + 0.1); grp.add(door);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 0.9, roughness: 0.2 })); knob.position.set(0.7, 1.8, p.d / 2 + 0.3); grp.add(knob);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.4, 1.4), new THREE.MeshStandardMaterial({ color: '#bdb6aa' })); step.position.set(0, 0.2, p.d / 2 + 0.7); step.receiveShadow = true; grp.add(step);
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3, 1.4), new THREE.MeshStandardMaterial({ color: '#8d4a35', roughness: 0.9 })); ch.position.set(p.w * 0.25, p.h + 3, 0); ch.castShadow = true; grp.add(ch);
   } else { // apartman / iş yeri: çatı korkuluğu ve çatı makineleri
     for (const [w, d, x, z] of [[p.w + 0.6, 0.5, 0, p.d / 2], [p.w + 0.6, 0.5, 0, -p.d / 2], [0.5, p.d, p.w / 2, 0], [0.5, p.d, -p.w / 2, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1, d), trim); m.position.set(x, p.h + 0.5, z); m.castShadow = true; grp.add(m); }
     const n = 1 + hash(p.x, p.z) % 3;
     for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 2), new THREE.MeshStandardMaterial({ color: '#b0b7bf', metalness: 0.4, roughness: 0.5 })); m.position.set((k - n / 2) * 3.2, p.h + 0.8, (hash(k, p.z) % 5 - 2)); m.castShadow = true; grp.add(m); }
   }
   const can = new THREE.Mesh(new THREE.BoxGeometry(Math.min(8, p.w * 0.4), 0.4, 2.2), trim); can.position.set(0, 3.4, p.d / 2 + 1.1); can.castShadow = true; grp.add(can);
+  // kaide (zemin kat şeridi)
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.3, 1, p.d + 0.3), new THREE.MeshStandardMaterial({ color: '#6d6a66', roughness: 0.9 })); plinth.position.y = 0.5; plinth.receiveShadow = true; grp.add(plinth);
+  // balkonlar: apartman ve evlerin ön cephesinde, her katta (cam gökdelende yok)
+  if (style !== 'glass' && p.h >= 9) {
+    const slab = new THREE.MeshStandardMaterial({ color: '#e8e4dc', roughness: 0.8 }), rail = new THREE.MeshStandardMaterial({ color: '#9fc3d8', transparent: true, opacity: 0.45, metalness: 0.6, roughness: 0.1 });
+    const cols = Math.max(1, Math.round(p.w / CELL));
+    for (let y = 6; y < p.h - 2; y += 6) for (let c = 0; c < cols; c++) {
+      if ((c + y / 6) % 2) continue; // düzenli ama dama dama
+      const bx = -p.w / 2 + (c + 0.5) * p.w / cols;
+      const s1 = new THREE.Mesh(new THREE.BoxGeometry(p.w / cols * 0.8, 0.3, 1.6), slab); s1.position.set(bx, y, p.d / 2 + 0.8); s1.castShadow = true; grp.add(s1);
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(p.w / cols * 0.8, 1.2, 0.08), rail); r1.position.set(bx, y + 0.75, p.d / 2 + 1.58); grp.add(r1);
+    }
+  }
   GL3.scene.add(grp);
   M = { grp, wallMat }; GL3.places.set(p.id, M);
   return M;
@@ -21911,23 +21977,48 @@ function glOnRoad(x, z) { // çim yaprağı yolun / binanın üstüne çıkması
   for (const p of CITY_PLACES) { const hw = (p.w || 28) / 2 + 1, hd = (p.d || 24) / 2 + 1; if (Math.abs(x - p.x) < hw && Math.abs(z - p.z) < hd) return true; }
   return z > CITY_SEA - 10;
 }
-function glBuildGrass() { // dik dik çim yaprakları
+function glBuildGrass() { // gerçekçi çim: kavisli, sivrilen yapraklar; dibi koyu, ucu açık; rüzgârda dalgalanır
+  const P = [], Cc = [], seg = 4, H = 1.25;
+  for (let i = 0; i < seg; i++) { // her yaprak 4 parçalı, yukarı çıktıkça incelir ve öne kıvrılır
+    const y0 = i / seg, y1 = (i + 1) / seg, w0 = 0.11 * (1 - y0), w1 = 0.11 * (1 - y1), b0 = 0.25 * y0 * y0, b1 = 0.25 * y1 * y1;
+    const A = [-w0, y0 * H, b0], B = [w0, y0 * H, b0], C2 = [-w1, y1 * H, b1], D = [w1, y1 * H, b1];
+    for (const v of [A, B, D, A, D, C2]) { P.push(...v); const k = v[1] / H; Cc.push(0.35 + 0.65 * k, 0.45 + 0.55 * k, 0.3 + 0.5 * k); }
+  }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-0.09, 0, 0, 0.09, 0, 0, 0.02, 1.1, 0], 3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
   g.computeVertexNormals();
-  const mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide, roughness: 0.9 }), 9000);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 });
+  mat.onBeforeCompile = sh => { // rüzgâr: yaprağın ucu sallanır, dibi sabit
+    sh.uniforms.uTime = GL3.windTime = { value: 0 };
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec3 ip = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);
+      float k = position.y * position.y;
+      transformed.x += sin(uTime * 1.8 + ip.x * 0.35 + ip.z * 0.22) * 0.12 * k;
+      transformed.z += cos(uTime * 1.3 + ip.x * 0.18) * 0.06 * k;`);
+  };
+  const mesh = new THREE.InstancedMesh(g, mat, 26000);
   mesh.receiveShadow = true; mesh.setColorAt(0, new THREE.Color('#6fa93f')); GL3.scene.add(mesh); GL3.grass = mesh;
+  // zemin dokusu: farklı yeşil tonları, toprak lekeleri, kısa çimler
+  const t = GL3.grassTex.image.getContext('2d'), w = 256;
+  t.fillStyle = '#557f33'; t.fillRect(0, 0, w, w);
+  for (let i = 0; i < 40; i++) { const gr = t.createRadialGradient(Math.random() * w, Math.random() * w, 2, Math.random() * w, Math.random() * w, 40); gr.addColorStop(0, ['rgba(120,160,70,0.5)', 'rgba(70,100,40,0.5)', 'rgba(130,110,70,0.35)'][i % 3]); gr.addColorStop(1, 'rgba(0,0,0,0)'); t.fillStyle = gr; t.fillRect(0, 0, w, w); }
+  for (let i = 0; i < 4200; i++) { const x = Math.random() * w, y = Math.random() * w, l = 2 + Math.random() * 6; t.strokeStyle = ['#6fa13f', '#4a7629', '#80b54d', '#5a8a33', '#93c25a'][i % 5]; t.lineWidth = 1; t.beginPath(); t.moveTo(x, y); t.lineTo(x + (Math.random() - 0.5) * 3, y - l); t.stroke(); }
+  GL3.grassTex.needsUpdate = true; GL3.grassTex.repeat.set(320, 320);
 }
 function glPlaceGrass(cx, cz) {
   const G = GL3.grass, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), v = new THREE.Vector3(), col = new THREE.Color();
-  let n = 0; const R = 46, step = 0.95, x0 = Math.floor((cx - R) / step), z0 = Math.floor((cz - R) / step), MAX = G.instanceMatrix.count;
+  let n = 0; const R = 44, step = 0.62, x0 = Math.floor((cx - R) / step), z0 = Math.floor((cz - R) / step), MAX = G.instanceMatrix.count;
+  const snow = isSnowSeason(), tones = snow ? ['#a9c49a', '#c9d8c0', '#93b384', '#e6eee2'] : ['#79b84a', '#5f9a36', '#8cc65a', '#4f8a2e', '#9ccf63'];
   for (let i = 0; i < 2 * R / step && n < MAX; i++) for (let j = 0; j < 2 * R / step && n < MAX; j++) {
     const gx = x0 + i, gz = z0 + j, h = hash(gx + 9000, gz + 9000), x = gx * step + (h % 97) / 97 * step, z = gz * step + ((h >> 7) % 97) / 97 * step;
-    if ((x - cx) ** 2 + (z - cz) ** 2 > R * R || glOnRoad(x, z)) continue;
-    for (let k = 0; k < 2 && n < MAX; k++) {
-      e.set((h % 7 - 3) * 0.06, (h >> (3 + k)) % 628 / 100, ((h >> 5) % 7 - 3) * 0.07); q.setFromEuler(e);
-      const sc = 0.7 + ((h >> (9 + k)) % 50) / 60; m.compose(v.set(x + k * 0.3, 0, z + k * 0.2), q, s.set(1, sc, 1));
-      G.setMatrixAt(n, m); G.setColorAt(n, col.set(['#6fa93f', '#5b9233', '#7fb84c', '#4f8a2e'][(h >> k) % 4])); n++;
+    const d2 = (x - cx) ** 2 + (z - cz) ** 2;
+    if (d2 > R * R || glOnRoad(x, z)) continue;
+    if (d2 > (R * 0.6) ** 2 && h % 3 === 0) continue; // uzakta biraz seyrek
+    const tuft = 2 + (h % 2); // her noktada küçük bir çim öbeği
+    for (let k = 0; k < tuft && n < MAX; k++) {
+      e.set(((h >> k) % 9 - 4) * 0.07, (h >> (3 + k)) % 628 / 100, ((h >> (5 + k)) % 9 - 4) * 0.07); q.setFromEuler(e);
+      const sc = (snow ? 0.55 : 0.75) + ((h >> (9 + k)) % 60) / 60; m.compose(v.set(x + (k - 1) * 0.12, 0, z + ((h >> k) % 3 - 1) * 0.12), q, s.set(1, sc, 1));
+      G.setMatrixAt(n, m); G.setColorAt(n, col.set(tones[(h >> (k + 2)) % tones.length])); n++;
     }
   }
   G.count = n; G.instanceMatrix.needsUpdate = true; if (G.instanceColor) G.instanceColor.needsUpdate = true;
@@ -21954,6 +22045,50 @@ function glCarModel(kind) { // yuvarlak hatlı araba
   const head = new THREE.MeshStandardMaterial({ color: '#fffbe6', emissive: '#fff3c0', emissiveIntensity: 0.6 }), tail = new THREE.MeshStandardMaterial({ color: '#b71c1c', emissive: '#ff1744', emissiveIntensity: 0.5 });
   for (const z of [-wid / 2 + 0.5, wid / 2 - 0.5]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.6), head); h.position.set(L + 0.18, hb - 0.2, z); grp.add(h); const t = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.6), tail); t.position.set(-L - 0.18, hb - 0.2, z); grp.add(t); }
   grp.userData.paint = paint;
+  return grp;
+}
+function glMuscleModel() { // OYUNCU: kaslı adam — geniş göğüs ve omuz, pazılar, kalın boyun ve bacaklar, kolsuz atlet
+  const grp = new THREE.Group(), mat = (c, r = 0.65) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const skin = mat('#d9a066', 0.55), shirt = mat('#ffffff', 0.8), pants = mat('#2f3e4c', 0.85), hair = mat('#2b1d14'), shoe = mat('#ececec', 0.5), belt = mat('#3e2723');
+  const part = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.scale.set(sx, sy, sz); me.castShadow = true; return me; };
+  const sph = (r, s = 18) => new THREE.SphereGeometry(r, s, Math.max(8, s * 0.7 | 0));
+  const legs = [], arms = [];
+  // bacaklar: kalın uyluk (quadriceps), baldır
+  for (const sx of [-0.42, 0.42]) {
+    const hip = new THREE.Group(); hip.position.set(sx, 2.6, 0);
+    const thigh = new THREE.CylinderGeometry(0.42, 0.3, 1.3, 14); thigh.translate(0, -0.65, 0); hip.add(part(thigh, pants, 0, 0, 0));
+    hip.add(part(sph(0.36), pants, 0, -0.45, 0.12, 1, 1.4, 0.9)); // ön uyluk kası
+    const calf = new THREE.CylinderGeometry(0.3, 0.2, 1.15, 12); calf.translate(0, -1.85, 0); hip.add(part(calf, pants, 0, 0, 0));
+    hip.add(part(new THREE.BoxGeometry(0.5, 0.3, 0.9), shoe, 0, -2.45, 0.16));
+    grp.add(hip); legs.push(hip);
+  }
+  // gövde: V şeklinde (geniş göğüs, ince bel), atlet
+  const torso = new THREE.CylinderGeometry(0.95, 0.56, 2.0, 18); torso.translate(0, 3.6, 0); grp.add(part(torso, shirt, 0, 0, 0, 1, 1, 0.72));
+  grp.add(part(new THREE.CylinderGeometry(0.58, 0.58, 0.25, 16), belt, 0, 2.65, 0, 1, 1, 0.75));
+  for (const sx of [-0.42, 0.42]) grp.add(part(sph(0.5), shirt, sx, 4.05, 0.34, 1.05, 0.75, 0.6)); // göğüs kasları
+  grp.add(part(sph(0.95, 20), shirt, 0, 4.55, 0, 1, 0.35, 0.72)); // omuz hattı
+  grp.add(part(new THREE.CylinderGeometry(0.62, 0.95, 0.5, 16), skin, 0, 4.78, -0.05, 1, 1, 0.6)); // trapez (ense kası)
+  grp.add(part(new THREE.CylinderGeometry(0.28, 0.32, 0.45, 12), skin, 0, 5.05, 0)); // kalın boyun
+  // kollar: deltoid, pazı, ön kol, yumruk (atlet olduğu için kollar çıplak)
+  for (const sx of [-1, 1]) {
+    grp.add(part(sph(0.42), skin, sx * 1.05, 4.5, 0, 1, 0.95, 1)); // omuz kası
+    const sho = new THREE.Group(); sho.position.set(sx * 1.12, 4.4, 0); sho.rotation.z = sx * 0.12;
+    const up = new THREE.CylinderGeometry(0.34, 0.27, 1.05, 14); up.translate(0, -0.55, 0); sho.add(part(up, skin, 0, 0, 0));
+    sho.add(part(sph(0.3), skin, 0, -0.55, 0.12, 1, 1.35, 1)); // pazı
+    sho.add(part(sph(0.26), skin, 0, -0.5, -0.12, 1, 1.4, 0.9)); // arka kol
+    const fore = new THREE.CylinderGeometry(0.26, 0.17, 1.0, 12); fore.translate(0, -1.6, 0); sho.add(part(fore, skin, 0, 0, 0));
+    sho.add(part(sph(0.21), skin, 0, -2.18, 0.02, 1, 1.1, 1)); // yumruk
+    grp.add(sho); arms.push(sho);
+  }
+  // baş: köşeli çene, kısa saç
+  grp.add(part(sph(0.56, 22), skin, 0, 5.65, 0, 0.95, 1.08, 1));
+  grp.add(part(new THREE.BoxGeometry(0.72, 0.35, 0.6), skin, 0, 5.3, 0.12)); // çene
+  grp.add(part(new THREE.SphereGeometry(0.59, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), hair, 0, 5.72, -0.02, 0.97, 1, 1));
+  for (const ex of [-0.19, 0.19]) { grp.add(part(sph(0.065, 8), mat('#1a1a1a', 0.3), ex, 5.72, 0.5)); grp.add(part(new THREE.BoxGeometry(0.2, 0.05, 0.05), hair, ex, 5.86, 0.52)); } // göz, kaş
+  grp.add(part(new THREE.BoxGeometry(0.1, 0.18, 0.12), skin, 0, 5.6, 0.56)); // burun
+  const hat = part(new THREE.CylinderGeometry(0.6, 0.62, 0.3, 18), mat('#e53935'), 0, 6.2, 0);
+  grp.add(hat);
+  grp.userData = { legs, arms, skin, shirt, pants, hair, hat, ph: 0, muscle: true };
   return grp;
 }
 function glHumanModel() { // yuvarlak hatlı insan: yürürken kol ve bacaklar sallanır
@@ -21997,11 +22132,11 @@ function glRender() {
   G.scene.fog.color.set(mixColor('#e4ecf4', '#111733', nf));
   G.hemi.intensity = (snow ? 0.6 : 0.75) - nf * 0.45; G.sun.intensity = (snow ? 1.1 : 1.35) * (1 - nf * 0.85); // kar ışığı yansıtır: biraz kısılır
   G.sun.target.position.set(city.x, 0, city.z); G.sun.position.set(city.x + SUN_DIR[0] * 220, SUN_DIR[1] * 220, city.z + SUN_DIR[2] * 220);
-  G.ground.material.color.set(snow ? '#f2f6f8' : '#ffffff'); G.ground.material.map = snow ? null : G.grassTex; G.ground.material.needsUpdate = G.ground.material.userData.snow !== snow; G.ground.material.userData.snow = snow;
-  G.grass.visible = !snow;
-  if (!snow && (!G.grassAt || Math.hypot(city.x - G.grassAt[0], city.z - G.grassAt[1]) > 12)) { G.grassAt = [city.x, city.z]; glPlaceGrass(city.x, city.z); }
+  G.ground.material.color.set(snow ? '#dfe8df' : '#ffffff'); // karda: çimin üstünde ince kar örtüsü (çim yine görünür)
+  if (G.windTime) G.windTime.value = performance.now() / 1000;
+  if (!G.grassAt || Math.hypot(city.x - G.grassAt[0], city.z - G.grassAt[1]) > 10) { G.grassAt = [city.x, city.z]; glPlaceGrass(city.x, city.z); }
   for (const [, M] of G.places) M.grp.visible = false;
-  for (const [p, col] of GLQ.places) { const M = glPlaceMesh(p); M.grp.visible = true; M.wallMat.color.set(col); M.wallMat.emissiveIntensity = nf > 0.3 ? nf * 1.1 : 0; }
+  for (const [p, col] of GLQ.places) { const M = glPlaceMesh(p); M.grp.visible = true; if (M.wallMat.userData.tintable) M.wallMat.color.set(col); else if (!M.wallMat.userData.glassy) M.wallMat.color.set(col === p.color ? '#ffffff' : mixColor('#ffffff', shade(col, 1), 0.6)); /* tuğla kendi renginde, boyanınca / satılık olunca tonlanır */ M.wallMat.emissiveIntensity = nf > 0.3 ? nf * 1.1 : 0; }
   const B = G.boxes, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3();
   const n = Math.min(GLQ.boxes.length, B.instanceMatrix.count);
   for (let i = 0; i < n; i++) { const [x, z, w, d, h, color, y0] = GLQ.boxes[i]; m.compose(v.set(x, y0 || 0, z), q, s.set(Math.max(0.05, w), Math.max(0.05, h), Math.max(0.05, d))); B.setMatrixAt(i, m); B.setColorAt(i, glCol(color)); }
@@ -22022,9 +22157,13 @@ function glRender() {
     used[key] = k + 1; o.visible = true; o.position.set(c.x, 0, c.z); o.rotation.y = c.yaw !== undefined ? c.yaw : c.ns ? Math.PI / 2 : 0; o.userData.paint.color.set(c.col || '#c62828');
   }
   for (const h of G.pools.human) h.visible = false;
+  if (G.player) G.player.visible = false;
   const t = performance.now() / 1000;
-  GLQ.humans.forEach((H, i) => {
-    let o = G.pools.human[i]; if (!o) { o = glHumanModel(); G.pools.human.push(o); G.scene.add(o); }
+  let hi = 0;
+  GLQ.humans.forEach(H => {
+    let o;
+    if (H.key === 'player') { if (!G.player) { G.player = glMuscleModel(); G.scene.add(G.player); } o = G.player; } // oyuncu: kaslı adam
+    else { o = G.pools.human[hi]; if (!o) { o = glHumanModel(); G.pools.human.push(o); G.scene.add(o); } hi++; }
     o.visible = true; const u = o.userData, L = H.look || {}, px = o.position.x, pz = o.position.z, moved = Math.hypot(H.x - px, H.z - pz);
     o.position.set(H.x, 0, H.z);
     if (H.key === 'player') o.rotation.y = Math.PI - yaw;
