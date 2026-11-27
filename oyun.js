@@ -4615,7 +4615,7 @@ const PHONE_APPS = [
   { id: 'map', icon: '🗺️', name: 'Harita', color: '#43a047' }, { id: 'bank', icon: '🏦', name: 'Banka', color: '#1565c0' },
   { id: 'msg', icon: '💬', name: 'Mesajlar', color: '#00897b' }, { id: 'camera', icon: '📷', name: 'Kamera', color: '#455a64' },
   { id: 'gram', icon: '📸', name: 'YeraltıGram', color: '#d81b60' }, { id: 'store', icon: '🛍️', name: 'Mağaza', color: '#6a1b9a' },
-  { id: 'models', icon: '📲', name: 'Telefonlar', color: '#ef6c00' },
+  { id: 'models', icon: '📲', name: 'Telefonlar', color: '#ef6c00' }, { id: 'police', icon: '🚓', name: '155 Polis', color: '#1e3a8a' },
   { id: 'earn', icon: '💰', name: 'Kazanç', color: '#2e7d32' },
 ];
 // Toplam kazanç: havayolu, denizcilik, uzay turizmi ve restoranın kasaları tek yerden alınır, kasalar sıfırlanır
@@ -4820,6 +4820,7 @@ function drawPhoneApp(P, sx, sy, sw, sh) {
   text(`${app.icon} ${app.name}`, sx + 12, sy + 26, 'bold 16px system-ui, sans-serif', '#fff');
   const cx = sx + 12, cw = sw - 24;
   let y = sy + 62;
+  if (app.id === 'police') { drawPoliceApp(cx, y, cw); return; }
   if (app.id === 'bank') {
     text('Cüzdan', cx, y, f, '#757575'); text(`${game.money.toLocaleString('tr-TR')} TL`, cx, y + 24, 'bold 22px system-ui, sans-serif', '#212121');
     // kasaba bankasıyla aynı hesap (şehir haritası → BANKA)
@@ -6936,7 +6937,8 @@ function drawSettings() {
   uiButton(x + 234, y + 314, 200, 34, '⚙ İSİM / CİHAZ', () => { overlay = null; startSetup('name'); }, { bg: '#37474f', font: 'bold 12px system-ui, sans-serif' });
   // 3B şehir grafiği: GERÇEKÇİ (WebGL: ışık, gölge, çim, deniz) ya da BASİT (eski çizim, yavaş bilgisayarlar için)
   uiButton(x + 24, y + 358, 200, 34, cityHD() ? '🎨 Grafik: GERÇEKÇİ' : '🎨 Grafik: BASİT', () => setGfx(!cityHD()), { bg: cityHD() ? '#ad1457' : '#455a64', font: 'bold 13px system-ui, sans-serif' });
-  uiButton(x + 24, y + 402, 200, 34, settings.hero === 'woman' ? '👤 3B Karakter: KADIN' : '👤 3B Karakter: KASLI ADAM', () => { settings.hero = settings.hero === 'woman' ? 'man' : 'woman'; saveSettings(); showMsg(settings.hero === 'woman' ? '👤 3B şehirde karakterin: deri ceketli kadın' : '👤 3B şehirde karakterin: kaslı adam'); }, { bg: '#5d4037', font: 'bold 13px system-ui, sans-serif' });
+  { const HERO = { man: 'ADAM', muscle: 'KASLI ADAM', woman: 'KADIN' }, next = { man: 'muscle', muscle: 'woman', woman: 'man' }, cur = HERO[settings.hero] ? settings.hero : 'man';
+    uiButton(x + 24, y + 402, 200, 34, `👤 3B Karakter: ${HERO[cur]}`, () => { settings.hero = next[cur]; saveSettings(); showMsg(`👤 3B şehirde karakterin: ${HERO[settings.hero]}`); }, { bg: '#5d4037', font: 'bold 13px system-ui, sans-serif' }); }
   uiButton(x + 234, y + 358, 200, 34, settings.showFps ? '📈 Kare hızı: GÖSTER' : '📈 Kare hızı: GİZLİ', () => { settings.showFps = !settings.showFps; saveSettings(); }, { bg: settings.showFps ? '#2e7d32' : '#455a64', font: 'bold 13px system-ui, sans-serif' });
   // tuşlar
   text('⌨ TUŞLAR', x + 470, y + 172, 'bold 15px system-ui, sans-serif', '#fff');
@@ -13345,6 +13347,8 @@ function drawHomeSalon(x, y, H) {
   text('WASD: yürü · Q/E: odayı döndür', rx + rw - 10, by - 8, 'bold 11px system-ui, sans-serif', '#e3f2fd', 'right');
   // odaya göre düğmeler: misafir, ağaç, konsol, maket
   const acts = [];
+  if ((game.shopBag || []).length) acts.push([`🛍️ POŞETİ BOŞALT, ASKIYA AS (${game.shopBag.length})`, hangShopBag, '#ad1457']); // mağazadan gelen poşet
+  if ((game.closet || []).length) acts.push(['👕 GARDIROP: ÜSTÜNÜ DEĞİŞ', () => { closetUI.prev = overlay; overlay = 'closet'; }, '#5d4037']);
   if (rk === 'salon') { const wait = Math.ceil(((game.guestNext || 0) - Date.now()) / 1000); acts.push([home.guests ? '👥 Misafirler burada' : wait > 0 ? `👥 Misafir ${wait} sn` : '👥 MİSAFİR ÇAĞIR', () => { if (!home.guests) startGuests(); }, '#6a1b9a']); }
   const tree = hd.items.find(i => i.id === 'xmastree');
   if (tree && (tree.orn || 0) < 12) acts.push(['🎄 SÜSLE (20 TL)', () => decorateTree(tree), '#2e7d32']);
@@ -19939,7 +19943,7 @@ function drawPickTeam() {
 
 // ===================== Hayvanat bahçesi, sera, akvaryum, liman, havalimanı =====================
 // 3B şehirdeki binaların içi (ESC ile şehre dönülür)
-const CITY_OVERLAYS = new Set(['airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
+const CITY_OVERLAYS = new Set(['butik', 'banka', 'closet', 'airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
   'funfair', 'hospital', 'firestation', 'police', 'school', 'military', 'sports', 'winter', 'checkpoint', 'jail', 'repair', 'textile', 'histflight', 'hazel', 'toys', 'ebru', 'hotel', 'garage', 'teknofest',
   'doviz', 'municipal', 'tram', 'holding', 'rize', 'avm', 'berber', 'pharmacy', 'pazar', 'uni', 'bogaz',
   'metro3d', 'icecream', 'concert', 'bookfair', 'passctl', 'customs', 'galeri', 'carcol', 'bossmuseum', 'garajev']);
@@ -20289,6 +20293,9 @@ function drawCityOverlay() {
   else if (overlay === 'holding') drawHolding();
   else if (overlay === 'rize') drawRize();
   else if (overlay === 'avm') drawAvm();
+  else if (overlay === 'butik') drawButik();
+  else if (overlay === 'banka') drawBankBranch();
+  else if (overlay === 'closet') drawCloset();
   else if (overlay === 'berber') drawBerber();
   else if (overlay === 'pharmacy') drawPharmacy();
   else if (overlay === 'pazar') drawPazar();
@@ -21084,6 +21091,8 @@ CITY_PLACES.push(
   { id: 'bossmuze', name: 'Boss Müzesi', x: -25, z: -175, w: 18, d: 14, h: 12, color: '#a1887f', keys: ['boss müze', 'boss muze', 'heykel müze'], front: { x: -25, z: -158 } },
   { id: 'galeri', name: 'Oto Galeri', x: 25, z: -175, w: 18, d: 14, h: 10, color: '#42a5f5', keys: ['galeri', 'oto galeri', 'bayi', 'araba al', 'ikinci el'], front: { x: 25, z: -158 } },
   { id: 'aracgaraj', name: 'Araç Koleksiyonu Garajı', x: -80, z: 100, w: 16, d: 12, h: 9, color: '#ff7043', keys: ['araç garaj', 'arac garaj', 'koleksiyon'], front: { x: -80, z: 86 } },
+  { id: 'butik', name: 'Moda Giyim Mağazası', x: -22, z: 160, w: 14, d: 10, h: 10, color: '#f8bbd0', keys: ['giyim', 'mağaza', 'magaza', 'kıyafet', 'butik', 'alışveriş'], front: { x: -22, z: 148 } },
+  { id: 'banka', name: 'Şehir Bankası (ATM)', x: -100, z: 140, w: 16, d: 12, h: 14, color: '#b0bec5', keys: ['banka', 'atm', 'para çek', 'kredi kart'], front: { x: -100, z: 128 } },
   { id: 'garajev', name: 'Garajlı Ev', x: 22, z: 160, w: 16, d: 10, h: 14, color: '#d7ccc8', keys: ['garajlı ev', 'garajli ev', 'garajım', 'garajim', 'evimin garajı'], front: { x: 22, z: 148 } });
 function placeFront(p) { return p.front || { x: p.x, z: p.z + 20 }; }
 function cityPlace(id) { return CITY_PLACES.find(p => p.id === id); }
@@ -21364,6 +21373,8 @@ function cityInteract() {
     else cityTalk('Şarj İstasyonu', 'TOGG\'unla gel, E\'ye bas: pil dolsun. (TOGG Fabrikası → TOGG\'A BİN)');
   }
   else if (p.id === 'megaproje') { closeTextAsk(); city.bubble = null; ensureMega(); overlay = 'mega'; }
+  else if (p.id === 'butik') { closeTextAsk(); city.bubble = null; butikUI.sel = null; butikUI.pay = null; overlay = 'butik'; }
+  else if (p.id === 'banka') { closeTextAsk(); city.bubble = null; overlay = 'banka'; }
   else if (p.id === 'bilim') { closeTextAsk(); city.bubble = null; ensureAnt(); ensureSpace(); if (['g', 'react', 'quiz'].includes(sciUI.mode)) sciUI.mode = 'lobby'; overlay = 'science'; }
   else if (p.id === 'dedektif') { closeTextAsk(); city.bubble = null; ensureDetective(); overlay = 'detective'; }
   else if (p.id === 'ajan') { closeTextAsk(); city.bubble = null; ensureSpy(); spyUI.sel = -1; overlay = 'spy'; }
@@ -21397,6 +21408,7 @@ function updateCity(dt) {
   if (pressed.has('KeyI')) { exitCity(); overlay = 'league'; return; }
   updateCar(dt);
   seaTick(dt); // taşlar, su sıçramaları
+  thiefTick(dt); // yankesici
   if (city.yacht) yachtTick(dt); // yatla denizde gezinti
   else if (!city.riding) {
     const turn = ((keys.has('KeyD') || keys.has('ArrowRight')) ? 1 : 0) - ((keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : 0);
@@ -22268,6 +22280,58 @@ function glMuscleModel() { // OYUNCU: kaslı adam — geniş göğüs ve omuz, p
   grp.userData = { legs, arms, skin, shirt, pants, hair, hat, ph: 0, muscle: true };
   return grp;
 }
+function glManModel() { // OYUNCU (adam, gönderilen resimdeki gibi): mavi tişört, kemer, açık mavi kot, koyu ayakkabı + beyaz taban, kahverengi saç
+  const grp = new THREE.Group(), mat = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const skin = mat('#e8b89a', 0.6), shirt = mat('#3d7fc4', 0.85), pants = mat('#7f95b5', 0.9), hair = mat('#5a3a22', 0.7), shoe = mat('#2b2b2b', 0.5), sole = mat('#f0f0f0', 0.6), belt = mat('#7a4a28', 0.5);
+  const part = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.scale.set(sx, sy, sz); me.castShadow = true; return me; };
+  const sph = (r, s = 20) => new THREE.SphereGeometry(r, s, Math.max(10, s * 0.75 | 0));
+  const lathe = (pts, seg = 20) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+  const legs = [], arms = [];
+  // bacaklar: uyluk → diz → baldır → bilek (yumuşak hatlı), koyu ayakkabı ve beyaz taban
+  for (const sx of [-0.3, 0.3]) {
+    const hip = new THREE.Group(); hip.position.set(sx, 2.62, 0);
+    hip.add(part(lathe([[0.001, 0], [0.31, -0.05], [0.33, -0.45], [0.27, -1.05], [0.235, -1.22], [0.255, -1.45], [0.24, -1.85], [0.18, -2.3], [0.17, -2.38], [0.001, -2.4]], 18), pants, 0, 0, 0));
+    hip.add(part(sph(0.28), shoe, 0, -2.42, 0.12, 0.95, 0.62, 1.55));
+    hip.add(part(sph(0.29), sole, 0, -2.52, 0.12, 1.0, 0.25, 1.6));
+    grp.add(hip); legs.push(hip);
+  }
+  // gövde: kalça (kot) + kemer + tişört (göğüs geniş, bel ince)
+  grp.add(part(lathe([[0.001, 0], [0.5, 0.02], [0.56, 0.3], [0.55, 0.5], [0.001, 0.52]]), pants, 0, 2.28, 0, 1, 1, 0.78));
+  { const bl = part(new THREE.TorusGeometry(0.535, 0.06, 8, 26), belt, 0, 2.78, 0, 1, 0.78, 1); bl.rotation.x = Math.PI / 2; grp.add(bl); } // kemer
+  grp.add(part(new THREE.BoxGeometry(0.2, 0.14, 0.04), mat('#c8a24a', 0.3), 0, 2.78, 0.43)); // toka
+  grp.add(part(lathe([[0.001, 0], [0.54, 0.02], [0.56, 0.3], [0.6, 0.75], [0.7, 1.25], [0.72, 1.5], [0.66, 1.72], [0.4, 1.88], [0.2, 1.92], [0.001, 1.93]], 24), shirt, 0, 2.76, 0, 1, 1, 0.72));
+  grp.add(part(sph(0.33), shirt, -0.3, 3.95, 0.3, 1.05, 0.7, 0.45)); grp.add(part(sph(0.33), shirt, 0.3, 3.95, 0.3, 1.05, 0.7, 0.45)); // göğüs
+  // kollar: kısa kol (tişört), çıplak kol, el
+  for (const sx of [-1, 1]) {
+    const sho = new THREE.Group(); sho.position.set(sx * 0.74, 4.38, 0); sho.rotation.z = sx * 0.1;
+    sho.add(part(sph(0.31), shirt, 0, -0.05, 0, 1, 0.95, 1)); // omuz
+    const sl = new THREE.CylinderGeometry(0.26, 0.24, 0.7, 16); sl.translate(0, -0.42, 0); sho.add(part(sl, shirt, 0, 0, 0)); // kısa kol
+    const up = new THREE.CylinderGeometry(0.17, 0.15, 0.6, 14); up.translate(0, -1.0, 0); sho.add(part(up, skin, 0, 0, 0));
+    sho.add(part(sph(0.15), skin, 0, -1.3, 0)); // dirsek
+    const fo = new THREE.CylinderGeometry(0.15, 0.12, 0.85, 14); fo.translate(0, -1.72, 0); sho.add(part(fo, skin, 0, 0, 0));
+    sho.add(part(sph(0.14), skin, 0, -2.24, 0.02, 0.8, 1.35, 0.7)); // el
+    grp.add(sho); arms.push(sho);
+  }
+  // boyun ve baş: çene, kulaklar, burun, kaşlar, gözler, ağız
+  grp.add(part(new THREE.CylinderGeometry(0.17, 0.2, 0.45, 14), skin, 0, 4.85, 0));
+  grp.add(part(sph(0.47, 26), skin, 0, 5.42, 0, 0.9, 1.12, 0.98));
+  grp.add(part(sph(0.33), skin, 0, 5.12, 0.1, 0.95, 0.75, 1)); // çene
+  for (const ex of [-1, 1]) { grp.add(part(sph(0.1), skin, ex * 0.42, 5.4, -0.02, 0.5, 1, 0.7)); } // kulaklar
+  { const ns = part(new THREE.ConeGeometry(0.07, 0.24, 10), skin, 0, 5.37, 0.47); ns.rotation.x = Math.PI / 2.4; grp.add(ns); } // burun
+  for (const ex of [-0.16, 0.16]) {
+    grp.add(part(sph(0.075, 12), mat('#ffffff', 0.3), ex, 5.5, 0.38, 1, 0.75, 0.5));
+    grp.add(part(sph(0.04, 10), mat('#3b2a1e', 0.3), ex, 5.5, 0.42));
+    grp.add(part(new THREE.BoxGeometry(0.2, 0.045, 0.05), hair, ex, 5.64, 0.42)); // kaş
+  }
+  grp.add(part(new THREE.BoxGeometry(0.2, 0.035, 0.04), mat('#b56b62', 0.5), 0, 5.2, 0.43)); // ağız
+  // saç: başın üstünü ve arkasını örter, önde yana taranmış perçem
+  grp.add(part(new THREE.SphereGeometry(0.5, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hair, 0, 5.48, -0.03, 0.95, 1.05, 1.02));
+  { const ne = part(new THREE.SphereGeometry(0.49, 24, 14, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.45, Math.PI * 0.3), hair, 0, 5.46, -0.04, 0.96, 1.1, 1.02); ne.rotation.y = Math.PI; grp.add(ne); } // ense
+  grp.add(part(sph(0.3), hair, -0.08, 5.86, 0.2, 1.4, 0.45, 0.9)); // perçem
+  const hat = part(new THREE.CylinderGeometry(0.5, 0.52, 0.3, 18), mat('#e53935'), 0, 5.98, 0); hat.visible = false; grp.add(hat);
+  grp.userData = { legs, arms, skin, shirt, pants, hair, hat, shoe, ph: 0, imgMan: true };
+  return grp;
+}
 function glWomanModel() { // OYUNCU (kadın): bordo deri ceket, siyah bluz, kot pantolon, bağcıklı bot, at kuyruğu saç
   const grp = new THREE.Group(), mat = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
   const skin = mat('#c98e62', 0.55), jacket = mat('#7a2320', 0.42, 0.15), top = mat('#1b1b1f', 0.8), jeans = mat('#2c3d5c', 0.85), boot = mat('#151515', 0.45), hair = mat('#3b2316', 0.6), lip = mat('#9c3b3b', 0.5);
@@ -22305,7 +22369,7 @@ function glWomanModel() { // OYUNCU (kadın): bordo deri ceket, siyah bluz, kot 
   for (const ex of [-0.16, 0.16]) { grp.add(part(sph(0.055, 8), mat('#2a1a10', 0.3), ex, 5.5, 0.42)); grp.add(part(new THREE.BoxGeometry(0.17, 0.035, 0.04), hair, ex, 5.63, 0.43)); }
   grp.add(part(new THREE.BoxGeometry(0.18, 0.05, 0.05), lip, 0, 5.25, 0.43));
   const hat = part(new THREE.CylinderGeometry(0.5, 0.52, 0.28, 16), mat('#e53935'), 0, 6.0, 0); hat.visible = false; grp.add(hat);
-  grp.userData = { legs, arms, skin, shirt: mat('#000'), pants: mat('#000'), hair: mat('#000'), hat, ph: 0, fixed: true }; // kendi kıyafeti: renkleri değişmez
+  grp.userData = { legs, arms, skin, shirt: mat('#000'), pants: mat('#000'), hair: mat('#000'), hat, ph: 0, fixed: true, jacket, jeans, boot }; // kendi kıyafeti (mağazadan giyince değişir)
   return grp;
 }
 function glHumanModel() { // yuvarlak hatlı insan: yürürken kol ve bacaklar sallanır
@@ -22414,12 +22478,14 @@ function glRender() {
   for (const h of G.pools.human) h.visible = false;
   if (G.player) G.player.visible = false;
   if (G.playerW) G.playerW.visible = false;
+  if (G.playerM) G.playerM.visible = false;
   const t = performance.now() / 1000;
   let hi = 0;
   GLQ.humans.forEach(H => {
     let o;
     if (H.key === 'player' && settings.hero === 'woman') { if (!G.playerW) { G.playerW = glWomanModel(); G.scene.add(G.playerW); } o = G.playerW; } // oyuncu: kadın karakter
-    else if (H.key === 'player') { if (!G.player) { G.player = glMuscleModel(); G.scene.add(G.player); } o = G.player; } // oyuncu: kaslı adam
+    else if (H.key === 'player' && settings.hero === 'muscle') { if (!G.player) { G.player = glMuscleModel(); G.scene.add(G.player); } o = G.player; } // oyuncu: kaslı adam
+    else if (H.key === 'player') { if (!G.playerM) { G.playerM = glManModel(); G.scene.add(G.playerM); } o = G.playerM; } // oyuncu: resimdeki adam (varsayılan)
     else { o = G.pools.human[hi]; if (!o) { o = glHumanModel(); G.pools.human.push(o); G.scene.add(o); } hi++; }
     o.visible = true; const u = o.userData, L = H.look || {}, px = o.position.x, pz = o.position.z, moved = Math.hypot(H.x - px, H.z - pz);
     o.position.set(H.x, H.y || 0, H.z);
@@ -22443,12 +22509,241 @@ function glRender() {
       const roll = Math.sin(ta * 10) * 0.25 * k; u.arms[0].rotation.x = -1.1 * k + roll; u.arms[1].rotation.x = -1.1 * k - roll;
       u.legs[0].rotation.x = -0.6 * k; u.legs[1].rotation.x = -0.6 * k;
     }
-    if (!u.fixed) {
+    if (H.key === 'player' && (u.imgMan || u.fixed)) { // resimdeki adam / kadın: kendi kıyafeti; mağazadan alıp giydiğin kıyafet onun yerine geçer
+      const top = outfitColor('top'), bot = outfitColor('bottom'), sh = outfitColor('shoes'), hat = outfitColor('hat');
+      if (u.imgMan) { u.shirt.color.set(top || '#3d7fc4'); u.pants.color.set(bot || '#7f95b5'); u.shoe.color.set(sh || '#2b2b2b'); }
+      else { u.jacket.color.set(top || '#7a2320'); u.jeans.color.set(bot || '#2c3d5c'); u.boot.color.set(sh || '#151515'); }
+      u.hat.visible = !!hat; if (hat) u.hat.material.color.set(hat);
+    } else if (!u.fixed) {
       u.shirt.color.set(L.shirt || '#1e88e5'); u.pants.color.set(L.legs || '#37474f'); u.hair.color.set(L.hair || '#3e2723');
       u.hat.visible = !!L.hat; if (L.hat) u.hat.material.color.set(L.hat);
     }
   });
   G.R.render(G.scene, G.cam);
+}
+
+// ===================== KOD GÖRÜNTÜLEYİCİ (markette 5678990): oyunun bütün kodu, kopyala / yenile =====================
+// Her açılışta oyun.js'in EN YENİ hâli yüklenir (güncelleme gelince kendiliğinden yenilenir); açıkken dakikada bir kontrol edilir.
+let codeView = null;
+function codeViewBox() {
+  let ta = document.getElementById('kodGoster');
+  if (!ta) {
+    ta = document.createElement('textarea'); ta.id = 'kodGoster'; ta.readOnly = true; ta.spellcheck = false; ta.wrap = 'off';
+    Object.assign(ta.style, { position: 'fixed', zIndex: '5', font: '11px Consolas, monospace', background: '#0f1419', color: '#d6e2ee', border: '2px solid #4fc3f7', borderRadius: '8px', padding: '8px', resize: 'none', display: 'none', whiteSpace: 'pre' });
+    ta.addEventListener('keydown', e => e.stopPropagation()); // yazı kutusunda tuşlar oyunu yönetmesin
+    document.body.appendChild(ta);
+  }
+  return ta;
+}
+function loadCodeView() {
+  codeView = codeView || {}; codeView.status = '⏳ En yeni kod yükleniyor...';
+  const done = t => { const changed = codeView.text && codeView.text !== t; codeView.text = t; codeView.at = new Date(); codeView.status = changed ? '🆕 Güncelleme geldi, kod yenilendi!' : '✅ En yeni kod yüklendi'; const ta = codeViewBox(); if (ta.value !== t) ta.value = t; };
+  const xhr = () => { try { const x = new XMLHttpRequest(); x.open('GET', 'oyun.js?v=' + Date.now(), true); x.onload = () => (x.responseText ? done(x.responseText) : fail()); x.onerror = fail; x.send(); } catch (e) { fail(); } };
+  const fail = () => { codeView.status = '❌ Kod yüklenemedi (oyunu siteden ya da bir sunucudan açınca çalışır).'; };
+  if (window.fetch) fetch('oyun.js?v=' + Date.now(), { cache: 'no-store' }).then(r => (r.ok ? r.text() : Promise.reject())).then(done).catch(xhr); else xhr();
+}
+function openCodeView() { overlay = 'codeview'; loadCodeView(); showMsg('💻 Kod 5678990: oyunun bütün kodu açıldı.'); }
+function closeCodeView() { const ta = document.getElementById('kodGoster'); if (ta) ta.style.display = 'none'; overlay = null; }
+function copyCodeView() {
+  const t = codeView && codeView.text; if (!t) { showMsg('Önce kod yüklensin.'); return; }
+  const ok = () => { showMsg(`📋 Kodun tamamı kopyalandı! (${t.split('\n').length.toLocaleString('tr-TR')} satır)`); happySound(); };
+  const old = () => { const ta = codeViewBox(); ta.readOnly = false; ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { showMsg('Kopyalanamadı: yazı kutusunu seçip Ctrl+C yap.'); } ta.readOnly = true; };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, old); else old();
+}
+function drawCodeView() {
+  dimScreen();
+  const w = 900, h = 500, x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2;
+  ctx.fillStyle = '#0b1622'; roundRect(x, y, w, h, 14); ctx.fill(); ctx.strokeStyle = '#4fc3f7'; ctx.lineWidth = 3; ctx.stroke();
+  text('💻 OYUNUN KODU (oyun.js)', x + 20, y + 34, 'bold 20px system-ui, sans-serif', '#4fc3f7');
+  closeButton(x + w - 44, y + 12, closeCodeView);
+  const C = codeView || {};
+  text(C.status || '', x + 20, y + 58, '12px system-ui, sans-serif', '#b3e5fc');
+  if (C.text) text(`${C.text.split('\n').length.toLocaleString('tr-TR')} satır · ${(C.text.length / 1024).toFixed(0)} KB · yüklendi: ${C.at.toLocaleTimeString('tr-TR')}`, x + w - 60, y + 58, '12px system-ui, sans-serif', '#90a4ae', 'right');
+  uiButton(x + 20, y + h - 48, 200, 36, '📋 TAMAMINI KOPYALA', copyCodeView, { bg: '#2e7d32', font: 'bold 13px system-ui, sans-serif' });
+  uiButton(x + 230, y + h - 48, 160, 36, '🔄 YENİLE', loadCodeView, { bg: '#1565c0', font: 'bold 13px system-ui, sans-serif' });
+  text('Güncelleme gelince kod kendiliğinden yenilenir.', x + 410, y + h - 24, '12px system-ui, sans-serif', '#90a4ae');
+  // yazı kutusunu oyun ekranındaki yerine oturt
+  const ta = codeViewBox(), rc = canvas.getBoundingClientRect(), k = rc.width / VIEW_W;
+  Object.assign(ta.style, { display: 'block', left: (rc.left + (x + 20) * k) + 'px', top: (rc.top + (y + 70) * k) + 'px', width: ((w - 40) * k - 20) + 'px', height: ((h - 130) * k - 20) + 'px', fontSize: Math.max(9, 11 * k) + 'px' });
+  if (!C.checkAt || Date.now() > C.checkAt) { if (C.checkAt) loadCodeView(); codeView.checkAt = Date.now() + 60000; } // açıkken dakikada bir güncelleme kontrolü
+}
+setInterval(() => { const ta = document.getElementById('kodGoster'); if (ta && ta.style.display !== 'none' && typeof overlay !== 'undefined' && overlay !== 'codeview') ta.style.display = 'none'; }, 300); // başka ekrana geçince kutu gizlenir
+
+// ===================== ALIŞVERİŞ: giyim mağazası, banka (ATM), kredi kartı, poşet, gardırop =====================
+// Cüzdan = game.money (nakit). Banka hesabı = game.town.bank. Kredi kartı bankadaki paradan öder; yetmezse YETERSİZ BAKİYE.
+const CLOTHES = [
+  { id: 'tsBlue', slot: 'top', name: 'Mavi Tişört', color: '#3d7fc4', price: 150 }, { id: 'tsWhite', slot: 'top', name: 'Beyaz Tişört', color: '#f2f2f2', price: 150 },
+  { id: 'hoodie', slot: 'top', name: 'Siyah Kapüşonlu', color: '#26262b', price: 450 }, { id: 'redJacket', slot: 'top', name: 'Bordo Deri Ceket', color: '#7a2320', price: 1500 },
+  { id: 'shirtGreen', slot: 'top', name: 'Yeşil Gömlek', color: '#3f8f4a', price: 350 }, { id: 'raincoat', slot: 'top', name: 'Sarı Yağmurluk', color: '#f2c12e', price: 500 },
+  { id: 'jeans', slot: 'bottom', name: 'Açık Mavi Kot', color: '#7f95b5', price: 450 }, { id: 'blackPants', slot: 'bottom', name: 'Siyah Pantolon', color: '#202226', price: 400 },
+  { id: 'shorts', slot: 'bottom', name: 'Haki Şort', color: '#9a8a5e', price: 250 }, { id: 'track', slot: 'bottom', name: 'Gri Eşofman', color: '#8d9399', price: 300 },
+  { id: 'sneaker', slot: 'shoes', name: 'Beyaz Spor Ayakkabı', color: '#f4f4f4', price: 700 }, { id: 'boots', slot: 'shoes', name: 'Siyah Bot', color: '#151515', price: 900 },
+  { id: 'capRed', slot: 'hat', name: 'Kırmızı Şapka', color: '#d32f2f', price: 150 }, { id: 'beanie', slot: 'hat', name: 'Siyah Bere', color: '#1f1f1f', price: 120 },
+];
+const CLOTH_BY = Object.fromEntries(CLOTHES.map(c => [c.id, c]));
+const SLOT_TR = { top: 'Üst', bottom: 'Alt', shoes: 'Ayakkabı', hat: 'Şapka' };
+const butikUI = { sel: null, pay: null }, closetUI = { prev: 'home' };
+function clothOwned(id) { return (game.closet || []).includes(id) || (game.shopBag || []).includes(id); }
+function buyCloth(c, method) {
+  if (clothOwned(c.id)) { showMsg('Bu kıyafet zaten sende (poşette ya da gardıropta).'); return; }
+  if (method === 'card') {
+    if (!game.card) { showMsg('💳 Kredi kartın yok! Şehir Bankası\'ndan ücretsiz alabilirsin.'); sadSound(); return; }
+    butikUI.pay = { c, t0: performance.now(), ok: game.town.bank >= c.price }; // kart okutuluyor... sonra onay ya da red
+    beep(880, 0.06, 'square', 0.03);
+    return;
+  }
+  if (!pay(c.price, 'Nakit')) return;
+  bagCloth(c, 'nakit');
+}
+function bagCloth(c, how) {
+  if (!game.shopBag) game.shopBag = [];
+  game.shopBag.push(c.id);
+  showMsg(`🛍️ ${c.name} poşete kondu (${how}). Eve gidince gardıroba asıp giyebilirsin!`); happySound(); save();
+}
+function hangShopBag() {
+  if (!game.closet) game.closet = [];
+  const n = (game.shopBag || []).length;
+  for (const id of game.shopBag || []) if (!game.closet.includes(id)) game.closet.push(id);
+  game.shopBag = [];
+  showMsg(`👕 ${n} kıyafet gardıroba asıldı. Şimdi GARDIROP'tan giyebilirsin!`); beep(660, 0.08, 'triangle', 0.04); save();
+}
+function wearCloth(id) {
+  const c = CLOTH_BY[id]; if (!game.outfit) game.outfit = {};
+  game.outfit[c.slot] = game.outfit[c.slot] === id ? null : id; // aynısına basınca çıkarır
+  showMsg(game.outfit[c.slot] ? `👕 ${c.name} giydin!` : `${c.name} çıkardın.`); beep(600, 0.05, 'triangle', 0.03); save();
+}
+function outfitColor(slot) { const id = game.outfit && game.outfit[slot]; return id && CLOTH_BY[id] ? CLOTH_BY[id].color : null; }
+function drawButik() {
+  const { x, y } = cityRoom(920, 500, '👗 MODA GİYİM MAĞAZASI', '#f48fb1', '#2a1622');
+  text(`💵 Cüzdan (nakit): ${fmtMoney(game.money)} TL · 🏦 Banka: ${fmtMoney(game.town.bank)} TL · ${game.card ? '💳 Kredi kartın var' : '💳 Kartın yok (Banka\'dan al)'}`, x + 24, y + 62, lfont(13, false), '#f8bbd0');
+  CLOTHES.forEach((c, i) => {
+    const bx = x + 24 + (i % 4) * 140, by = y + 76 + Math.floor(i / 4) * 102, sel = butikUI.sel === c.id, own = clothOwned(c.id);
+    ctx.fillStyle = sel ? 'rgba(244,143,177,0.3)' : 'rgba(255,255,255,0.06)'; roundRect(bx, by, 132, 96, 10); ctx.fill();
+    if (sel) { ctx.strokeStyle = '#f48fb1'; ctx.lineWidth = 2; ctx.stroke(); }
+    const look = { shirt: c.slot === 'top' ? c.color : '#9e9e9e', legs: c.slot === 'bottom' ? c.color : '#757575', boots: c.slot === 'shoes' ? c.color : null, hat: c.slot === 'hat' ? c.color : null, facing: 1 };
+    drawPerson(bx + 30, by + 84, look, 2);
+    text(fitText(c.name, 'bold 12px system-ui, sans-serif', 80), bx + 52, by + 26, 'bold 12px system-ui, sans-serif', '#fff');
+    text(SLOT_TR[c.slot], bx + 52, by + 44, '11px system-ui, sans-serif', '#f8bbd0');
+    text(own ? '✓ SENDE' : `${c.price} TL`, bx + 52, by + 66, 'bold 14px system-ui, sans-serif', own ? '#a5d6a7' : '#ffd54f');
+    button(bx, by, 132, 96, () => { butikUI.sel = c.id; butikUI.pay = null; });
+  });
+  // kasa
+  const kx = x + 600, ky = y + 76, P = butikUI.pay;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; roundRect(kx, ky, 296, 400, 12); ctx.fill();
+  text('🧾 KASA', kx + 16, ky + 28, 'bold 16px system-ui, sans-serif', '#f8bbd0');
+  const c = butikUI.sel && CLOTH_BY[butikUI.sel];
+  if (!c) { text('Bir kıyafet seç.', kx + 16, ky + 60, lfont(13, false), '#e0e0e0'); return; }
+  text(c.name, kx + 16, ky + 60, 'bold 15px system-ui, sans-serif', '#fff'); text(`Fiyat: ${c.price} TL`, kx + 16, ky + 84, 'bold 14px system-ui, sans-serif', '#ffd54f');
+  if (P) { // POS cihazı: kart okutuluyor
+    const dt = (performance.now() - P.t0) / 1000;
+    ctx.fillStyle = '#263238'; roundRect(kx + 60, ky + 110, 176, 150, 14); ctx.fill();
+    ctx.fillStyle = dt < 1.4 ? '#b3e5fc' : P.ok ? '#c8e6c9' : '#ffcdd2'; ctx.fillRect(kx + 76, ky + 124, 144, 56);
+    text(dt < 1.4 ? `Kart okutuluyor${'.'.repeat(1 + Math.floor(dt * 4) % 3)}` : P.ok ? '✅ ONAYLANDI' : '❌ YETERSİZ BAKİYE', kx + 148, ky + 158, 'bold 13px system-ui, sans-serif', dt < 1.4 ? '#01579b' : P.ok ? '#1b5e20' : '#b71c1c', 'center');
+    for (let k = 0; k < 9; k++) { ctx.fillStyle = '#455a64'; ctx.fillRect(kx + 84 + (k % 3) * 44, ky + 190 + Math.floor(k / 3) * 22, 38, 16); }
+    ctx.fillStyle = '#1565c0'; roundRect(kx + 100, ky + 230 - 120 + 150 + Math.max(0, 1 - dt) * 20, 96, 56, 6); ctx.fill(); // kart
+    if (dt >= 1.4 && !P.done) {
+      P.done = true;
+      if (P.ok) { game.town.bank -= c.price; beep(1200, 0.12, 'sine', 0.05); bagCloth(c, 'kredi kartı'); }
+      else { showMsg(`❌ YETERSİZ BAKİYE! Bankada ${fmtMoney(game.town.bank)} TL var, ${c.price} TL lazım. Bankaya para yatır ya da nakit öde.`); sadSound(); }
+    }
+    if (dt > 3) butikUI.pay = null;
+    return;
+  }
+  if (clothOwned(c.id)) { text('✓ Bu kıyafet sende.', kx + 16, ky + 120, 'bold 14px system-ui, sans-serif', '#a5d6a7'); text('Eve gidip GARDIROP\'tan giyebilirsin.', kx + 16, ky + 144, lfont(12, false), '#e0e0e0'); return; }
+  uiButton(kx + 16, ky + 120, 264, 44, '💳 KREDİ KARTI İLE ÖDE', () => buyCloth(c, 'card'), { bg: '#1565c0', font: 'bold 14px system-ui, sans-serif' });
+  uiButton(kx + 16, ky + 174, 264, 44, `💵 NAKİT ÖDE · ${c.price} TL`, () => buyCloth(c, 'cash'), { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' });
+  text('Kart, bankadaki paradan öder.', kx + 16, ky + 246, lfont(12, false), '#cfd8dc');
+  text('Aldıkların poşete konur; eve gidince', kx + 16, ky + 266, lfont(12, false), '#cfd8dc');
+  text('gardıroba asıp giyebilirsin.', kx + 16, ky + 284, lfont(12, false), '#cfd8dc');
+}
+function drawBankBranch() {
+  const { x, y } = cityRoom(700, 440, '🏦 ŞEHİR BANKASI · ATM', '#90caf9', '#12202e');
+  text(`💵 Cüzdan (nakit): ${fmtMoney(game.money)} TL`, x + 30, y + 74, 'bold 16px system-ui, sans-serif', '#fff');
+  text(`🏦 Banka hesabı: ${fmtMoney(game.town.bank)} TL`, x + 30, y + 100, 'bold 16px system-ui, sans-serif', '#90caf9');
+  text('NAKİT ÇEK', x + 30, y + 140, 'bold 13px system-ui, sans-serif', '#b0bec5');
+  [[100, '100 TL'], [500, '500 TL'], [1000, '1.000 TL'], ['all', 'HEPSİ']].forEach(([n, l], i) => uiButton(x + 30 + i * 120, y + 150, 112, 40, l, () => { bankMove(n, false); beep(700, 0.08, 'square', 0.03); }, { bg: '#546e7a', font: 'bold 13px system-ui, sans-serif' }));
+  text('PARA YATIR', x + 30, y + 220, 'bold 13px system-ui, sans-serif', '#b0bec5');
+  [[100, '100 TL'], [500, '500 TL'], [1000, '1.000 TL'], ['all', 'HEPSİ']].forEach(([n, l], i) => uiButton(x + 30 + i * 120, y + 230, 112, 40, l, () => bankMove(n, true), { bg: '#1565c0', font: 'bold 13px system-ui, sans-serif' }));
+  // kredi kartı
+  const g = ctx.createLinearGradient(x + 520, y + 140, x + 680, y + 240); g.addColorStop(0, '#1a237e'); g.addColorStop(1, '#00838f');
+  ctx.fillStyle = g; roundRect(x + 510, y + 140, 160, 100, 10); ctx.fill();
+  ctx.fillStyle = '#ffd54f'; roundRect(x + 524, y + 172, 28, 20, 4); ctx.fill();
+  text('ŞEHİR BANK', x + 524, y + 162, 'bold 11px system-ui, sans-serif', '#fff'); text(game.card ? '**** 4549' : 'KARTIN YOK', x + 524, y + 214, 'bold 13px system-ui, sans-serif', '#fff'); text(profile.name || 'MADENCİ', x + 524, y + 232, '10px system-ui, sans-serif', '#e0f7fa');
+  if (!game.card) uiButton(x + 510, y + 252, 160, 36, '💳 KREDİ KARTI AL', () => { game.card = true; showMsg('💳 Kredi kartın hazır! Mağazada kartla ödeyebilirsin (bankadaki paradan çeker).'); happySound(); save(); }, { bg: '#00838f', font: 'bold 12px system-ui, sans-serif' });
+  text('⚠ Cüzdanda çok nakit taşıma: sokakta hırsız çalabilir!', x + 30, y + 310, lfont(13, false), '#ffcc80');
+  text('Çalınırsa hemen telefondan 🚓 155\'i ara ve hırsızın kıyafetini söyle.', x + 30, y + 332, lfont(13, false), '#ffcc80');
+}
+function drawCloset() {
+  const { x, y } = cityRoom(860, 470, '👕 GARDIROP', '#bcaaa4', '#2b1f19');
+  closeButton(x + 816, y + 14, () => { overlay = closetUI.prev || 'home'; });
+  ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(x + 24, y + 70, 220, 370, 12); ctx.fill();
+  drawPerson(x + 134, y + 400, playerLook(1), 9);
+  text('Tıkla: giy · tekrar tıkla: çıkar', x + 270, y + 70, lfont(13, false), '#d7ccc8');
+  (game.closet || []).forEach((id, i) => {
+    const c = CLOTH_BY[id]; if (!c) return;
+    const on = game.outfit && game.outfit[c.slot] === id, bx = x + 270 + (i % 4) * 140, by = y + 84 + Math.floor(i / 4) * 86;
+    ctx.fillStyle = on ? 'rgba(129,199,132,0.3)' : 'rgba(255,255,255,0.06)'; roundRect(bx, by, 132, 78, 10); ctx.fill();
+    ctx.fillStyle = '#8d6e63'; ctx.fillRect(bx + 20, by + 10, 40, 3); // askı
+    ctx.fillStyle = c.color; roundRect(bx + 16, by + 16, 48, 48, 6); ctx.fill();
+    text(fitText(c.name, 'bold 11px system-ui, sans-serif', 62), bx + 70, by + 32, 'bold 11px system-ui, sans-serif', '#fff');
+    text(on ? '✓ GİYİLİ' : SLOT_TR[c.slot], bx + 70, by + 52, 'bold 11px system-ui, sans-serif', on ? '#a5d6a7' : '#bcaaa4');
+    button(bx, by, 132, 78, () => wearCloth(id));
+  });
+  if (!(game.closet || []).length) text('Gardırop boş. Moda Giyim Mağazası\'ndan kıyafet al!', x + 270, y + 110, lfont(14, false), '#fff');
+}
+// ---- yankesici: yürürken cüzdandan nakit çalar; 155'i arayıp kıyafetini doğru söylersen yakalanır ----
+const THIEF_TOPS = [['Kırmızı mont', '#c62828'], ['Siyah kapüşonlu', '#212121'], ['Yeşil tişört', '#2e7d32'], ['Sarı yağmurluk', '#f2c12e'], ['Mavi ceket', '#1565c0'], ['Beyaz gömlek', '#f5f5f5']];
+const THIEF_BOTS = [['Kot pantolon', '#5c7aa0'], ['Siyah eşofman', '#1c1c1c'], ['Gri pantolon', '#8d9399'], ['Kahverengi şort', '#795548']];
+function thiefTick(dt) {
+  const T = city.thief;
+  if (T) {
+    T.t += dt;
+    if (T.caught) { if (T.t > T.caughtAt + 6) city.thief = null; return; }
+    T.x += T.vx * dt; T.z += T.vz * dt;
+    if (T.t > 40) { city.thief = null; showMsg('🏃 Hırsız gözden kayboldu, kaçtı... Bir dahaki sefere hemen 155\'i ara!'); sadSound(); }
+    return;
+  }
+  const walking = !city.riding && !city.mycar && !city.togg && !city.yacht && (city.speed || 0) > 0.5;
+  if (!walking || game.money < 200) return;
+  if (!game.thiefNext) game.thiefNext = Date.now() + 120000;
+  if (Date.now() < game.thiefNext) return;
+  game.thiefNext = Date.now() + 240000 + Math.random() * 240000; // 4-8 dakikada bir
+  const amount = Math.max(50, Math.min(5000, Math.round(game.money * 0.25 / 10) * 10));
+  game.money -= amount;
+  const top = THIEF_TOPS[Math.floor(Math.random() * THIEF_TOPS.length)], bot = THIEF_BOTS[Math.floor(Math.random() * THIEF_BOTS.length)], a = city.yaw + Math.PI * (0.6 + Math.random() * 0.8);
+  city.thief = { x: city.x + Math.cos(city.yaw) * 2, z: city.z + Math.sin(city.yaw) * 2, vx: Math.sin(a) * 22, vz: -Math.cos(a) * 22, top, bot, amount, t: 0 };
+  showMsg(`💸 Biri cüzdanından ${fmtMoney(amount)} TL çaldı ve kaçıyor! Hırsızın kıyafetine iyi bak, hemen telefondan 🚓 155'i ara (İ)!`); beep(220, 0.3, 'sawtooth', 0.05);
+}
+function policeReport() {
+  const T = city.thief, P = phoneUI;
+  if (!T || T.caught) return;
+  if (P.pTop === T.top[0] && P.pBot === T.bot[0]) {
+    T.caught = true; T.caughtAt = T.t; game.money += T.amount;
+    game.stats.thievesCaught = (game.stats.thievesCaught || 0) + 1;
+    showMsg(`🚓 Polis hırsızı yakaladı! Tarifin çok doğruydu. ${fmtMoney(T.amount)} TL cüzdanına geri döndü.`); happySound();
+  } else {
+    city.thief = null;
+    showMsg(`🏃 Polis tarif ettiğin kişiyi bulamadı, hırsız kaçtı. (Hırsız: ${T.top[0]} + ${T.bot[0]})`); sadSound();
+  }
+  P.pTop = P.pBot = null; overlay = 'city3d'; save();
+}
+function drawPoliceApp(cx, y, cw) {
+  const T = city.thief, f = '12px system-ui, sans-serif';
+  if (!T || T.caught) { text('Şu an bildirilecek bir olay yok.', cx, y, 'bold 13px system-ui, sans-serif', '#212121'); text('155 sadece gerçek acil durumlar için!', cx, y + 22, f, '#757575'); return; }
+  text('🚨 155 Polis İmdat · Hırsızın üstünde ne vardı?', cx, y, 'bold 12px system-ui, sans-serif', '#b71c1c');
+  text(`Kaçalı ${Math.floor(T.t)} sn (40 sn sonra kaçar)`, cx, y + 18, f, '#757575');
+  const opts = (list, right) => { const o = [right]; for (const it of list) if (o.length < 4 && it[0] !== right[0]) o.push(it); return o.sort((a, b) => hash(a[0].length, b[0].length) % 3 - 1 || a[0].localeCompare(b[0])); };
+  text('ÜSTÜ:', cx, y + 42, 'bold 12px system-ui, sans-serif', '#212121');
+  opts(THIEF_TOPS, T.top).forEach(([n, col], i) => uiButton(cx + (i % 2) * (cw / 2 + 2), y + 50 + Math.floor(i / 2) * 32, cw / 2 - 2, 28, n, () => { phoneUI.pTop = n; }, { bg: phoneUI.pTop === n ? '#1565c0' : '#90a4ae', font: 'bold 11px system-ui, sans-serif' }));
+  text('ALTI:', cx, y + 130, 'bold 12px system-ui, sans-serif', '#212121');
+  opts(THIEF_BOTS, T.bot).forEach(([n], i) => uiButton(cx + (i % 2) * (cw / 2 + 2), y + 138 + Math.floor(i / 2) * 32, cw / 2 - 2, 28, n, () => { phoneUI.pBot = n; }, { bg: phoneUI.pBot === n ? '#1565c0' : '#90a4ae', font: 'bold 11px system-ui, sans-serif' }));
+  if (phoneUI.pTop && phoneUI.pBot) uiButton(cx, y + 214, cw, 40, '📞 POLİSE BİLDİR', policeReport, { bg: '#c62828', font: 'bold 14px system-ui, sans-serif' });
+}
+function thiefBoxes(C, faces) { // hırsız koşar; yakalanınca yanında polis arabası
+  const T = city.thief; if (!T) return;
+  if (glCapture) glHuman(T.x, T.z, { shirt: T.top[1], legs: T.bot[1], hat: '#1f1f1f' }, T);
+  else { box(C, faces, T.x, T.z, 1.4, 1.4, 2.6, T.bot[1]); box(C, faces, T.x, T.z, 1.6, 1.4, 2.4, T.top[1], 2.6); box(C, faces, T.x, T.z, 1.2, 1.2, 1.2, '#f1c27d', 5); }
+  if (T.caught) drawVehicle(C, faces, T.x + 5, T.z, true, 'car', '#1e3a8a');
 }
 
 // ===================== DENİZ: yat gezintisi, suya taş atma, dalga halkaları =====================
@@ -22707,6 +23002,7 @@ function drawCity3DCore(GLM) {
   cityLifeBoxes(C, faces);  // trafik ışıkları, duraklar, arabalar, yayalar, acil araçlar, yangın, hız treni
   if (HD && !GLM) palmBoxes(C, faces); // ULTRA: yol kenarında palmiyeler (3B'de sabit modeller)
   seaBoxes(C, faces); // suya atılan taşlar, sıçrayan damlalar (klasik çizimde yat da)
+  thiefBoxes(C, faces); // kaçan hırsız (yakalanınca polis arabası)
   if (game.town.buildings.park && !GLM) for (const o of [-8, 0, 8]) { const pk = cityPlace('park'); box(C, faces, pk.x + o, pk.z, 1, 1, 3, '#6d4c41'); box(C, faces, pk.x + o, pk.z, 4, 4, 4, '#2e7d32', 3); }
   for (const d of live) decorBoxes(C, faces, d);
   portBoxes(C, faces);
@@ -26466,6 +26762,7 @@ function redeemCode() {
   if (code === REGEN_WORLD_CODE) { regenWorld(); return; }        // 42: bulunduğun dünya yenilenir
   if (code === BLASTER_CODE) { giveBlaster(); return; }           // 69: lazer tabancası
   if (code === DISCO_CODE) { openDisco(); return; }               // 4549: disko partisi (sınırsız)
+  if (code === '5678990') { openCodeView(); return; }             // 5678990: oyunun bütün kodu (kopyala / yenile)
   if (code === METEOR_CODE) { toggleMeteorCode(); return; }
   if (code === RAINBOW_CODE) { toggleRainbowCode(); return; }
   if (code === BIRTHDAY_CODE) { openBirthday(false); return; } // 7878: doğum günü ekranı
@@ -27128,6 +27425,8 @@ function updateOverlay() {
   } else if (overlay === 'dye') {
     if (pressed.has('KeyE') || pressed.has('Escape')) { overlay = null; return; }
     SLOTS.forEach((s, i) => { if (digitPressed(i + 1)) dyeSlot = s.key; });
+  } else if (overlay === 'codeview') {
+    if (pressed.has('Escape')) closeCodeView();
   } else if (overlay === 'disco') {
     updateDisco(1 / 60);
   } else if (overlay === 'bag') {
@@ -29143,12 +29442,13 @@ function drawPerson(cx, feetY, o, scale = 1) {
 function playerLook(facing) {
   const a = { chest: wornTier('chest'), legs: wornTier('legs'), boots: wornTier('boots'), helmet: wornTier('helmet') };
   return {
-    shirt: a.chest >= 0 ? armorColor('chest') : currentSkin().shirt,
-    stripe: a.chest >= 0 ? null : currentSkin().stripe, // takım forması çizgisi
-    legs: a.legs >= 0 ? armorColor('legs') : currentSkin().legs,
-    boots: a.boots >= 0 ? armorColor('boots') : game.heels ? '#e91e63' : null, // disko partisinden kalan topuklu
+    // mağazadan alıp gardıroptan giydiğin kıyafet (zırh giyiliyse zırh görünür)
+    shirt: a.chest >= 0 ? armorColor('chest') : outfitColor('top') || currentSkin().shirt,
+    stripe: a.chest >= 0 || outfitColor('top') ? null : currentSkin().stripe, // takım forması çizgisi
+    legs: a.legs >= 0 ? armorColor('legs') : outfitColor('bottom') || currentSkin().legs,
+    boots: a.boots >= 0 ? armorColor('boots') : outfitColor('shoes') || (game.heels ? '#e91e63' : null), // disko partisinden kalan topuklu
     heels: a.boots < 0 && !!game.heels,
-    hat: a.helmet >= 0 ? armorColor('helmet') : game.hatOff ? null : currentSkin().hat,
+    hat: a.helmet >= 0 ? armorColor('helmet') : outfitColor('hat') || (game.hatOff ? null : currentSkin().hat),
     hair: game.hair || null,
     helmet: a.helmet >= 0,
     facing,
@@ -31641,6 +31941,7 @@ function render() {
     else if (overlay === 'dye') drawDye();
     else if (overlay === 'bag') drawBag();
     else if (overlay === 'disco') drawDisco();
+    else if (overlay === 'codeview') drawCodeView();
     else if (overlay === 'market') drawMarket();
     else if (overlay === 'chest') drawChestUI();
     else if (overlay === 'tablet') drawTablet();
