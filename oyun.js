@@ -4830,6 +4830,8 @@ function drawPhoneApp(P, sx, sy, sw, sh) {
     [[100, '100 YATIR'], [1000, '1.000 YATIR'], ['all', 'HEPSİNİ YATIR']].forEach(([n, l], i) => uiButton(cx, y + 104 + i * 40, cw / 2 - 4, 34, l, () => bankMove(n, true), { bg: '#1565c0', font: 'bold 12px system-ui, sans-serif' }));
     [[100, '100 ÇEK'], [1000, '1.000 ÇEK'], ['all', 'HEPSİNİ ÇEK']].forEach(([n, l], i) => uiButton(cx + cw / 2 + 4, y + 104 + i * 40, cw / 2 - 4, 34, l, () => bankMove(n, false), { bg: '#546e7a', font: 'bold 12px system-ui, sans-serif' }));
     text('Bankadaki para bayılınca kaybolmaz.', cx, y + 240, f, '#757575');
+    const TF = game.trafficFines || [], tsum = TF.reduce((s, q) => s + q.amt, 0);
+    if (tsum) { text(`🚓 Trafik cezaları: ${TF.length} adet · ${fmtMoney(tsum)} TL`, cx, y + 266, 'bold 12px system-ui, sans-serif', '#c62828'); uiButton(cx, y + 274, cw, 32, `💳 CEZALARI ÖDE (${fmtMoney(tsum)} TL)`, payTrafficFines, { bg: '#c62828', font: 'bold 12px system-ui, sans-serif' }); }
   } else if (app.id === 'msg') {
     if (phoneUI.msg >= 0 && P.msgs[phoneUI.msg]) { // mesaj ayrıntısı
       const m = P.msgs[phoneUI.msg]; m.read = true;
@@ -8829,7 +8831,7 @@ function drawParentGift() { // Kumaş Fabrikası penceresinin başlığının ya
 // Boş dükkanları satın alıp kiraya verirsin: kiracılar her dakika kira öder.
 const AVM_PRICE = 30000, AVM_SHOP_PRICE = 8000, AVM_RENT = 60, AVM_SLOTS = 4;
 const AVM_BRANDS = ['Kırmızı Ayakkabı', 'Mavi Kitapevi', 'Yeşil Elektronik', 'Sarı Kafe', 'Mor Kozmetik', 'Turuncu Spor'];
-const AVM_FOOD = [['🥙 Döner', 60, 40], ['🫓 Lahmacun', 50, 35], ['🍔 Hamburger', 70, 45], ['🥛 Ayran', 15, 10]];
+const AVM_FOOD = [['🥙 Döner', 60, 40], ['🥞 Lahmacun', 50, 35], ['🍔 Hamburger', 70, 45], ['🥛 Ayran', 15, 10]];
 const AVM_SKINS = ['avm_spor', 'avm_takim', 'avm_yaz', 'avm_kis'];
 const avmUI = { floor: 0 };
 function ensureAvm() { if (!game.avm) game.avm = { built: false, shops: [], till: 0, t: 60 }; return game.avm; }
@@ -14041,13 +14043,15 @@ function myCarTick(dt) {
   if (!c) { if (city.mycar) city.mycar = false; return; }
   const G = game.cars, sp = city.speed || 0;
   if (sp > 5) c.km += Math.round(sp * dt * 10);
-  if (sp > 30 && G.accT <= 0) for (const t of city.traffic || []) {
-    const x = t.ns ? laneOf(t) : t.pos, z = t.ns ? t.pos : laneOf(t);
-    if (Math.hypot(x - city.x, z - city.z) < 3) {
-      G.accT = 8; const dmg = 15 + Math.floor(Math.random() * 16); c.cond = Math.max(5, c.cond - dmg);
+  const others = [...(city.traffic || []).map(t => ({ x: t.ns ? laneOf(t) : t.pos, z: t.ns ? t.pos : laneOf(t), col: t.col })), ...hwyCars()];
+  if (sp > 20 && G.accT <= 0) for (const t of others) {
+    if (Math.hypot(t.x - city.x, t.z - city.z) < 3) { // küçük çarpışma: dur, kaza tespit tutanağı tut
+      G.accT = 8; const dmg = 8 + Math.floor(Math.random() * 15); c.cond = Math.max(5, c.cond - dmg);
       const cost = Math.round(carModel(c).price * dmg / 400 / 10) * 10;
-      if (kaskoOn(c)) { c.cond = Math.min(100, c.cond + dmg); showMsg(`💥 KAZA! Ama KASKO tamir parasını ödedi (${cost} TL). Araban yeniden pırıl pırıl.`); }
-      else showMsg(`💥 KAZA! ${carModel(c).name} hasar aldı (durum %${c.cond}). Tamir: ${cost} TL (Garajlı Ev). Kasko yaptırsan sigorta öderdi!`);
+      const L = 'ABCDEFGHJKLMNPRSTUVYZ', other = CAR_MODELS.filter(m => m.speed && m.kind !== 'moto')[Math.floor(Math.random() * 20)];
+      city.crash = { uid: c.uid, dmg, cost, kasko: kaskoOn(c), other: other.name, plate2: `${['06', '07', '35', '16', '34'][Math.floor(Math.random() * 5)]} ${L[Math.floor(Math.random() * 21)]}${L[Math.floor(Math.random() * 21)]} ${100 + Math.floor(Math.random() * 900)}`, where: (nearCityPlace() || {}).name || (city.x > CITY_EDGE + 30 ? 'Otoyol' : 'Şehir içi'), fault: null, date: new Date().toLocaleString('tr-TR') };
+      city.speed = 0; overlay = 'tutanak';
+      showMsg('💥 KAZA! Küçük bir çarpışma oldu. Kimse yaralanmadı. Kaza tespit tutanağı tut!');
       beep(90, 0.4, 'sawtooth', 0.06); shakeT = 0.4; save();
       break;
     }
@@ -19959,7 +19963,7 @@ function drawPickTeam() {
 
 // ===================== Hayvanat bahçesi, sera, akvaryum, liman, havalimanı =====================
 // 3B şehirdeki binaların içi (ESC ile şehre dönülür)
-const CITY_OVERLAYS = new Set(['gps', 'butik', 'banka', 'closet', 'benzinlik', 'yikama', 'otofuar', 'otoyol', 'charcreate', 'airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
+const CITY_OVERLAYS = new Set(['kervansaray', 'tutanak', 'susporlari', 'yolculuk', 'gps', 'butik', 'banka', 'closet', 'benzinlik', 'yikama', 'otofuar', 'otoyol', 'charcreate', 'airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
   'funfair', 'hospital', 'firestation', 'police', 'school', 'military', 'sports', 'winter', 'checkpoint', 'jail', 'repair', 'textile', 'histflight', 'hazel', 'toys', 'ebru', 'hotel', 'garage', 'teknofest',
   'doviz', 'municipal', 'tram', 'holding', 'rize', 'avm', 'berber', 'pharmacy', 'pazar', 'uni', 'bogaz',
   'metro3d', 'icecream', 'concert', 'bookfair', 'passctl', 'customs', 'galeri', 'carcol', 'bossmuseum', 'garajev']);
@@ -20311,6 +20315,10 @@ function drawCityOverlay() {
   else if (overlay === 'avm') drawAvm();
   else if (overlay === 'butik') drawButik();
   else if (overlay === 'gps') drawGpsMap();
+  else if (overlay === 'kervansaray') drawKervansaray();
+  else if (overlay === 'tutanak') drawTutanak();
+  else if (overlay === 'susporlari') drawWaterSports();
+  else if (overlay === 'yolculuk') drawTrip();
   else if (overlay === 'banka') drawBankBranch();
   else if (overlay === 'closet') drawCloset();
   else if (overlay === 'benzinlik') drawFuelStation();
@@ -21117,7 +21125,9 @@ CITY_PLACES.push(
   { id: 'banka', name: 'Şehir Bankası (ATM)', x: -45, z: 162, w: 14, d: 10, h: 14, color: '#b0bec5', keys: ['banka', 'atm', 'para çek', 'kredi kart'], front: { x: -45, z: 151 } },
   { id: 'benzinlik', name: 'Benzinlik ve Market', x: 196, z: -20, w: 18, d: 10, h: 6, color: '#ffca28', keys: ['benzin', 'akaryakıt', 'yakıt', 'şarj', 'hgs'], front: { x: 196, z: -9 } },
   { id: 'yikama', name: 'Oto Yıkama', x: 196, z: 20, w: 16, d: 10, h: 7, color: '#4fc3f7', keys: ['yıkama', 'yikama', 'oto yıka'], front: { x: 196, z: 9 } },
-  { id: 'tesis', name: 'Dinlenme Tesisi (Benzinlik)', x: 1200, z: -34, w: 24, d: 12, h: 7, color: '#ffca28', keys: ['dinlenme', 'tesis', 'mola'], front: { x: 1200, z: -20 } },
+  { id: 'tesis', name: 'Kervansaray Dinlenme Tesisi', x: 1200, z: -34, w: 26, d: 12, h: 9, color: '#c8a06a', keys: ['kervansaray', 'dinlenme', 'tesis', 'mola', 'gözleme'], front: { x: 1200, z: -20 } },
+  { id: 'kavsak', name: 'Şehirlerarası Kavşak', x: 560, z: -18, w: 4, d: 4, h: 6, color: '#2e7d32', keys: ['kavşak', 'şehirlerarası', 'ankara', 'izmir', 'trabzon', 'van', 'konya'], front: { x: 560, z: -5 } },
+  { id: 'ant_su', name: 'Antalya · Su Sporları', x: 2470, z: 160, w: 12, d: 8, h: 5, color: '#4dd0e1', keys: ['su spor', 'jet ski', 'muz bot', 'şnorkel', 'tekne tur', 'caretta', 'kaplumbağa'], front: { x: 2470, z: 172 } },
   { id: 'ant_otel', name: 'Antalya · Lara Oteli', x: 2250, z: 150, w: 30, d: 18, h: 28, color: '#ffcc80', keys: ['antalya', 'lara', 'antalya otel'], front: { x: 2250, z: 172 }, talk: 'Antalya\'ya hoş geldin! Plaj hemen karşıda, deniz bugün çok güzel. ☀️' },
   { id: 'ant_kaleici', name: 'Antalya · Kaleiçi', x: 2360, z: 150, w: 22, d: 14, h: 10, color: '#d7ccc8', keys: ['kaleiçi', 'kaleici', 'hadrian'], front: { x: 2360, z: 172 }, talk: 'Kaleiçi: eski taş evler, Hadrian Kapısı ve dar sokaklar. Antalya\'nın en eski yeri!' },
   { id: 'ant_dondurma', name: 'Antalya · Sahil Dondurmacısı', x: 2440, z: 160, w: 8, d: 6, h: 5, color: '#f8bbd0', keys: ['antalya dondurma', 'sahil'], front: { x: 2440, z: 172 }, talk: 'Sıcak günde buz gibi dondurma! (Şehirdeki Maraş Dondurmacısı\'nı da dene)' },
@@ -21419,7 +21429,10 @@ function cityInteract() {
   else if (p.id === 'megaproje') { closeTextAsk(); city.bubble = null; ensureMega(); overlay = 'mega'; }
   else if (p.id === 'butik') { closeTextAsk(); city.bubble = null; butikUI.sel = null; butikUI.pay = null; overlay = 'butik'; }
   else if (p.id === 'banka') { closeTextAsk(); city.bubble = null; overlay = 'banka'; }
-  else if (p.id === 'benzinlik' || p.id === 'tesis') { closeTextAsk(); city.bubble = null; overlay = 'benzinlik'; }
+  else if (p.id === 'benzinlik') { closeTextAsk(); city.bubble = null; overlay = 'benzinlik'; }
+  else if (p.id === 'tesis') { closeTextAsk(); city.bubble = null; overlay = 'kervansaray'; }
+  else if (p.id === 'kavsak') { closeTextAsk(); city.bubble = null; icUI.pick = null; overlay = 'otoyol'; }
+  else if (p.id === 'ant_su') { closeTextAsk(); city.bubble = null; suUI.mini = null; overlay = 'susporlari'; }
   else if (p.talk) cityTalk(p.name, p.talk);
   else if (p.id === 'yikama') { closeTextAsk(); city.bubble = null; washUI.c = null; overlay = 'yikama'; }
   else if (p.id === 'otofuar') { closeTextAsk(); city.bubble = null; showUI.res = null; overlay = 'otofuar'; }
@@ -21490,7 +21503,8 @@ function updateCity(dt) {
     else if (pressed.has('KeyV')) enterAirport();
     if (pressed.has('KeyŞ')) callCar();
   }
-  if (!city.photo && !city.heli && !city.yacht) highwayTick(px0); // HGS gişesi ve otoyolun sonu
+  if (!city.photo && !city.heli && !city.yacht) { highwayTick(px0); radarTick(px0); } // HGS gişesi, radar
+  fatigueTick(dt); // uzun yolda uykun gelir
   for (const w of city.walkers) {
     w.t += dt;
     const dx = w.tx - w.x, dz = w.tz - w.z, l = Math.hypot(dx, dz);
@@ -22514,9 +22528,11 @@ function glRender() {
   if (city.yacht) {
     const Y = city.yacht, h0 = seaWaveH(Y.x, Y.z, tt), fx = Math.sin(Y.yaw), fz = -Math.cos(Y.yaw);
     const pitch = (seaWaveH(Y.x + fx * 6, Y.z + fz * 6, tt) - seaWaveH(Y.x - fx * 6, Y.z - fz * 6, tt)) / 12, roll = (seaWaveH(Y.x - fz * 2.5, Y.z + fx * 2.5, tt) - seaWaveH(Y.x + fz * 2.5, Y.z - fx * 2.5, tt)) / 5;
-    G.yacht.visible = true; G.yacht.position.set(Y.x, SEA_Y + h0 + 0.4, Y.z); G.yacht.rotation.set(roll, Math.PI / 2 - Y.yaw, pitch + Math.min(0.06, Math.max(0, Y.sp) / 600), 'YXZ');
-    G.yacht.userData.radar.rotation.y = tt * 3; G.yacht.userData.wake.material.opacity = Math.min(0.85, Math.abs(Y.sp) / 30);
-  } else G.yacht.visible = false;
+    if (!G.jet) { G.jet = glJetModel(); G.scene.add(G.jet); }
+    const M = Y.kind === 'jet' ? G.jet : G.yacht; (M === G.jet ? G.yacht : G.jet).visible = false;
+    M.visible = true; M.position.set(Y.x, SEA_Y + h0 + (M === G.jet ? -0.2 : 0.4), Y.z); M.rotation.set(roll, Math.PI / 2 - Y.yaw, pitch + Math.min(M === G.jet ? 0.15 : 0.06, Math.max(0, Y.sp) / 600), 'YXZ');
+    M.userData.radar.rotation.y = tt * 3; M.userData.wake.material.opacity = Math.min(0.85, Math.abs(Y.sp) / 30);
+  } else { G.yacht.visible = false; if (G.jet) G.jet.visible = false; }
   // helikopter: pervaneler döner, hızlanınca burnu öne eğilir
   if (city.heli) {
     const H = city.heli; if (!G.heliM) { G.heliM = glHeliModel(); G.scene.add(G.heliM); }
@@ -22771,6 +22787,7 @@ function drawBankBranch() {
   ctx.fillStyle = '#ffd54f'; roundRect(x + 524, y + 172, 28, 20, 4); ctx.fill();
   text('ŞEHİR BANK', x + 524, y + 162, 'bold 11px system-ui, sans-serif', '#fff'); text(game.card ? '**** 4549' : 'KARTIN YOK', x + 524, y + 214, 'bold 13px system-ui, sans-serif', '#fff'); text(profile.name || 'MADENCİ', x + 524, y + 232, '10px system-ui, sans-serif', '#e0f7fa');
   if (!game.card) uiButton(x + 510, y + 252, 160, 36, '💳 KREDİ KARTI AL', () => { game.card = true; showMsg('💳 Kredi kartın hazır! Mağazada kartla ödeyebilirsin (bankadaki paradan çeker).'); happySound(); save(); }, { bg: '#00838f', font: 'bold 12px system-ui, sans-serif' });
+  { const TF = game.trafficFines || [], s = TF.reduce((a, q) => a + q.amt, 0); if (s) uiButton(x + 30, y + 360, 300, 34, `🚓 TRAFİK CEZALARI (${TF.length}) · ${fmtMoney(s)} TL ÖDE`, payTrafficFines, { bg: '#c62828', font: 'bold 12px system-ui, sans-serif' }); }
   text('⚠ Cüzdanda çok nakit taşıma: sokakta hırsız çalabilir!', x + 30, y + 310, lfont(13, false), '#ffcc80');
   text('Çalınırsa hemen telefondan 🚓 155\'i ara ve hırsızın kıyafetini söyle.', x + 30, y + 332, lfont(13, false), '#ffcc80');
 }
@@ -23214,18 +23231,325 @@ function highwayTick(prevX) {
   if (!city.antWelcome && city.x > HWY_END - 40) { city.antWelcome = true; showMsg('☀️ ANTALYA\'YA HOŞ GELDİN! Sağa dön, sahil yolu ve Konyaaltı Plajı seni bekliyor.'); happySound(); }
   if (city.x < HWY_END - 300) city.antWelcome = false;
 }
-const HWY_CITIES = [['🏖️ Antalya', 'otel', 480], ['🍃 Rize', 'cayfab', 1100], ['🕌 İstanbul · Kapalıçarşı', 'kapalicarsi', 30], ['🏭 Kumaş Fabrikası (Bursa yolu)', 'tekstil', 150]];
-function drawHighwayEnd() {
-  const { x, y } = cityRoom(620, 400, '🛣️ OTOYOL · ŞEHİRLERARASI', '#a5d6a7', '#122417');
-  const c = city.mycar && activeCar();
-  text('Otoyolun sonundasın. Nereye gidelim?', x + 30, y + 72, lfont(15, false), '#fff');
-  HWY_CITIES.forEach(([n, id, km], i) => uiButton(x + 30, y + 92 + i * 54, 560, 46, `${n} · ${km} km${c ? ` · %${Math.ceil(km / 25)} benzin` : ''}`, () => {
-    const P = cityPlace(id); if (!P) return;
-    if (c) { const need = Math.ceil(km / 25); if (carFuel(c) < need) { showMsg(`⛽ Benzin yetmez! %${need} lazım, deponda %${Math.round(c.fuel)} var. Benzinliğe dön.`); sadSound(); return; } c.fuel -= need; c.km += km * 1000; c.dirt = Math.min(100, (c.dirt || 0) + 20); }
-    const f = placeFront(P); city.x = f.x; city.z = f.z; overlay = 'city3d';
-    showMsg(`🛣️ ${Math.round(km / 90 * 10) / 10} saatlik yolculuktan sonra ${n.replace(/^\S+ /, '')}'ya vardın!`); happySound(); save();
-  }, { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' }));
-  uiButton(x + 30, y + 320, 560, 40, '↩ Geri dön (şehre)', () => { overlay = 'city3d'; }, { bg: '#455a64', font: 'bold 13px system-ui, sans-serif' });
+// ===================== ŞEHİRLERARASI OTOYOL: kavşaktan 25 şehre (Antalya'ya ise gerçekten sürerek) =====================
+const INTERCITY = [ // [ad, km, simge, görülecek yer, yemek, ilginç bilgi]
+  ['İstanbul', 120, '🌉', 'Boğaz Köprüsü ve Galata Kulesi', 'Balık ekmek', 'İki kıtaya yayılan tek büyük şehir!'],
+  ['Ankara', 450, '🏛️', 'Anıtkabir', 'Ankara tava', 'Türkiye\'nin başkenti.'],
+  ['İzmir', 480, '⛵', 'Saat Kulesi ve Kordon', 'Boyoz', 'Ege\'nin incisi.'],
+  ['Bursa', 150, '🏔️', 'Uludağ ve Ulu Cami', 'İskender kebap', 'Osmanlı\'nın ilk başkenti.'],
+  ['Eskişehir', 330, '🚋', 'Odunpazarı evleri', 'Çibörek', 'Porsuk Çayı\'nda gondol var!'],
+  ['Konya', 660, '🌀', 'Mevlana Müzesi', 'Etli ekmek', 'Türkiye\'nin en büyük ili (yüz ölçümü).'],
+  ['Kapadokya (Nevşehir)', 730, '🎈', 'Peri bacaları ve balonlar', 'Testi kebabı', 'Yer altı şehirleri 8 kat derinlikte!'],
+  ['Trabzon', 1070, '🏞️', 'Sümela Manastırı ve Uzungöl', 'Akçaabat köfte', 'Karadeniz\'in yeşil kalbi.'],
+  ['Rize', 1150, '🍃', 'Çay bahçeleri', 'Muhlama', 'Türkiye\'nin çayı buradan!'],
+  ['Samsun', 740, '⚓', 'Bandırma Vapuru', 'Samsun pidesi', 'Kurtuluş Savaşı burada başladı (1919).'],
+  ['Erzurum', 1230, '⛷️', 'Palandöken kayak merkezi', 'Cağ kebabı', 'Türkiye\'nin en soğuk şehirlerinden.'],
+  ['Kars', 1430, '🏰', 'Ani Ören Yeri', 'Kaz eti', 'Kaşar peyniriyle ünlü.'],
+  ['Van', 1600, '🐈', 'Van Gölü ve Akdamar Adası', 'Van kahvaltısı', 'Gözleri farklı renkte Van kedisi!'],
+  ['Diyarbakır', 1340, '🧱', 'Diyarbakır surları', 'Ciğer kebabı', 'Dünyanın en uzun surlarından.'],
+  ['Mardin', 1430, '🕌', 'Taş evler ve Mezopotamya manzarası', 'Kaburga dolması', 'Şehir bir tepenin üstüne kurulu.'],
+  ['Şanlıurfa', 1280, '🐟', 'Balıklıgöl ve Göbeklitepe', 'Urfa kebap', 'Göbeklitepe 12.000 yıllık!'],
+  ['Gaziantep', 1100, '🥧', 'Zeugma Mozaik Müzesi', 'Baklava', 'Türkiye\'nin lezzet başkenti.'],
+  ['Adana', 930, '🌶️', 'Taşköprü', 'Adana kebap', 'Seyhan Nehri şehrin ortasından geçer.'],
+  ['Mersin', 940, '🍋', 'Kız Kalesi', 'Tantuni', 'Narenciye ve limanıyla ünlü.'],
+  ['Hatay', 1100, '🫒', 'Mozaik Müzesi', 'Künefe', 'Medeniyetler şehri.'],
+  ['Muğla (Bodrum)', 700, '🏝️', 'Bodrum Kalesi', 'Çökertme kebabı', 'Mavi koylarıyla ünlü.'],
+  ['Denizli', 600, '♨️', 'Pamukkale travertenleri', 'Denizli kebabı', 'Beyaz basamaklar sıcak su kireci!'],
+  ['Çanakkale', 320, '🐴', 'Truva Atı ve Şehitler Abidesi', 'Peynir helvası', 'Çanakkale geçilmez!'],
+  ['Edirne', 240, '🕌', 'Selimiye Camii', 'Tava ciğer', 'Kırkpınar yağlı güreşleri!'],
+  ['Sinop', 870, '🌊', 'Tarihi cezaevi ve sahiller', 'Sinop mantısı', 'Türkiye\'nin en kuzey ucu.'],
+  ['Bolu', 260, '🌲', 'Yedigöller ve Abant Gölü', 'Mengen pilavı', 'Aşçılarıyla ünlü (Mengen).'],
+];
+const icUI = { pick: null, trip: null, page: 0 };
+function icCost(km) { return { fuel: Math.round(km * 1.1), hgs: Math.round(km * 0.12), hours: Math.round(km / 100 * 10) / 10 }; }
+function startTrip(i) {
+  const [name, km] = INTERCITY[i], K = icCost(km), c = city.mycar && activeCar(), togg = city.togg && game.togg;
+  if (!c && !togg) { showMsg('🚗 Şehirlerarası yola arabayla çıkılır. Arabana bin!'); sadSound(); return; }
+  if (c && carFuel(c) < 20) { showMsg('⛽ Uzun yola çıkmadan önce depoyu doldur (en az %20).'); sadSound(); return; }
+  if (!pay(K.fuel, `Yol benzini (${name})`)) return;
+  if (game.hgsTag && (game.hgs || 0) >= K.hgs) game.hgs -= K.hgs; else { const fine = K.hgs * 3; if (!pay(fine, 'HGS kaçak geçiş')) return; showMsg(`🚨 HGS yetersiz: ${fine} TL kaçak geçiş cezası ödedin.`); }
+  if (c) { c.km += km * 1000; c.dirt = Math.min(100, (c.dirt || 0) + 30); }
+  icUI.trip = { i, t0: performance.now(), km }; overlay = 'yolculuk'; beep(300, 0.3, 'sawtooth', 0.03);
+}
+function drawHighwayEnd() { // şehirlerarası kavşak: 25 şehir listesi
+  const { x, y } = cityRoom(900, 500, '🛣️ ŞEHİRLERARASI OTOYOL KAVŞAĞI', '#a5d6a7', '#122417');
+  const seen = game.citiesVisited || [];
+  text(`Hangi şehre gidelim? (Antalya'ya otoyoldan gerçekten sürerek gidilir) · Gezdiğin şehir: ${seen.length}/${INTERCITY.length}`, x + 24, y + 62, lfont(13, false), '#c8e6c9');
+  const per = 14, pages = Math.ceil(INTERCITY.length / per), p = icUI.page % pages;
+  INTERCITY.slice(p * per, p * per + per).forEach(([n, km, ic], k) => {
+    const i = p * per + k, bx = x + 24 + (k % 2) * 300, by = y + 76 + Math.floor(k / 2) * 46, sel = icUI.pick === i;
+    uiButton(bx, by, 292, 40, `${ic} ${n} · ${km} km${seen.includes(n) ? ' ✓' : ''}`, () => { icUI.pick = i; }, { bg: sel ? '#f9a825' : seen.includes(n) ? '#2e7d32' : '#263f2c', font: 'bold 13px system-ui, sans-serif' });
+  });
+  if (pages > 1) uiButton(x + 24, y + 410, 592, 32, `▶ Diğer şehirler (${p + 1}/${pages})`, () => { icUI.page++; icUI.pick = null; }, { bg: '#37474f', font: 'bold 12px system-ui, sans-serif' });
+  const rx = x + 640; ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(rx, y + 76, 236, 366, 12); ctx.fill();
+  if (icUI.pick === null) { text('Bir şehir seç →', rx + 16, y + 110, lfont(14, false), '#fff'); text('Yol benzini, HGS ve süre', rx + 16, y + 134, lfont(12, false), '#a5d6a7'); text('burada görünür.', rx + 16, y + 152, lfont(12, false), '#a5d6a7'); }
+  else {
+    const [n, km, ic, see, food] = INTERCITY[icUI.pick], K = icCost(km);
+    text(`${ic} ${n}`, rx + 16, y + 108, 'bold 18px system-ui, sans-serif', '#fff');
+    [`📏 ${km} km`, `⏱ ~${K.hours} saat (gerçekte)`, `⛽ yol benzini ${K.fuel} TL`, `🛣️ HGS ${K.hgs} TL (bakiye ${game.hgs || 0})`, `📸 ${see}`, `🍽️ ${food}`].forEach((l, k) => text(fitText(l, lfont(12, false), 210), rx + 16, y + 140 + k * 24, lfont(12, false), '#e8f5e9'));
+    uiButton(rx + 16, y + 300, 204, 44, '🚗 YOLA ÇIK', () => startTrip(icUI.pick), { bg: '#2e7d32', font: 'bold 15px system-ui, sans-serif' });
+  }
+  uiButton(rx + 16, y + 396, 204, 34, '↩ Şehre dön', () => { overlay = 'city3d'; }, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+}
+function drawTrip() { // yolculuk: otoyol akıp gider, km sayacı; varınca şehir kartı
+  const T = icUI.trip; if (!T) { overlay = 'city3d'; return; }
+  const [n, km, ic, see, food, fact] = INTERCITY[T.i], W = VIEW_W, H = VIEW_H, dt = (performance.now() - T.t0) / 1000, dur = 6, k = Math.min(1, dt / dur);
+  button(0, 0, W, H, () => {});
+  const nf = nightFactor(), sky = ctx.createLinearGradient(0, 0, 0, H * 0.5); sky.addColorStop(0, mixColor('#4fa3e0', '#0b1030', nf)); sky.addColorStop(1, mixColor('#dcefff', '#283593', nf));
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.5); ctx.fillStyle = mixColor('#6aa84f', '#1b3a1b', nf); ctx.fillRect(0, H * 0.5, W, H * 0.5);
+  for (let i = 0; i < 8; i++) { const hx = ((i * 170 - dt * 30) % (W + 200) + W + 200) % (W + 200) - 100; ctx.fillStyle = mixColor('#7b8ea0', '#1c2340', nf); ctx.beginPath(); ctx.moveTo(hx - 120, H * 0.5); ctx.lineTo(hx, H * 0.5 - 60 - (i % 3) * 25); ctx.lineTo(hx + 120, H * 0.5); ctx.fill(); } // uzak dağlar
+  ctx.fillStyle = '#55595e'; ctx.beginPath(); ctx.moveTo(W / 2 - 20, H * 0.5); ctx.lineTo(W / 2 + 20, H * 0.5); ctx.lineTo(W / 2 + 380, H); ctx.lineTo(W / 2 - 380, H); ctx.fill(); // yol
+  for (let i = 0; i < 10; i++) { const u = ((i / 10 + dt * 1.3) % 1), yy = H * 0.5 + u * u * H * 0.5, w = 2 + u * 10, h = 4 + u * 40; ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - w / 2, yy, w, h); } // şerit
+  for (let i = 0; i < 6; i++) { const u = ((i / 6 + dt * 0.9) % 1), yy = H * 0.5 + u * u * H * 0.5, xx = W / 2 + (60 + u * 520) * (i % 2 ? 1 : -1), s = 6 + u * 60; ctx.fillStyle = '#5d4037'; ctx.fillRect(xx - s * 0.08, yy - s, s * 0.16, s); ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(xx, yy - s, s * 0.45, 0, Math.PI * 2); ctx.fill(); } // ağaçlar
+  ctx.fillStyle = '#c62828'; roundRect(W / 2 - 70, H - 120, 140, 60, 14); ctx.fill(); ctx.fillStyle = '#1d2b38'; roundRect(W / 2 - 50, H - 140, 100, 30, 10); ctx.fill(); ctx.fillStyle = '#ff5252'; ctx.fillRect(W / 2 - 62, H - 96, 22, 8); ctx.fillRect(W / 2 + 40, H - 96, 22, 8); // arabanın arkası
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; roundRect(W / 2 - 220, 20, 440, 70, 14); ctx.fill();
+  text(`${ic} ${n} yolundasın`, W / 2, 48, 'bold 20px system-ui, sans-serif', '#fff', 'center');
+  text(`${Math.round(km * k)} / ${km} km · ${Math.round(80 + Math.sin(dt * 2) * 30 + 30)} km/sa`, W / 2, 76, 'bold 14px system-ui, sans-serif', '#ffd54f', 'center');
+  if (k < 1) { uiButton(W - 170, H - 60, 150, 40, '⏩ HIZLANDIR', () => { T.t0 -= dur * 1000; }, { bg: '#37474f', font: 'bold 13px system-ui, sans-serif' }); return; }
+  // varış: şehir kartı
+  if (!T.arrived) { T.arrived = true; if (!game.citiesVisited) game.citiesVisited = []; if (!game.citiesVisited.includes(n)) { game.citiesVisited.push(n); earn(200); T.first = true; } snapPhoto(`${n} gezisi`); happySound(); save(); }
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff8e1'; roundRect(W / 2 - 280, 70, 560, 380, 18); ctx.fill(); ctx.strokeStyle = '#ff8f00'; ctx.lineWidth = 4; ctx.stroke();
+  text(ic, W / 2, 160, '80px system-ui, sans-serif', '#000', 'center');
+  text(`${n.toUpperCase()}'A HOŞ GELDİN!`, W / 2, 210, 'bold 24px system-ui, sans-serif', '#e65100', 'center');
+  text(`📸 Görülecek yer: ${see}`, W / 2, 250, lfont(15, false), '#3e2723', 'center');
+  text(`🍽️ Yemeden dönme: ${food}`, W / 2, 278, lfont(15, false), '#3e2723', 'center');
+  text(`💡 ${fact}`, W / 2, 306, lfont(14, false), '#5d4037', 'center');
+  if (T.first) text(`🏅 Yeni şehir! +200 TL · Gezdiğin şehir: ${game.citiesVisited.length}/${INTERCITY.length}`, W / 2, 340, 'bold 14px system-ui, sans-serif', '#2e7d32', 'center');
+  uiButton(W / 2 - 230, 370, 220, 44, '🏠 EVE DÖN (otoyoldan)', () => { icUI.trip = null; overlay = 'city3d'; const f = placeFront(cityPlace('kavsak')); city.x = f.x; city.z = f.z; showMsg(`🛣️ ${n} gezisinden döndün!`); }, { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' });
+  uiButton(W / 2 + 10, 370, 220, 44, '🗺️ BAŞKA ŞEHRE GİT', () => { icUI.trip = null; icUI.pick = null; overlay = 'otoyol'; }, { bg: '#1565c0', font: 'bold 14px system-ui, sans-serif' });
+}
+// ===================== RADAR ve HIZ SINIRI (otoyol): hızlı gidersen telefona ceza mesajı, bankadan ödersin =====================
+const HWY_LIMIT = 120, RADARS = [700, 1500, 1950];
+function hwyCars() { // otoyol trafiği (çizim ve kaza kontrolü aynı yerleri kullanır)
+  const len = HWY_END - CITY_EDGE - 40, tt = city.t || 0, out = [];
+  for (let i = 0; i < 10; i++) { const dir = i % 2 ? 1 : -1, u = ((tt * (34 + (i % 3) * 6) + i * 263) % len + len) % len; out.push({ x: dir > 0 ? CITY_EDGE + 20 + u : HWY_END - 20 - u, z: dir > 0 ? 2.5 : -2.5, bus: i % 5 === 3, col: ['#e53935', '#fafafa', '#1e88e5', '#212121', '#fdd835', '#43a047', '#9e9e9e'][i % 7] }); }
+  return out;
+}
+function hwyKmh() { return Math.round((city.speed || 0) * 2); }
+function phoneNote(from, txt) { const P = ensurePhone(); P.msgs.unshift({ from, text: txt, read: false, date: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) }); if (P.msgs.length > 12) P.msgs.length = 12; beep(1320, 0.06, 'sine', 0.04); }
+function radarTick(prevX) {
+  const driving = (city.mycar && activeCar()) || (city.togg && game.togg);
+  if (!driving || Math.abs(city.z) > 7) return;
+  for (const R of RADARS) if ((prevX < R) !== (city.x < R)) {
+    const v = hwyKmh();
+    if (v > HWY_LIMIT) {
+      const amt = 500 + (v - HWY_LIMIT) * 25;
+      if (!game.trafficFines) game.trafficFines = [];
+      game.trafficFines.push({ why: `Radar: ${v} km/sa (sınır ${HWY_LIMIT})`, amt });
+      phoneNote('🚓 Trafik Polisi', `HIZ CEZASI: Otoyolda radar ${v} km/sa ölçtü (sınır ${HWY_LIMIT}). Ceza ${fmtMoney(amt)} TL. Telefondaki 🏦 Banka uygulamasından ödeyebilirsin.`);
+      showMsg(`📸 FLAŞ! Radar ${v} km/sa ölçtü. Telefonuna ${fmtMoney(amt)} TL hız cezası geldi!`); photoFlash = 0.2; sadSound(); save();
+    } else if (!city.radarOk || performance.now() - city.radarOk > 20000) { city.radarOk = performance.now(); showMsg(`👍 Radar: ${v} km/sa · kurallara uydun!`); }
+  }
+}
+function drawHwySpeed() { // otoyolda: hız sınırı rozeti ve hızın (sınırı aşınca kırmızı)
+  if (!(city.mycar || city.togg) || city.x < CITY_EDGE + 30 || city.x > HWY_END) return;
+  const v = hwyKmh(), over = v > HWY_LIMIT, x = VIEW_W - 92, y = VIEW_H - 200;
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#c62828'; ctx.lineWidth = 7; ctx.stroke();
+  text(`${HWY_LIMIT}`, x, y + 8, 'bold 22px system-ui, sans-serif', '#111', 'center');
+  ctx.fillStyle = over ? (Math.floor(performance.now() / 300) % 2 ? '#c62828' : '#7f0000') : 'rgba(0,0,0,0.65)'; roundRect(x - 60, y + 40, 120, 30, 8); ctx.fill();
+  text(`${v} km/sa`, x, y + 61, 'bold 16px system-ui, sans-serif', '#fff', 'center');
+}
+function payTrafficFines() {
+  const F = game.trafficFines || [], sum = F.reduce((s, f) => s + f.amt, 0); if (!sum) return;
+  if (game.town.bank < sum) { showMsg(`❌ YETERSİZ BAKİYE: cezalar ${fmtMoney(sum)} TL, bankada ${fmtMoney(game.town.bank)} TL.`); sadSound(); return; }
+  game.town.bank -= sum; game.trafficFines = []; showMsg(`✅ Trafik cezaları ödendi (${fmtMoney(sum)} TL, bankadan).`); happySound(); save();
+}
+// ===================== YORGUNLUK ve KERVANSARAY DİNLENME TESİSİ =====================
+const TIRED_AT = 150; // bu kadar saniye ara vermeden araba kullanınca uykun gelir
+function fatigueTick(dt) {
+  const driving = ((city.mycar && activeCar()) || (city.togg && game.togg)) && (city.speed || 0) > 3;
+  if (driving) game.fatigue = (game.fatigue || 0) + dt * (city.x > CITY_EDGE + 30 ? 1.4 : 0.6); // uzun yolda daha çabuk yorulursun
+  else if (!city.mycar && !city.togg) game.fatigue = Math.max(0, (game.fatigue || 0) - dt * 2); // inip yürüyünce biraz açılırsın
+  if (game.fatigue > TIRED_AT && !city.tiredWarn) { city.tiredWarn = true; showMsg('😴 UYKUN GELDİ! Göz kapakların ağırlaşıyor... Kervansaray Dinlenme Tesisi\'nde mola ver!'); beep(200, 0.6, 'sine', 0.04, -80); }
+  if (game.fatigue < TIRED_AT * 0.5) city.tiredWarn = false;
+}
+function drawTiredFx() { // uykulu: göz kapağı kararması, hafif yalpalama uyarısı
+  const f = game.fatigue || 0; if (f <= TIRED_AT || !(city.mycar || city.togg)) return;
+  const k = Math.min(1, (f - TIRED_AT) / 80), blink = (Math.sin(performance.now() / 700) + 1) / 2, lid = VIEW_H * 0.22 * k * blink;
+  ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(0, 0, VIEW_W, lid); ctx.fillRect(0, VIEW_H - lid, VIEW_W, lid);
+  text('😴 Uykun geldi! Mola ver (Kervansaray)', VIEW_W / 2, VIEW_H - 150, 'bold 15px system-ui, sans-serif', '#ffcc80', 'center');
+}
+function drawKervansaray() {
+  const { x, y } = cityRoom(820, 470, '🐫 KERVANSARAY DİNLENME TESİSİ', '#d7a86e', '#2a1e12');
+  const f = Math.round(game.fatigue || 0);
+  text(`Uzun yolun ortasında mola yeri. Yorgunluk: ${f > TIRED_AT ? '😴 çok yorgun' : f > TIRED_AT / 2 ? '🥱 biraz yorgun' : '😊 dinç'}`, x + 24, y + 62, lfont(14, false), '#ffe0b2');
+  ctx.fillStyle = '#333'; ctx.fillRect(x + 24, y + 74, 300, 10); ctx.fillStyle = f > TIRED_AT ? '#e53935' : '#ffb74d'; ctx.fillRect(x + 24, y + 74, 300 * Math.min(1, f / (TIRED_AT * 1.5)), 10);
+  const rest = n => { game.fatigue = Math.max(0, (game.fatigue || 0) - n); city.tiredWarn = false; };
+  const items = [
+    ['🥞 Gözleme (peynirli)', 40, () => { rest(60); game.hp = Math.min(maxHp(), game.hp + 30); }, 'Sıcacık gözleme! Can +30'],
+    ['☕ İnce belli çay', 10, () => rest(40), 'Çay içtin, gözlerin açıldı.'],
+    ['🥤 Ayran', 15, () => rest(25), 'Buz gibi ayran!'],
+    ['🚻 Tuvalet', 5, () => rest(10), 'Rahatladın.'],
+    ['🎠 Çocuk parkında oyna', 0, () => rest(50), 'Kaydıraktan kaydın, salıncakta sallandın! 😄'],
+    ['😴 Şezlongda 15 dk kestir', 0, () => rest(9999), 'Kısa bir uyku... Dinç uyandın!'],
+  ];
+  items.forEach(([n, p, fn, msg], i) => uiButton(x + 24 + (i % 2) * 290, y + 100 + Math.floor(i / 2) * 58, 280, 50, `${n}${p ? ` · ${p} TL` : ' · ücretsiz'}`, () => { if (p && !pay(p, 'Kervansaray')) return; fn(); showMsg(`🐫 ${msg}`); happySound(); save(); }, { bg: '#6d4c41', font: 'bold 14px system-ui, sans-serif' }));
+  uiButton(x + 24, y + 290, 280, 50, '⛽ BENZİN ve MARKET', () => { overlay = 'benzinlik'; }, { bg: '#f9a825', font: 'bold 14px system-ui, sans-serif' });
+  // küçük çocuk parkı çizimi
+  const px = x + 620, py = y + 330, t = performance.now() / 1000;
+  ctx.strokeStyle = '#8d6e63'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(px - 60, py); ctx.lineTo(px - 40, py - 90); ctx.lineTo(px - 20, py); ctx.moveTo(px + 20, py); ctx.lineTo(px + 40, py - 90); ctx.lineTo(px + 60, py); ctx.moveTo(px - 40, py - 90); ctx.lineTo(px + 40, py - 90); ctx.stroke();
+  const a = Math.sin(t * 2) * 0.6; ctx.strokeStyle = '#bdbdbd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py - 90); ctx.lineTo(px + Math.sin(a) * 60, py - 90 + Math.cos(a) * 60); ctx.stroke();
+  drawPerson(px + Math.sin(a) * 64, py - 90 + Math.cos(a) * 64 + 6, { shirt: '#ff7043', legs: '#1565c0', facing: 1 }, 1.2);
+  ctx.fillStyle = '#ef5350'; ctx.beginPath(); ctx.moveTo(px + 90, py); ctx.lineTo(px + 150, py - 70); ctx.lineTo(px + 160, py - 70); ctx.lineTo(px + 100, py); ctx.fill(); // kaydırak
+  text('Kervansaraylar eskiden İpek Yolu\'nda kervanların dinlendiği hanlardı.', x + 24, y + 440, lfont(12, false), '#d7ccc8');
+}
+// ===================== KAZA TESPİT TUTANAĞI ve SİGORTA (kasko) =====================
+function drawTutanak() {
+  const K = city.crash; if (!K) { overlay = 'city3d'; return; }
+  const c = ensureCars().list.find(v => v.uid === K.uid), { x, y } = cityRoom(760, 480, '📝 KAZA TESPİT TUTANAĞI', '#90caf9', '#0f1b2a');
+  ctx.fillStyle = '#fafafa'; roundRect(x + 24, y + 56, 470, 400, 8); ctx.fill();
+  const L = (k, v, yy) => { text(k, x + 40, yy, 'bold 12px system-ui, sans-serif', '#546e7a'); text(v, x + 200, yy, 'bold 13px system-ui, sans-serif', '#212121'); };
+  L('Tarih / saat', K.date, y + 84); L('Kaza yeri', K.where, y + 108);
+  L('A aracı (SEN)', c ? `${carModel(c).name} · ${c.plate}` : '-', y + 140); L('B aracı', `${K.other} · ${K.plate2}`, y + 164);
+  L('Yaralı', 'Yok (küçük çarpışma)', y + 188); L('Hasar (A)', `%${K.dmg} · tamir ${fmtMoney(K.cost)} TL`, y + 212);
+  // kroki
+  ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 2; ctx.strokeRect(x + 40, y + 228, 438, 120); ctx.fillStyle = '#cfd8dc'; ctx.fillRect(x + 40, y + 278, 438, 20);
+  ctx.fillStyle = '#e53935'; roundRect(x + 190, y + 268, 50, 22, 5); ctx.fill(); text('A', x + 215, y + 284, 'bold 13px system-ui, sans-serif', '#fff', 'center');
+  ctx.fillStyle = '#1e88e5'; roundRect(x + 238, y + 282, 50, 22, 5); ctx.fill(); text('B', x + 263, y + 298, 'bold 13px system-ui, sans-serif', '#fff', 'center');
+  text('💥', x + 238, y + 280, '20px system-ui, sans-serif', '#000', 'center'); text('Kroki', x + 48, y + 246, '11px system-ui, sans-serif', '#78909c');
+  text('Kusurlu kim?', x + 40, y + 372, 'bold 12px system-ui, sans-serif', '#546e7a');
+  [['Ben (A)', 'A'], ['Karşı taraf (B)', 'B'], ['İkimiz de', 'AB']].forEach(([l, v], i) => uiButton(x + 40 + i * 148, y + 382, 140, 30, l, () => { K.fault = v; }, { bg: K.fault === v ? '#1565c0' : '#90a4ae', font: 'bold 12px system-ui, sans-serif' }));
+  // sağ taraf: sigorta
+  const rx = x + 512;
+  text('🛡️ SİGORTA', rx, y + 84, 'bold 15px system-ui, sans-serif', '#90caf9');
+  text(K.kasko ? '✅ Kaskon VAR' : '❌ Kaskon yok', rx, y + 112, 'bold 14px system-ui, sans-serif', K.kasko ? '#a5d6a7' : '#ff8a80');
+  const youPay = K.kasko ? 0 : K.fault === 'B' ? 0 : K.fault === 'AB' ? Math.round(K.cost / 2) : K.cost;
+  text(K.fault === null ? 'Önce kusuru seç.' : K.kasko ? 'Tamir BEDAVA (kasko öder).' : K.fault === 'B' ? 'Karşı tarafın sigortası öder!' : `Tamiri sen ödersin: ${fmtMoney(youPay)} TL`, rx, y + 140, lfont(12, false), '#fff');
+  text('Kusur yalan söylenirse', rx, y + 170, lfont(11, false), '#90a4ae'); text('(kroki ve kamera bakılır)', rx, y + 186, lfont(11, false), '#90a4ae');
+  if (K.fault) uiButton(rx, y + 380, 220, 44, '✍️ TUTANAĞI İMZALA', () => {
+    const truth = Math.random() < 0.7 ? 'A' : 'AB', lied = K.fault === 'B' && truth !== 'B'; // asıl kusur genelde arkadan çarpan sende
+    const pay2 = lied ? K.cost : youPay;
+    if (c) {
+      if (K.kasko) { c.cond = Math.min(100, c.cond + K.dmg); showMsg('🛡️ Tutanak imzalandı. KASKO tamir parasını ödedi, araban yeniden sağlam!'); }
+      else if (pay2 === 0) { c.cond = Math.min(100, c.cond + K.dmg); showMsg('📝 Tutanak imzalandı. Karşı tarafın sigortası tamiri ödedi!'); }
+      else if (pay(pay2, 'Kaza tamiri')) { c.cond = Math.min(100, c.cond + K.dmg); showMsg(`📝 ${lied ? 'Sigorta krokiye baktı: kusur sendeydi! ' : ''}Tamir için ${fmtMoney(pay2)} TL ödedin. Kasko yaptırsaydın bedava olurdu!`); }
+      else showMsg('Tamir parası yetmedi, araban hasarlı kaldı (Garajlı Ev\'den tamir).');
+    }
+    phoneNote('🛡️ Sigorta', `Kaza dosyan kapandı (${K.where}). ${K.kasko ? 'Kasko ödedi.' : pay2 ? `Ödenen: ${fmtMoney(pay2)} TL` : 'Karşı taraf ödedi.'}`);
+    city.crash = null; overlay = 'city3d'; save();
+  }, { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' });
+}
+// ===================== ANTALYA SU SPORLARI: tekne turu, jet ski, muz bot, şnorkel; caretta koleksiyonu =====================
+const CARETTAS = ['Kaptan', 'Pamuk', 'Zeytin', 'Lale', 'Dede Ahmet', 'Mavi', 'Kum Tanesi', 'Yosun', 'Gece', 'Yıldız'];
+const SEA_FISH = [['🐠', 'Papağan balığı'], ['🐟', 'Çipura'], ['🐡', 'Balon balığı'], ['🦑', 'Mürekkep balığı'], ['🐙', 'Ahtapot'], ['🦀', 'Yengeç'], ['⭐', 'Deniz yıldızı'], ['🐚', 'Deniz kabuğu']];
+const ANT_SEA = { x0: ANT_X0 - 20, x1: ANT_X1 + 20, z0: CITY_SEA + 24, z1: CITY_SEA + 300, home: { x: 2470, z: CITY_SEA + 30 } };
+const suUI = { tab: 'menu', mini: null };
+function seeCaretta(how) {
+  if (!game.carettas) game.carettas = [];
+  const left = CARETTAS.filter(n => !game.carettas.includes(n));
+  if (!left.length) { showMsg('🐢 Bütün kaplumbağa arkadaşlarını tanıyorsun! Hepsi sağlıklı.'); return; }
+  const n = left[Math.floor(Math.random() * left.length)]; game.carettas.push(n); earn(100);
+  showMsg(`🐢 CARETTA CARETTA! ${how} "${n}" adlı deniz kaplumbağasını gördün! Koleksiyon: ${game.carettas.length}/${CARETTAS.length} (+100 TL)`); happySound(); save();
+}
+function startWater(kind) {
+  const P = { tour: 250, jet: 200, banana: 100, snorkel: 150 }[kind];
+  if (!pay(P, { tour: 'Tekne turu', jet: 'Jet ski', banana: 'Muz bot', snorkel: 'Şnorkel' }[kind])) return;
+  if (kind === 'tour' || kind === 'jet') {
+    overlay = 'city3d';
+    city.yacht = { x: ANT_SEA.home.x, z: ANT_SEA.home.z + 30, yaw: Math.PI, sp: 0, wake: 0, kind: kind === 'jet' ? 'jet' : 'yacht', bounds: ANT_SEA,
+      route: kind === 'tour' ? [[2420, CITY_SEA + 120], [2300, CITY_SEA + 200], [2200, CITY_SEA + 120], [2320, CITY_SEA + 70], [ANT_SEA.home.x, ANT_SEA.home.z + 30]] : null, ri: 0, seen: false };
+    city.x = city.yacht.x; city.z = city.yacht.z; city.yaw = city.yacht.yaw;
+    showMsg(kind === 'jet' ? '🚤 JET SKI! W gaz · A/D dön · çok hızlı, dikkat! İskeleye dönünce ⚓ İN' : '🛥️ TEKNE TURU başladı! Kaptan seni koyları gezdiriyor, gözünü dört aç: caretta görebilirsin! (W/A/S/D: dümen sende)');
+    happySound(); return;
+  }
+  suUI.mini = { kind, t0: performance.now(), score: 0, fails: 0, items: [], next: 0, done: false }; suUI.tab = kind;
+}
+function drawWaterSports() {
+  const { x, y } = cityRoom(880, 480, '🌊 ANTALYA SU SPORLARI', '#4dd0e1', '#06303a');
+  if (suUI.mini) { if (suUI.mini.kind === 'banana') drawBanana(x, y); else drawSnorkel(x, y); return; }
+  const C = game.carettas || [];
+  [['🛥️ TEKNE TURU', 'tour', 250, 'Kaptanlı koy turu, caretta görme şansı'], ['🚤 JET SKI', 'jet', 200, 'Denizde son hız!'], ['🍌 MUZ BOT', 'banana', 100, 'Sıkı tutun, dalgada düşme!'], ['🤿 ŞNORKEL', 'snorkel', 150, 'Su altında balık ve kaplumbağa fotoğrafla']].forEach(([n, k, p, d], i) => {
+    const bx = x + 24 + (i % 2) * 290, by = y + 70 + Math.floor(i / 2) * 110;
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx, by, 280, 100, 12); ctx.fill();
+    text(n, bx + 14, by + 30, 'bold 17px system-ui, sans-serif', '#fff'); text(d, bx + 14, by + 52, lfont(12, false), '#b2ebf2');
+    uiButton(bx + 14, by + 60, 252, 32, `${p} TL · BAŞLA`, () => startWater(k), { bg: '#00838f', font: 'bold 13px system-ui, sans-serif' });
+  });
+  // koleksiyon
+  const cx = x + 610; ctx.fillStyle = 'rgba(255,255,255,0.06)'; roundRect(cx, y + 70, 246, 380, 12); ctx.fill();
+  text(`🐢 CARETTA KOLEKSİYONU ${C.length}/${CARETTAS.length}`, cx + 12, y + 96, 'bold 13px system-ui, sans-serif', '#a5d6a7');
+  CARETTAS.forEach((n, i) => { const ok = C.includes(n); text(`${ok ? '🐢' : '❔'} ${ok ? n : '???'}`, cx + 16 + (i % 2) * 115, y + 126 + Math.floor(i / 2) * 26, lfont(13, false), ok ? '#fff' : '#607d8b'); });
+  const F = game.fishSeen || [];
+  text(`🐠 Balıklar ${F.length}/${SEA_FISH.length}`, cx + 12, y + 270, 'bold 13px system-ui, sans-serif', '#80deea');
+  SEA_FISH.forEach(([e, n], i) => text(F.includes(n) ? e : '❔', cx + 20 + (i % 4) * 54, y + 304 + Math.floor(i / 4) * 34, '24px system-ui, sans-serif', '#fff', 'center'));
+  text('Caretta caretta nesli korunan bir canlıdır:', cx + 12, y + 392, lfont(11, false), '#b2dfdb');
+  text('yuvalarına dokunma, denize çöp atma! 💚', cx + 12, y + 410, lfont(11, false), '#b2dfdb');
+  text('Plaj yürünür; denize girip yüzebilir, şezlonga uzanabilirsin.', x + 24, y + 300, lfont(13, false), '#e0f7fa');
+}
+function drawBanana(x, y) { // muz bot: dalga gelince (❗) BOŞLUK ya da tıkla, sıkı tutun!
+  const M = suUI.mini, t = (performance.now() - M.t0) / 1000, w = 832, h = 400, bx = x + 24, by = y + 60;
+  ctx.save(); roundRect(bx, by, w, h, 12); ctx.clip();
+  const sea = ctx.createLinearGradient(0, by, 0, by + h); sea.addColorStop(0, '#81d4fa'); sea.addColorStop(0.35, '#4fc3f7'); sea.addColorStop(1, '#0277bd'); ctx.fillStyle = sea; ctx.fillRect(bx, by, w, h);
+  for (let i = 0; i < 12; i++) { const wx = bx + ((i * 90 - t * 160) % (w + 100) + w + 100) % (w + 100) - 50; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(wx, by + 200 + (i % 4) * 40, 40, 3); }
+  const bump = Math.sin(t * 3) * 10, boatX = bx + 620, ry = by + 230 + bump;
+  ctx.fillStyle = '#fafafa'; roundRect(boatX, ry - 30, 120, 40, 12); ctx.fill(); ctx.strokeStyle = '#424242'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(boatX, ry - 10); ctx.lineTo(bx + 380, ry + 10); ctx.stroke(); // çeken tekne ve ip
+  ctx.fillStyle = '#fdd835'; ctx.beginPath(); ctx.ellipse(bx + 260, ry + 14, 130, 22, -0.05, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#f9a825'; ctx.fillRect(bx + 380, ry + 4, 16, 16); // muz bot
+  for (let k = 0; k < 4; k++) drawPerson(bx + 180 + k * 48, ry + 6 - (M.wob && k === 3 ? 12 : 0), k === 3 ? playerLook(1) : { shirt: ['#e91e63', '#4caf50', '#ff9800'][k], legs: '#1565c0', facing: 1 }, 1.4);
+  // dalga (❗) gelir: zamanında BOŞLUK / tıkla
+  if (!M.done) {
+    M.next -= 1 / 60;
+    if (!M.wave && M.next <= 0) M.wave = { t: 0 };
+    if (M.wave) {
+      M.wave.t += 1 / 60; const ok = M.wave.t > 0.45 && M.wave.t < 1.1;
+      text('❗', bx + 370, by + 150, '40px system-ui, sans-serif', ok ? '#ffeb3b' : '#fff', 'center');
+      text(ok ? 'ŞİMDİ TUTUN!' : 'Dalga geliyor...', bx + 370, by + 190, 'bold 18px system-ui, sans-serif', '#fff', 'center');
+      const hit = pressed.has('Space') || (mouse.down && !M.md);
+      if (hit) { if (ok) { M.score++; beep(800, 0.06, 'triangle', 0.04); } else { M.fails++; M.wob = 0.5; beep(200, 0.2, 'square', 0.04); } M.wave = null; M.next = 0.8 + Math.random() * 1.2; }
+      else if (M.wave && M.wave.t > 1.3) { M.fails++; M.wob = 0.5; beep(200, 0.2, 'square', 0.04); M.wave = null; M.next = 0.8 + Math.random() * 1.2; }
+    }
+    M.md = mouse.down; if (M.wob) M.wob = Math.max(0, M.wob - 1 / 60);
+    if (M.fails >= 3) { M.done = 'fall'; beep(400, 0.5, 'sine', 0.05, -300); }
+    else if (M.score >= 8) { M.done = 'win'; earn(60); happySound(); }
+  }
+  ctx.restore();
+  text(`Tutunma: ${M.score}/8 · Kayma: ${M.fails}/3`, bx + 14, by + 28, 'bold 15px system-ui, sans-serif', '#01579b');
+  text('Dalga gelince ❗ sarıyken BOŞLUK tuşuna bas ya da tıkla!', bx + 14, by + 50, lfont(13, false), '#01579b');
+  if (M.done) {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(bx + 230, by + 120, 380, 150, 16); ctx.fill();
+    text(M.done === 'win' ? '🏆 Hiç düşmedin! +60 TL' : '💦 ŞAPPP! Denize düştün! 😂', bx + 420, by + 170, 'bold 20px system-ui, sans-serif', '#fff', 'center');
+    if (M.done === 'fall') text('Can yeleğin vardı, sorun yok!', bx + 420, by + 198, lfont(13, false), '#e0f7fa', 'center');
+    uiButton(bx + 320, by + 214, 200, 40, '↩ TAMAM', () => { snapPhoto('Muz bot'); suUI.mini = null; }, { bg: '#00838f', font: 'bold 14px system-ui, sans-serif' });
+  }
+}
+function drawSnorkel(x, y) { // şnorkel: su altında canlılara tıkla, fotoğrafla; 40 sn nefes
+  const M = suUI.mini, t = (performance.now() - M.t0) / 1000, w = 832, h = 400, bx = x + 24, by = y + 60, left = Math.max(0, 40 - t);
+  ctx.save(); roundRect(bx, by, w, h, 12); ctx.clip();
+  const g = ctx.createLinearGradient(0, by, 0, by + h); g.addColorStop(0, '#29b6f6'); g.addColorStop(1, '#01476b'); ctx.fillStyle = g; ctx.fillRect(bx, by, w, h);
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.beginPath(); const sx = bx + i * 150 + Math.sin(t + i) * 30; ctx.moveTo(sx, by); ctx.lineTo(sx + 60, by); ctx.lineTo(sx + 140, by + h); ctx.lineTo(sx + 40, by + h); ctx.fill(); } // ışık huzmeleri
+  ctx.fillStyle = '#d7c49a'; ctx.beginPath(); ctx.moveTo(bx, by + h); for (let k = 0; k <= w; k += 40) ctx.lineTo(bx + k, by + h - 40 - Math.sin(k * 0.03) * 14); ctx.lineTo(bx + w, by + h); ctx.fill(); // kum
+  for (let i = 0; i < 9; i++) text(['🐚', '🌿', '🌑'][i % 3], bx + 40 + i * 95, by + h - 34, '34px system-ui, sans-serif', '#fff', 'center');
+  if (!M.done) {
+    M.next -= 1 / 60;
+    if (M.next <= 0) { M.next = 0.9 + Math.random(); const turtle = Math.random() < 0.18, f = SEA_FISH[Math.floor(Math.random() * SEA_FISH.length)], dir = Math.random() < 0.5 ? 1 : -1;
+      M.items.push({ e: turtle ? '🐢' : f[0], n: turtle ? 'caretta' : f[1], x: dir > 0 ? -40 : w + 40, y: 70 + Math.random() * (h - 170), vx: dir * (turtle ? 50 : 80 + Math.random() * 60), s: turtle ? 54 : 34 }); }
+    for (const it of M.items) { it.x += it.vx / 60; it.y += Math.sin(t * 2 + it.x * 0.02) * 0.4; }
+    M.items = M.items.filter(it => it.x > -80 && it.x < w + 80 && !it.got);
+    if (mouse.down && !M.md) for (const it of M.items) if (Math.hypot(mouse.x - (bx + it.x), mouse.y - (by + it.y)) < it.s * 0.7) {
+      it.got = true; photoFlash = 0.12; M.score++;
+      if (it.n === 'caretta') seeCaretta('Şnorkelle'); else { if (!game.fishSeen) game.fishSeen = []; if (!game.fishSeen.includes(it.n)) { game.fishSeen.push(it.n); showMsg(`📸 Yeni tür: ${it.e} ${it.n}! (${game.fishSeen.length}/${SEA_FISH.length})`); } else beep(1500, 0.04, 'square', 0.02); }
+      break;
+    }
+    M.md = mouse.down; if (left <= 0) { M.done = true; save(); }
+  }
+  for (const it of M.items) { ctx.save(); ctx.translate(bx + it.x, by + it.y); if (it.vx < 0) ctx.scale(-1, 1); text(it.e, 0, it.s * 0.35, `${it.s}px system-ui, sans-serif`, '#fff', 'center'); ctx.restore(); }
+  for (let i = 0; i < 8; i++) { const bub = (t * 40 + i * 50) % h; ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(mouse.x + Math.sin(t * 3 + i) * 6, mouse.y - 30 - bub * 0.3, 3, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 22, 0, Math.PI * 2); ctx.stroke(); // fotoğraf vizörü
+  ctx.restore();
+  text(`🤿 Nefes: ${Math.ceil(left)} sn · 📸 ${M.score}`, bx + 14, by + 28, 'bold 15px system-ui, sans-serif', '#fff');
+  text('Canlılara tıkla, fotoğrafla! 🐢 Caretta görürsen koleksiyonuna girer.', bx + 14, by + 50, lfont(13, false), '#e0f7fa');
+  if (M.done) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(bx + 260, by + 130, 320, 130, 16); ctx.fill(); text(`🤿 Yüzeye çıktın! ${M.score} fotoğraf`, bx + 420, by + 180, 'bold 18px system-ui, sans-serif', '#fff', 'center'); uiButton(bx + 320, by + 206, 200, 40, '↩ TAMAM', () => { suUI.mini = null; }, { bg: '#00838f', font: 'bold 14px system-ui, sans-serif' }); }
+}
+function glJetModel() { // jet ski: sarı-beyaz gövde, gidon
+  const grp = new THREE.Group(), y = new THREE.MeshStandardMaterial({ color: '#fdd835', metalness: 0.3, roughness: 0.3 }), w = new THREE.MeshStandardMaterial({ color: '#fafafa', roughness: 0.4 }), d = new THREE.MeshStandardMaterial({ color: '#212121', roughness: 0.5 });
+  const sh = new THREE.Shape(); sh.moveTo(-2.4, -0.8); sh.lineTo(1.2, -0.85); sh.quadraticCurveTo(2.6, -0.6, 3, 0); sh.quadraticCurveTo(2.6, 0.6, 1.2, 0.85); sh.lineTo(-2.4, 0.8); sh.lineTo(-2.4, -0.8);
+  const hg = new THREE.ExtrudeGeometry(sh, { depth: 0.8, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 3 }); hg.rotateX(Math.PI / 2);
+  const hull = new THREE.Mesh(hg, w); hull.position.y = 0.9; hull.castShadow = true; grp.add(hull);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 1.2), y); top.position.set(0, 1.05, 0); grp.add(top);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.35, 0.7), d); seat.position.set(-0.8, 1.35, 0); grp.add(seat);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 1.3), d); bar.position.set(0.7, 1.85, 0); grp.add(bar);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.7, 6), d); col.position.set(0.7, 1.5, 0); grp.add(col);
+  grp.userData = { radar: new THREE.Object3D(), wake: GL3.yacht.userData.wake.clone() }; grp.userData.wake.material = grp.userData.wake.material.clone(); grp.userData.wake.position.set(-14, 0.85, 0); grp.add(grp.userData.wake);
+  return grp;
 }
 function highwayScene(C, faces, flat) { // yol, şerit çizgileri, bariyerler, HGS gişesi
   flat(CITY_EDGE + 4, -5, HWY_END + 2, 5, '#55595e');
@@ -23239,12 +23563,9 @@ function highwayScene(C, faces, flat) { // yol, şerit çizgileri, bariyerler, H
   flat(ANT_X0, ANT_ROAD_Z + 7, ANT_X1, CITY_SEA + 1, '#f3dfb4'); // kumsal
   flat(ANT_X0 - 40, CITY_SEA, ANT_X1 + 40, CITY_SEA + 320, '#1e88e5'); // Antalya'nın denizi (gerçekçi grafikte dalgalı su çizer)
   // otoyol trafiği: iki yönde akan arabalar (sağ şerit)
-  const len = HWY_END - CITY_EDGE - 40, tt = city.t || 0;
-  for (let i = 0; i < 10; i++) {
-    const dir = i % 2 ? 1 : -1, u = ((tt * (34 + (i % 3) * 6) + i * 263) % len + len) % len, x = dir > 0 ? CITY_EDGE + 20 + u : HWY_END - 20 - u, z = dir > 0 ? 2.5 : -2.5;
-    if (Math.abs(x - C.x) > 320 || (Math.abs(x - city.x) < 7 && Math.abs(z - city.z) < 3)) continue;
-    drawVehicle(C, faces, x, z, false, i % 5 === 3 ? 'bus' : 'car', ['#e53935', '#fafafa', '#1e88e5', '#212121', '#fdd835', '#43a047', '#9e9e9e'][i % 7]);
-  }
+  for (const v of hwyCars()) { if (Math.abs(v.x - C.x) > 320) continue; drawVehicle(C, faces, v.x, v.z, false, v.bus ? 'bus' : 'car', v.col); }
+  for (const R of RADARS) if (Math.abs(R - C.x) < 320) { box(C, faces, R, -8, 0.35, 0.35, 6.5, '#9e9e9e'); box(C, faces, R, -8, 1.2, 1.6, 1, '#eceff1', 6.5); box(C, faces, R + 0.7, -7.4, 0.3, 0.5, 0.5, '#212121', 6.7); } // radar direği ve kamerası
+  for (let k = 300; k < HWY_END; k += 400) if (Math.abs(k - C.x) < 320) { box(C, faces, k, 8, 0.25, 0.25, 4, '#9e9e9e'); box(C, faces, k, 8, 0.3, 2.6, 2.6, '#ffffff', 3.8); } // hız sınırı tabelası
   flat(REST_X - 22, -24, REST_X + 22, -5, '#5f6368'); // tesisin otoparkı
   const near = (x, r = 320) => Math.abs(x - C.x) < r;
   // bariyerler, km tabelaları ve yol kenarı ağaçları: sadece kameranın yakınında
@@ -23302,7 +23623,10 @@ function highwayLabels(C) { // tabelaların yazısı (2B)
   const sign = (x, y, z, txt, col) => { const p = toCam(C, x, y, z); if (p[2] < 2 || p[2] > 160) return; const sx = VIEW_W / 2 + CITY_F * p[0] / p[2], sy = VIEW_H / 2 - CITY_F * p[1] / p[2]; ctx.font = 'bold 12px system-ui, sans-serif'; const w = ctx.measureText(txt).width + 12; ctx.fillStyle = col; roundRect(sx - w / 2, sy - 13, w, 18, 4); ctx.fill(); text(txt, sx, sy, 'bold 12px system-ui, sans-serif', '#fff', 'center'); };
   for (let k = 600; k < HWY_END; k += 500) sign(k, 7.5, -9, `ANTALYA ${((HWY_END - k) * GPS_M / 1000).toFixed(0)} km →`, '#2e7d32');
   sign(TOLL_X - 3, 9, 0, 'HGS GİŞESİ', '#2e7d32'); sign(CITY_EDGE + 30, 4, -7, '🛣️ OTOYOL → ANTALYA', '#1565c0');
-  sign(REST_X - 30, 6, -8, '⛽ DİNLENME TESİSİ 1 km', '#1565c0');
+  sign(REST_X - 30, 6, -8, '🐫 KERVANSARAY TESİSİ 1 km', '#1565c0');
+  for (let k = 300; k < HWY_END; k += 400) sign(k, 5.1, 8, `🔴 ${HWY_LIMIT}`, '#c62828');
+  for (const R of RADARS) sign(R, 8.5, -8, '📷 RADAR', '#37474f');
+  sign(560, 5, -14, '🗺️ ŞEHİRLERARASI KAVŞAK (25 şehir)', '#2e7d32');
   sign(HWY_END, 12.5, 0, '☀️ ANTALYA\'YA HOŞ GELDİNİZ', '#e65100');
 }
 // ---- HIRSIZ KOVALAMACA: çalınan arabanın peşine polis arabasıyla düş ----
@@ -23503,18 +23827,30 @@ function boardYacht() {
 }
 function leaveYacht() {
   const Y = city.yacht; if (!Y) return;
+  if (Y.bounds) { // Antalya: su sporları iskelesi
+    const H = Y.bounds.home; if (Math.hypot(Y.x - H.x, Y.z - H.z) > 45) { showMsg('⚓ İnmek için Su Sporları iskelesine (plajın doğu ucu) yanaş.'); return; }
+    city.yacht = null; city.x = H.x; city.z = CITY_SEA - 12; city.yaw = 0; showMsg(Y.kind === 'jet' ? '🚤 Jet skiden indin. Harikaydı!' : '🛥️ Tekne turu bitti. Umarız caretta görmüşsündür!'); beep(500, 0.1, 'triangle', 0.04); return;
+  }
   if (Y.z > CITY_SEA + 62 || Math.abs(Y.x) > 14) { showMsg('⚓ İnmek için iskelenin ucuna yanaş (sahile doğru gel).'); return; }
   city.yacht = null; city.x = 0; city.z = CITY_SEA + 30; city.yaw = 0;
   showMsg('⚓ İskeleye indin. Güzel bir gezintiydi!'); beep(500, 0.1, 'triangle', 0.04);
 }
 function yachtTick(dt) {
   const Y = city.yacht;
-  const turn = ((keys.has('KeyD') || keys.has('ArrowRight')) ? 1 : 0) - ((keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : 0);
-  const mv = ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
-  Y.sp = Math.max(-8, Math.min(44, Y.sp + mv * 16 * dt)); Y.sp *= 1 - 0.4 * dt; // su yavaşlatır
-  Y.yaw += turn * dt * (0.25 + Math.min(1, Math.abs(Y.sp) / 14)) * 0.9 * Math.sign(Y.sp || 1);
-  const nx = Y.x + Math.sin(Y.yaw) * Y.sp * dt, nz = Y.z - Math.cos(Y.yaw) * Y.sp * dt;
-  if (nz < CITY_SEA + 44 || nz > CITY_SEA + 330 || Math.abs(nx) > 470) { Y.sp *= -0.3; showMsg('🌊 Sığ su / açık deniz sınırı: geri dön.'); } // kıyıya ve iskeleye çarpmasın
+  let turn = ((keys.has('KeyD') || keys.has('ArrowRight')) ? 1 : 0) - ((keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : 0);
+  let mv = ((keys.has('KeyW') || keys.has('ArrowUp')) ? 1 : 0) - ((keys.has('KeyS') || keys.has('ArrowDown')) ? 1 : 0);
+  if (Y.route && (turn || mv)) { Y.route = null; showMsg('🛥️ Dümen sende! (İskeleye dönünce ⚓ İN)'); }
+  if (Y.route) { // tekne turu: kaptan koyları gezdirir
+    const [tx, tz] = Y.route[Y.ri], dx = tx - Y.x, dz = tz - Y.z, d = Math.hypot(dx, dz);
+    let da = ((Math.atan2(dx, -dz) - Y.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; turn = Math.max(-1, Math.min(1, da * 2)); mv = Y.sp < 22 ? 1 : 0;
+    if (d < 14) { Y.ri++; if (Y.ri === 2 && !Y.seen) { Y.seen = true; if (Math.random() < 0.75) seeCaretta('Tekne turunda'); else showMsg('🐬 Yunuslar zıplıyor! (Kaplumbağa bu sefer görünmedi)'); } if (Y.ri >= Y.route.length) { Y.route = null; Y.sp = 0; showMsg('🛥️ Tur bitti, iskeledeyiz. ⚓ İN!'); } }
+  }
+  const jet = Y.kind === 'jet', maxSp = jet ? 78 : 44;
+  Y.sp = Math.max(-8, Math.min(maxSp, Y.sp + mv * (jet ? 34 : 16) * dt)); Y.sp *= 1 - 0.4 * dt; // su yavaşlatır
+  Y.yaw += turn * dt * (0.25 + Math.min(1, Math.abs(Y.sp) / 14)) * (jet ? 1.5 : 0.9) * Math.sign(Y.sp || 1);
+  const nx = Y.x + Math.sin(Y.yaw) * Y.sp * dt, nz = Y.z - Math.cos(Y.yaw) * Y.sp * dt, B = Y.bounds;
+  const out = B ? (nz < B.z0 || nz > B.z1 || nx < B.x0 || nx > B.x1) : (nz < CITY_SEA + 44 || nz > CITY_SEA + 330 || Math.abs(nx) > 470);
+  if (out) { Y.sp *= -0.3; showMsg('🌊 Sığ su / açık deniz sınırı: geri dön.'); } // kıyıya ve iskeleye çarpmasın
   else { Y.x = nx; Y.z = nz; }
   Y.wake -= dt; if (Math.abs(Y.sp) > 4 && Y.wake <= 0) { Y.wake = 0.35; seaRipple(Y.x - Math.sin(Y.yaw) * 8, Y.z + Math.cos(Y.yaw) * 8, 0.12); } // arkada köpük izi
   city.x = Y.x; city.z = Y.z; city.yaw = Y.yaw; city.speed = Math.abs(Y.sp);
@@ -23778,7 +24114,8 @@ function drawCity3DCore(GLM) {
       if (pos) { glHuman(pos[0], pos[1], playerLook(1), 'player'); GLQ.playerWalk = true; }
     } else if (city.yacht) { // yatta: güvertenin arka tarafında, dalgayla birlikte iner kalkar
       const Y = city.yacht, wy = SEA_Y + seaWaveH(Y.x, Y.z, performance.now() / 1000) + 0.4, fx = Math.sin(Y.yaw), fz = -Math.cos(Y.yaw);
-      GLQ.humans.push({ x: Y.x - fx * 6.4, z: Y.z - fz * 6.4, y: wy + 2.72, look: playerLook(1), key: 'player' });
+      if (Y.kind === 'jet') GLQ.humans.push({ x: Y.x - fx * 0.7, z: Y.z - fz * 0.7, y: wy - 0.3, look: playerLook(1), key: 'player' }); // jet skide oturur
+      else GLQ.humans.push({ x: Y.x - fx * 6.4, z: Y.z - fz * 6.4, y: wy + 2.72, look: playerLook(1), key: 'player' });
     } else if (!city.riding && !city.policeCar && !city.heli && !(city.mycar && activeCar()) && !(city.togg && game.togg)) glHuman(city.x, city.z, playerLook(1), 'player');
     if (game.town.buildings.park) { const pk = cityPlace('park'); GLQ.trees.push(...[-8, 0, 8].map(o => [pk.x + o, pk.z, 1])); }
   }
@@ -32575,7 +32912,7 @@ function render() {
   if (textAsk && overlay !== 'map' && overlay !== 'city3d' && overlay !== 'worldmap' && overlay !== 'museum' && overlay !== 'timeask' && overlay !== 'friends') closeTextAsk();
   if (state === 'playing' && overlay === 'phone' && phoneUI.back === 'city3d' && world) { drawCity3D(); drawPhone(); drawMessage(); return; } // 3B şehirde telefon: arkada şehir görünür
   if (state === 'playing' && overlay === 'city3d' && world && city.photo) { drawCity3D(); drawPhotoHud(); if (!city.photoShot) drawMessage(); return; } // fotoğraf modu: sadece kamera düğmeleri
-  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawSeaHud(); drawTaxiHud(); drawBeachHud(); drawMiniMap(); drawMessage(); return; }
+  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawSeaHud(); drawTaxiHud(); drawBeachHud(); drawMiniMap(); drawTiredFx(); drawHwySpeed(); drawMessage(); return; }
   // şehirdeki binaların içi: arkada şehir görünür
   if (state === 'playing' && CITY_OVERLAYS.has(overlay) && world) { drawCity3D(); drawCityOverlay(); drawMessage(); drawSleepFade(); return; }
   if (state === 'playing' && metroRide && world) { drawMetroRide(); drawMessage(); return; }
