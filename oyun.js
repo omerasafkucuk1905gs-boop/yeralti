@@ -21492,7 +21492,9 @@ function updateCity(dt) {
       if (myCar) driveWear(activeCar(), dt); // benzin azalır, araba kirlenir
       if (toggOn) game.togg.bat = Math.max(0, game.togg.bat - 0.8 * toggDrainMul() * dt); // garajdaki batarya pili yavaşlatır
       // kışın kar küreme yoksa TOGG yavaş gider; kendi araban galeriden aldığın modelin hızında
-      const sp = (city.policeCar ? 64 : myCar ? myCarSpeed() * (snowOnRoads() ? 0.7 : 1) : toggOn ? (game.togg.bat > 0 ? 55 : 18) * (snowOnRoads() ? 0.6 : 1) : isSwimming() ? 13 : 34) * mv * dt, nx = city.x + Math.sin(city.yaw) * sp, nz = city.z - Math.cos(city.yaw) * sp;
+      // otoyolda normal hız 110 km/sa (sınırın altında); SHIFT'e basınca tam gaz (radar ceza yazar!)
+      const hwyCap = (myCar || toggOn) && city.x > CITY_EDGE + 30 && city.x < HWY_END && Math.abs(city.z) < 7 && !keys.has('ShiftLeft') && !keys.has('ShiftRight') ? 55 : 999;
+      const sp = Math.min(hwyCap, city.policeCar ? 64 : myCar ? myCarSpeed() * (snowOnRoads() ? 0.7 : 1) : toggOn ? (game.togg.bat > 0 ? 55 : 18) * (snowOnRoads() ? 0.6 : 1) : isSwimming() ? 13 : 34) * mv * dt, nx = city.x + Math.sin(city.yaw) * sp, nz = city.z - Math.cos(city.yaw) * sp;
       // arabayla yoldan çıkılmaz (yolun dışındaysan önce yola çıkabilirsin)
       const stuck = cityBlocked(city.x, city.z); // bir yere sıkıştıysan oradan çıkabilirsin (yoksa hiç kıpırdayamıyordun)
       const ok = (x, z) => stuck || (!cityBlocked(x, z) && (!drive || !onRoad(city.x, city.z) || onRoad(x, z)));
@@ -23349,6 +23351,7 @@ function drawHwySpeed() { // otoyolda: hız sınırı rozeti ve hızın (sınır
   text(`${HWY_LIMIT}`, x, y + 8, 'bold 22px system-ui, sans-serif', '#111', 'center');
   ctx.fillStyle = over ? (Math.floor(performance.now() / 300) % 2 ? '#c62828' : '#7f0000') : 'rgba(0,0,0,0.65)'; roundRect(x - 60, y + 40, 120, 30, 8); ctx.fill();
   text(`${v} km/sa`, x, y + 61, 'bold 16px system-ui, sans-serif', '#fff', 'center');
+  text(over ? 'Yavaşla! (SHIFT\'i bırak)' : 'SHIFT: hızlan', x, y + 86, 'bold 11px system-ui, sans-serif', over ? '#ff8a80' : '#e0e0e0', 'center');
 }
 function payTrafficFines() {
   const F = game.trafficFines || [], sum = F.reduce((s, f) => s + f.amt, 0); if (!sum) return;
