@@ -20190,7 +20190,7 @@ function playNote(freq, at, dur, type, vol) {
 }
 // oyunun şarkısı "Yeraltı Macerası": her yerde döngüde çalar. Dosya açılmazsa her diyarın nota müziği çalar.
 const BG_SONG_SRC = 'muzik/yeralti-macerasi.mp3';
-let bgSong = null, bgSongOk = true;
+let bgSong = null, bgSongOk = true, roadSongAudio = null;
 function ensureBgSong() {
   if (bgSong || !bgSongOk) return bgSong;
   bgSong = new Audio(BG_SONG_SRC);
@@ -20213,6 +20213,16 @@ function updateMusic() {
     return;
   }
   if (pikapAudio && !pikapAudio.paused) pikapAudio.pause();
+  // yol şarkısı: HGS'den geçip otoyola çıkınca "Yola Çık!" çalar (şehre dönünce susar)
+  const road = !quiet && city.roadSong && (overlay === 'city3d' || CITY_OVERLAYS.has(overlay) || overlay === 'phone');
+  if (road) {
+    if (!roadSongAudio) { roadSongAudio = new Audio('muzik/yola-cik.mp3'); roadSongAudio.loop = true; roadSongAudio.onerror = () => { city.roadSong = false; }; }
+    roadSongAudio.volume = Math.max(0, Math.min(1, settings.music));
+    if (roadSongAudio.paused) roadSongAudio.play().catch(() => {});
+    if (bgSong && !bgSong.paused) bgSong.pause();
+    return;
+  }
+  if (roadSongAudio && !roadSongAudio.paused) roadSongAudio.pause();
   const song = quiet ? bgSong : ensureBgSong();
   if (song) {
     if (quiet) { if (!song.paused) song.pause(); }
@@ -23246,6 +23256,8 @@ function drawTaxiHud() {
 function highwayTick(prevX) {
   const driving = (city.mycar && activeCar()) || (city.togg && game.togg) || city.policeCar;
   if (driving && Math.abs(city.z) < HW + 1 && (prevX < TOLL_X) !== (city.x < TOLL_X)) {
+    if (city.x >= TOLL_X) { city.roadSong = true; if (roadSongAudio) roadSongAudio.currentTime = 0; showMsg('🎵 Yola Çık! İyi yolculuklar!'); } // otoyola çıkış: yol şarkısı başlar
+    else city.roadSong = false; // şehre dönüş: şarkı susar
     if (game.hgsTag && (game.hgs || 0) >= TOLL_FEE) { game.hgs -= TOLL_FEE; showMsg(`🛣️ HGS: -${TOLL_FEE} TL · kalan bakiye ${game.hgs} TL. İyi yolculuklar!`); beep(1000, 0.08, 'sine', 0.04); }
     else { const fine = TOLL_FEE * 5; game.money = Math.max(0, game.money - fine); showMsg(`🚨 HGS ${game.hgsTag ? 'bakiyen yetersiz' : 'etiketin yok'}! Kaçak geçiş cezası: ${fine} TL. Benzinlikten HGS yükle.`); sadSound(); }
     save();
