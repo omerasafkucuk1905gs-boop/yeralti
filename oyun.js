@@ -23430,10 +23430,22 @@ function heliTick(dt) {
   H.vy = (k('KeyQ', 'Space') - k('KeyZ', 'ShiftLeft')) * 14;
   H.y = Math.max(0.5, Math.min(140, H.y + H.vy * dt));
   const air = H.y > 2;
-  H.yaw += (k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft')) * 1.3 * dt;
-  H.sp = air ? Math.max(-10, Math.min(48, H.sp + (k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown')) * 20 * dt)) * (1 - 0.3 * dt) : 0;
+  const manual = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(c => keys.has(c));
+  if (H.auto && manual) { H.auto = null; showMsg('🕹️ Otomatik pilot kapandı, kumanda sende.'); }
+  if (H.auto) { // otomatik pilot: yüksel, hedefe dön, tam gaz uç, varınca yavaşla
+    const A = H.auto, dx = A.x - H.x, dz = A.z - H.z, d = Math.hypot(dx, dz);
+    H.y = Math.min(140, Math.max(H.y, Math.min(60, H.y + 14 * dt)));
+    const want = Math.atan2(dx, -dz); let da = ((want - H.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; H.yaw += Math.max(-1.3 * dt, Math.min(1.3 * dt, da));
+    H.sp = d < 30 ? Math.max(0, H.sp - 40 * dt) : Math.min(90, H.sp + 25 * dt);
+    if (d < 12) { H.auto = null; H.sp = 0; showMsg(`🚁 ${A.name} üstündesin! Z ile alçal, yere inince 🛬 İN.`); happySound(); }
+  } else {
+    H.yaw += (k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft')) * 1.3 * dt;
+    H.sp = air ? Math.max(-10, Math.min(70, H.sp + (k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown')) * 20 * dt)) * (1 - 0.3 * dt) : 0;
+  }
   H.x += Math.sin(H.yaw) * H.sp * dt; H.z -= Math.cos(H.yaw) * H.sp * dt;
-  H.x = Math.max(-480, Math.min(480, H.x)); H.z = Math.max(-500, Math.min(540, H.z));
+  // uçuş alanı: şehir, otoyol boyunca doğuya ve ANTALYA (helikopterle Antalya'ya gidilir)
+  const east = H.x > 480;
+  H.x = Math.max(-480, Math.min(ANT_X1 + 200, H.x)); H.z = east ? Math.max(-150, Math.min(CITY_SEA + 300, H.z)) : Math.max(-500, Math.min(540, H.z));
   city.x = H.x; city.z = H.z; city.yaw = H.yaw; city.speed = Math.abs(H.sp);
   const T = H.tour;
   if (T && T.spots[T.i]) {
@@ -23867,7 +23879,11 @@ function drawCity3DCore(GLM) {
   const call = city.thief && !city.thief.caught; // hırsız varsa telefon yanıp söner: 155'i ara!
   uiButton(VIEW_W - 118, 158, 108, 30, '📱 TELEFON (T)', () => { openPhone(); if (call) { phoneUI.app = 'police'; phoneUI.loadT = 0; phoneUI.shownApp = 'police'; } }, { bg: call && Math.floor(performance.now() / 400) % 2 ? '#c62828' : 'rgba(0,0,0,0.65)', border: '#ce93d8', font: 'bold 11px system-ui, sans-serif' });
   if (city.chase || city.policeCar) uiButton(VIEW_W - 230, 194, 220, 34, city.policeCar ? '🚓 POLİS ARABASINDAN İN' : '🚓 POLİS ARABASINA BİN!', togglePoliceCar, { bg: city.policeCar ? '#455a64' : '#c62828', font: 'bold 13px system-ui, sans-serif' });
-  else if (city.heli) uiButton(VIEW_W - 230, 194, 220, 34, `🛬 İN (yükseklik ${Math.round(city.heli.y)})`, landHeli, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+  else if (city.heli) {
+    uiButton(VIEW_W - 230, 194, 220, 34, `🛬 İN (yükseklik ${Math.round(city.heli.y)})`, landHeli, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
+    const inAnt = city.heli.x > ANT_X0 - 100, tgt = inAnt ? { name: '3B Şehir (Belediye)', x: -20, z: -40 } : { name: 'Antalya · Konyaaltı Plajı', x: 2350, z: 200 };
+    uiButton(VIEW_W - 230, 234, 220, 34, city.heli.auto ? '🕹️ OTOMATİK PİLOT AÇIK' : inAnt ? '🏙️ ŞEHRE GERİ UÇ' : '🌴 ANTALYA\'YA UÇ', () => { city.heli.auto = city.heli.auto ? null : tgt; if (city.heli.auto) { city.heli.tour = null; showMsg(`🚁 Otomatik pilot: ${tgt.name}! (W/A/S/D ile kumandayı geri al)`); } }, { bg: city.heli.auto ? '#00838f' : '#e65100', font: 'bold 12px system-ui, sans-serif' });
+  }
   else if (ownHeli() && !city.mycar && !city.togg && !city.riding && !city.yacht) uiButton(VIEW_W - 230, 194, 220, 34, '🚁 HELİKOPTER TURU', startHeli, { bg: '#ad1457', font: 'bold 13px system-ui, sans-serif' });
   uiButton(VIEW_W - 230, 50, 220, 30, `🎥 KAMERA: ${CITY_CAMS[city.camMode || 0].name}`, () => { city.camMode = ((city.camMode || 0) + 1) % CITY_CAMS.length; showMsg(`🎥 Kamera: ${CITY_CAMS[city.camMode].name}`); beep(620, 0.04, 'triangle', 0.03); },
     { bg: 'rgba(0,0,0,0.65)', border: '#ffd54f', font: 'bold 12px system-ui, sans-serif' });
