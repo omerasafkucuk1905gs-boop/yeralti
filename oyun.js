@@ -19021,7 +19021,7 @@ function capturePhoto() {
     if (album.length > ALBUM_MAX) album.length = ALBUM_MAX;
     try { localStorage.setItem(ALBUM_KEY, JSON.stringify(album)); }
     catch (e) { album.length = Math.min(album.length, 15); localStorage.setItem(ALBUM_KEY, JSON.stringify(album)); } // yer dolarsa eski fotoğraflar silinir
-  } catch (e) { return; }
+  } catch (e) { if (location.protocol === 'file:') showMsg('📷 Fotoğraf kaydedilemedi: oyunu bilgisayardaki dosyadan açınca tarayıcı izin vermiyor. İnternet sitesinden açınca çalışır.'); return; }
   photoFlash = 0.25;
   beep(1800, 0.05, 'square', 0.03);
 }
@@ -21994,7 +21994,7 @@ function glInit() {
     scene.add(sun); scene.add(sun.target);
     scene.fog = new THREE.Fog('#dfe9f2', 140, 620);
     const grassTex = glTex(256, 256, (g, w, h) => {
-      if (PHOTO.cim) { photoFill(g, PHOTO.cim, 0, 0, w, h, w / 2, h / 2); return; } // gerçek çim fotoğrafı (tam çözünürlük)
+      if (PHOTO_GL.cim) { photoFill(g, PHOTO_GL.cim, 0, 0, w, h, w / 2, h / 2); return; } // gerçek çim fotoğrafı (tam çözünürlük)
       g.fillStyle = '#5f8f37'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 2600; i++) { const x = Math.random() * w, y = Math.random() * h, l = 3 + Math.random() * 6; g.strokeStyle = ['#6fa13f', '#4f7d2c', '#7bb04a', '#567f30'][i % 4]; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 3, y - l); g.stroke(); }
     }, 2);
@@ -22060,7 +22060,7 @@ function glBuildExtras() { // bulutlar, yıldızlar, ay, sokak lambaları, deniz
   G.moon = new THREE.Mesh(new THREE.SphereGeometry(18, 20, 12), new THREE.MeshBasicMaterial({ color: '#f4f0dc', fog: false })); S.add(G.moon);
   // asfalt dokusu (lekeler, çatlaklar): yollara ve kaldırımlara
   G.asphalt = glTex(256, 256, (g, w, h) => {
-    if (PHOTO.asfalt) { photoFill(g, photoTex('asfalt', '#e4e4e4', 1.5), 0, 0, w, h, w / 2, h / 2); return; } // gerçek asfalt fotoğrafı (rengi yolun kendi rengi olur)
+    if (PHOTO_GL.asfalt) { photoFill(g, photoTex('asfalt', '#e4e4e4', 1.5), 0, 0, w, h, w / 2, h / 2); return; } // gerçek asfalt fotoğrafı (rengi yolun kendi rengi olur)
     g.fillStyle = '#e4e4e4'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 5000; i++) { const k = Math.random(); g.fillStyle = k < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)'; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); }
     for (let i = 0; i < 10; i++) { const gr = g.createRadialGradient(Math.random() * w, Math.random() * h, 1, Math.random() * w, Math.random() * h, 30); gr.addColorStop(0, 'rgba(0,0,0,0.14)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
@@ -22128,7 +22128,7 @@ function glBuildExtras() { // bulutlar, yıldızlar, ay, sokak lambaları, deniz
   G.treeTrunk.castShadow = G.treeCrown.castShadow = true; G.treeCrown.receiveShadow = true; S.add(G.treeTrunk); S.add(G.treeCrown);
   G.treeTrunk.count = G.treeCrown.count = 0;
   onPhotosReady(() => { // ağaç gövdesi: gerçek ağaç kabuğu fotoğrafı
-    if (!PHOTO.kabuk) return;
+    if (!PHOTO_GL.kabuk) return;
     const bt = new THREE.CanvasTexture(photoTex('kabuk', null)); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.encoding = THREE.sRGBEncoding; bt.repeat.set(1, 2);
     const M = G.treeTrunk.material; M.map = bt; M.color.set('#ffffff'); M.needsUpdate = true;
   });
@@ -22147,7 +22147,7 @@ function glBuildFacades() { // bina cepheleri: tuğla, sıva (panjurlu), cam gö
   // TUĞLA
   const brickCells = cells2x2(S, S, 30, 22);
   const brick = glTex(S, S, (g, w, h) => {
-    if (PHOTO.tugla) photoFill(g, PHOTO.tugla, 0, 0, w, h, w / 4, h / 4); // gerçek tuğla duvar fotoğrafı (bir tekrar ≈ 1,5 m)
+    if (PHOTO_GL.tugla) photoFill(g, PHOTO_GL.tugla, 0, 0, w, h, w / 4, h / 4); // gerçek tuğla duvar fotoğrafı (bir tekrar ≈ 1,5 m)
     else {
     g.fillStyle = '#a65a3f'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 8) for (let x = -((y / 8) % 2) * 9; x < w; x += 18) { g.fillStyle = ['#b0623f', '#9b4f36', '#a85b40', '#8f4a33'][(x * 7 + y * 3 & 0xff) % 4]; g.fillRect(x + 1, y + 1, 16, 6); }
@@ -22159,7 +22159,7 @@ function glBuildFacades() { // bina cepheleri: tuğla, sıva (panjurlu), cam gö
   // SIVA + PANJUR (evler)
   const plCells = cells2x2(S, S, 36, 24);
   const plaster = glTex(S, S, (g, w, h) => {
-    if (PHOTO.siva) photoFill(g, photoTex('siva', '#f2e6cf', 1.6), 0, 0, w, h, w / 2, h / 2); // gerçek sıva fotoğrafı
+    if (PHOTO_GL.siva) photoFill(g, photoTex('siva', '#f2e6cf', 1.6), 0, 0, w, h, w / 2, h / 2); // gerçek sıva fotoğrafı
     else { g.fillStyle = '#f2e6cf'; g.fillRect(0, 0, w, h); noise(g, w, h, 1500, 0.05); }
     plCells.forEach(([x, y, ww, hh]) => {
       g.fillStyle = '#fbf7ef'; g.fillRect(x - 5, y - 5, ww + 10, hh + 14); glassWin(g, x, y, ww, hh);
@@ -22178,13 +22178,13 @@ function glBuildFacades() { // bina cepheleri: tuğla, sıva (panjurlu), cam gö
   const glassLit = glTex(S, S, (g, w, h) => lit(g, w, h, glCells));
   GL3.styles = { brick: [brick, brickLit], plaster: [plaster, plasterLit], glass: [glass, glassLit] };
   GL3.tileTex = glTex(128, 128, (g, w, h) => { // kiremit
-    if (PHOTO.kiremit) { photoFill(g, PHOTO.kiremit, 0, 0, w, h, w, h); return; } // gerçek kiremit fotoğrafı
+    if (PHOTO_GL.kiremit) { photoFill(g, PHOTO_GL.kiremit, 0, 0, w, h, w, h); return; } // gerçek kiremit fotoğrafı
     g.fillStyle = '#9c3b26'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 16) for (let x = -((y / 16) % 2) * 8; x < w; x += 16) { const gr = g.createLinearGradient(0, y, 0, y + 16); gr.addColorStop(0, '#c4573a'); gr.addColorStop(1, '#8a3320'); g.fillStyle = gr; g.beginPath(); g.ellipse(x + 8, y + 8, 7.5, 9, 0, 0, Math.PI); g.fill(); }
   });
   const wall = (g, w, h, lit) => {
     g.fillStyle = lit ? '#000' : '#f3efe8'; g.fillRect(0, 0, w, h);
-    if (!lit && PHOTO.beton) photoFill(g, photoTex('beton', '#f3efe8', 1.4), 0, 0, w, h, w / 2, h / 2); // gerçek beton cephe
+    if (!lit && PHOTO_GL.beton) photoFill(g, photoTex('beton', '#f3efe8', 1.4), 0, 0, w, h, w / 2, h / 2); // gerçek beton cephe
     else if (!lit) for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.04})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
     for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) {
       const x = c * w / 2 + 14, y = r * h / 2 + 16, ww = w / 2 - 28, hh = h / 2 - 34;
@@ -22199,7 +22199,7 @@ function glBuildFacades() { // bina cepheleri: tuğla, sıva (panjurlu), cam gö
   };
   GL3.facade = glTex(256, 256, (g, w, h) => wall(g, w, h, false), 2);
   GL3.facadeLit = glTex(256, 256, (g, w, h) => wall(g, w, h, true));
-  GL3.roofTex = glTex(128, 128, (g, w, h) => { if (PHOTO.beton) { photoFill(g, photoTex('beton', '#8a8f96', 1.5), 0, 0, w, h, w, h); return; } g.fillStyle = '#8a8f96'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } });
+  GL3.roofTex = glTex(128, 128, (g, w, h) => { if (PHOTO_GL.beton) { photoFill(g, photoTex('beton', '#8a8f96', 1.5), 0, 0, w, h, w, h); return; } g.fillStyle = '#8a8f96'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } });
 }
 function glPlaceMesh(p) { // bir binanın modeli (bir kez yapılır)
   let M = GL3.places.get(p.id);
@@ -22320,7 +22320,7 @@ function glBuildGrass() { // gerçekçi çim: kavisli, sivrilen yapraklar; dibi 
   mesh.receiveShadow = true; mesh.setColorAt(0, new THREE.Color('#6fa93f')); GL3.scene.add(mesh); GL3.grass = mesh;
   // zemin dokusu: farklı yeşil tonları, toprak lekeleri, kısa çimler
   GL3.grassTex.repeat.set(837, 186);
-  if (PHOTO.cim) return; // gerçek çim fotoğrafı yüklendiyse o kalır
+  if (PHOTO_GL.cim) return; // gerçek çim fotoğrafı yüklendiyse o kalır
   const t = GL3.grassTex.image.getContext('2d'), w = 256;
   t.setTransform(GL3.grassTex.image.width / w, 0, 0, GL3.grassTex.image.width / w, 0, 0);
   t.fillStyle = '#4c9a2c'; t.fillRect(0, 0, w, w); // canlı yeşil
@@ -29554,13 +29554,19 @@ function itemIcon(key, x, y, s = 7) {
 // doku/*.jpg: gerçek fotoğraflardan yapılmış, kenarları birleşen dokular (ambientCG, CC0). Toprak, kaya, çim, tuğla...
 // Yüklenemezse (internet yok vb.) oyun eski çizimle devam eder: hiçbir şey bozulmaz.
 const PHOTO_KEYS = ['cim', 'asfalt', 'tugla', 'siva', 'beton', 'kiremit', 'kabuk', 'toprak', 'kaya', 'derin', 'kum', 'cakil', 'tahta', 'kar'];
-const PHOTO = {}, photoCache = new Map(), photoWaiters = [];
+const PHOTO = {}, PHOTO_GL = {}, photoCache = new Map(), photoWaiters = [];
+// her fotoğrafın ortalama parlaklığı (önceden ölçüldü): renk verirken piksel okumaya gerek kalmasın diye.
+// Oyun dosyadan (file://) açılınca tarayıcı piksel okumayı yasaklar; bu yüzden hiçbir yerde getImageData kullanılmaz.
+const PHOTO_MEAN = { asfalt: 0.472, beton: 0.723, cakil: 0.538, cim: 0.385, derin: 0.328, kabuk: 0.478, kar: 0.922, kaya: 0.444, kiremit: 0.318, kum: 0.627, siva: 0.831, tahta: 0.258, toprak: 0.265, tugla: 0.606 };
 let photoDone = 0, photoReady = false;
+function photoSafeForGL(im) { // 3B (WebGL) doku olabilir mi? Dosyadan açılınca olamaz: o zaman şehir eski dokularla çizilir
+  try { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 1, 1); g.getImageData(0, 0, 1, 1); return true; } catch (e) { return false; }
+}
 function onPhotosReady(fn) { if (photoReady) { try { fn(); } catch (e) { console.warn(e); } } else photoWaiters.push(fn); }
 PHOTO_KEYS.forEach(k => {
   const im = new Image();
   const fin = ok => {
-    if (ok) PHOTO[k] = im;
+    if (ok) { PHOTO[k] = im; if (photoSafeForGL(im)) PHOTO_GL[k] = im; }
     if (++photoDone < PHOTO_KEYS.length) return;
     photoReady = true; photoCache.clear(); blockTexCache.clear(); tileIconCache.clear(); d3Colors.clear(); // eski (fotoğrafsız) çizimler unutulsun
     photoWaiters.splice(0).forEach(fn => { try { fn(); } catch (e) { console.warn('doku yenilenemedi', e); } });
@@ -29574,18 +29580,21 @@ function photoTex(k, tint, contrast = 1) {
   const im = PHOTO[k]; if (!im) return null;
   const key = `${k}|${tint || ''}|${contrast}`; let cv = photoCache.get(key); if (cv) return cv;
   const S = 256; cv = document.createElement('canvas'); cv.width = cv.height = S;
-  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S);
+  const g = cv.getContext('2d');
   if (tint && HEX6.test(tint)) {
-    const n = parseInt(tint.slice(1), 16), tr = n >> 16, tg = (n >> 8) & 255, tb = n & 255;
-    const id = g.getImageData(0, 0, S, S), d = id.data; let sum = 0;
-    for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
-    const mean = sum / (d.length / 4) || 1;
-    for (let i = 0; i < d.length; i += 4) {
-      const l = Math.max(0.25, 1 + ((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / mean - 1) * contrast);
-      d[i] = Math.min(255, tr * l); d[i + 1] = Math.min(255, tg * l); d[i + 2] = Math.min(255, tb * l);
-    }
-    g.putImageData(id, 0, 0);
-  }
+    // 1) fotoğrafı griye çevir ve ortalamasını ortaya (%50) çek  2) rengi (tint) boya  3) gri fotoğrafı "overlay" ile üstüne koy:
+    // ortalama gri rengi değiştirmez, açık yerler açar, koyu yerler koyulaşır → rengi oyunun, dokusu gerçek fotoğrafın
+    const gr = document.createElement('canvas'); gr.width = gr.height = S; const q = gr.getContext('2d');
+    q.drawImage(im, 0, 0, S, S);
+    q.globalCompositeOperation = 'saturation'; q.fillStyle = '#808080'; q.fillRect(0, 0, S, S); // renksiz
+    const m = PHOTO_MEAN[k] || 0.5;
+    if (m < 0.5) { const s = Math.round((1 - 0.5 / (1 - m)) * 255); q.globalCompositeOperation = 'screen'; q.fillStyle = `rgb(${s},${s},${s})`; q.fillRect(0, 0, S, S); }
+    else if (m > 0.5) { const s = Math.round(0.5 / m * 255); q.globalCompositeOperation = 'multiply'; q.fillStyle = `rgb(${s},${s},${s})`; q.fillRect(0, 0, S, S); }
+    g.fillStyle = tint; g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = 'overlay'; g.globalAlpha = Math.min(1, 0.8 * contrast); g.drawImage(gr, 0, 0);
+    if (contrast > 1.25) { g.globalAlpha = Math.min(1, contrast - 1); g.drawImage(gr, 0, 0); } // düz görünen dokularda ayrıntı daha belirgin
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  } else g.drawImage(im, 0, 0, S, S);
   photoCache.set(key, cv); return cv;
 }
 // bir bloğu fotoğraftan çiz: dünyadaki yerine göre dokunun ilgili parçası alınır, yan yana bloklar kesintisiz birleşir
@@ -29639,7 +29648,7 @@ function blockTex(base, dark, v) {
   return cv;
 }
 function block(x, y, base, dark, h) {
-  if (photoReady && HEX6.test(base)) { const cv = photoTex(photoKindOf(base), base, 1.1); if (cv) { // gerçek toprak / kaya fotoğrafı
+  if (photoReady && HEX6.test(base)) { let cv = null; try { const kind = photoKindOf(base); cv = photoTex(kind, base, kind === 'toprak' || kind === 'kum' ? 1.8 : 1.1); } catch (e) { cv = null; } if (cv) { // gerçek toprak / kaya fotoğrafı
     photoPiece(cv, x, y); ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(x, y + TILE - 1, TILE, 1); ctx.fillRect(x + TILE - 1, y, 1, TILE - 1); return; } } // ince çizgi: bloklar seçilebilsin
   if (HEX6.test(base) && HEX6.test(dark)) { ctx.drawImage(blockTex(base, dark, h % 6), x, y, TILE, TILE); return; }
   ctx.fillStyle = base;
@@ -30481,9 +30490,11 @@ function d3TileColor(t, c, r) {
   const main = ctx;
   d3Ctx.setTransform(1, 0, 0, 1, 0, 0);
   d3Ctx.clearRect(0, 0, TILE, TILE);
-  ctx = d3Ctx;
-  try { drawTile(t, 0, 0, c, r); } catch (e) { /* ölçülemezse düz kalır */ } finally { ctx = main; }
-  const px = d3Ctx.getImageData(0, 0, TILE, TILE).data;
+  ctx = d3Ctx; const pr = photoReady; photoReady = false; // ölçüm fotoğrafsız çizimle yapılır: dosyadan açılınca fotoğraflı tuval okunamaz
+  try { drawTile(t, 0, 0, c, r); } catch (e) { /* ölçülemezse düz kalır */ } finally { ctx = main; photoReady = pr; }
+  let px;
+  try { px = d3Ctx.getImageData(0, 0, TILE, TILE).data; }
+  catch (e) { const b = HEX6.test(tileColor(t, r)) ? tileColor(t, r) : '#8d6e63'; v = { top: shade(b, 1.05), side: shade(b, 0.72), bottom: shade(b, 0.5), line: shade(b, 0.42) }; d3Colors.set(key, v); return v; } // okunamazsa bloğun kendi rengi
   const sum = (y0, y1) => {
     let R = 0, G = 0, Bl = 0, A = 0;
     for (let y = y0; y < y1; y++) for (let x = 0; x < TILE; x++) {
