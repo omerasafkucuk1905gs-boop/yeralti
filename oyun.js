@@ -1563,7 +1563,7 @@ function newGame() {
   dinos = [];
   scopeOn = false;
   pendingPhoto = null;
-  showMsg('Sana bir TABLET verildi! T ile aç. Ok tuşlarıyla kaz.');
+  showMsg(typeof k3Active === 'function' && K3.ok !== false ? '⛏ Madene hoş geldin! Ekrana tıkla, fareyle bak, sol tıkla kaz. Sandıkları bul!' : 'Sana bir TABLET verildi! T ile aç. Ok tuşlarıyla kaz.');
 }
 
 // ===================== Dünya üretimi =====================
@@ -29016,12 +29016,14 @@ function update(dt) {
   if (launchT > 0) { updateLaunch(dt); return; }
   if (metroRide) { mouse.down = false; updateMetroRide(dt); return; }
   if (fastRide) { mouse.down = false; updateFastRide(dt); return; }
-  if (!game.rehber && !overlay && !player.riding) guideStart(); // ilk açılış: hoş geldin ekranı
+  const in3d = typeof k3Active === 'function' && k3Active(); // YERALTI 2: 3B maden
+  if (!game.rehber && !overlay && !player.riding && !in3d) guideStart(); // ilk açılış: hoş geldin ekranı (eski 2B dünyanın rehberi)
   if (guideCardUpdate()) return;                                 // tanıtım kartı okunana kadar oyun bekler
   if (overlay === 'city3d') { mouse.down = false; updateCity(dt); return; }
   if (!game.league.team && !player.riding && overlay !== 'wish' && overlay !== 'welcome' && overlay !== 'guide' && (!guideHoldsTeam() || overlay === 'league')) overlay = 'pickteam'; // takım seçme sırası rehberde gelir
   if (game.wish && overlay !== 'wish' && !player.riding) overlay = 'wish'; // seçilmemiş dilek geri gelir
-  if (overlay) { mouse.down = false; updateOverlay(); return; }
+  if (overlay) { mouse.down = false; if (document.pointerLockElement) document.exitPointerLock(); updateOverlay(); return; }
+  if (in3d) { k3Update(dt); return; } // 3B madende yürü, kaz, sandık aç
   if (player.inRocket !== null) {
     // rokette: sadece harita (L), in (E) ve menüler
     seatInRocket();
@@ -29572,7 +29574,7 @@ PHOTO_KEYS.forEach(k => {
     photoWaiters.splice(0).forEach(fn => { try { fn(); } catch (e) { console.warn('doku yenilenemedi', e); } });
   };
   im.onload = () => fin(im.naturalWidth > 0); im.onerror = () => fin(false);
-  im.src = `doku/${k}.jpg`;
+  im.src = (window.DOKU_DATA && DOKU_DATA[k]) || `doku/${k}.jpg`; // gömülü hâli varsa o (dosyadan açınca da 3B'de çalışır)
 });
 // fotoğrafın 256x256'lık hâli: tint verilirse fotoğrafın sadece ışık-gölge ayrıntısı alınır, rengi tint olur
 // (oyunun renkleri korunur: kırmızı kaya kırmızı, mor taş mor kalır ama gerçek kaya dokusunda)
@@ -33277,6 +33279,15 @@ function render() {
     drawMessage();
     return;
   }
+  if (typeof k3Active === 'function' && k3Active()) { // YERALTI 2: dünya artık birinci şahıs 3B maden (kazi3d.js)
+    k3Render(); ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+    if (state === 'playing' && !overlay) k3Hud();
+    if (pendingPhoto && sleepT <= 0) capturePhoto();
+    drawPanels(); drawMessage(); drawSleepFade();
+    if (state === 'menu') { drawOverlay('YERALTI 2', menuLines()); drawMenuButtons(); drawInviteBanner(); }
+    if (state === 'paused') drawOverlay('DURAKLATILDI', ['Devam etmek için P veya ESC']);
+    return;
+  }
   updateCamera();
   if (scopeOn) { const o = scopeOffset(); cam.x += o.x; cam.y += o.y; } // dürbünle uzağa bak
   drawBackground();
@@ -33374,6 +33385,15 @@ function render() {
     if (!overlay && !droneFly) drawHint();
     if (!overlay) drawDroneHud();
   }
+  drawPanels();
+  drawMessage();
+  drawSleepFade();
+  if (state === 'menu') { drawOverlay('YERALTI 2', menuLines()); drawMenuButtons(); drawInviteBanner(); }
+  if (state === 'paused') drawOverlay('DURAKLATILDI', ['Devam etmek için P veya ESC']);
+}
+
+// oyunun pencereleri (telefon, market, çanta, menüler...): hem eski dünyada hem 3B madende aynı
+function drawPanels() {
   if (state === 'playing') {
     if (overlay === 'smith') drawShop();
     else if (overlay === 'achievements') drawAchievements();
@@ -33427,10 +33447,6 @@ function render() {
     else if (overlay === 'welcome') drawWelcome();
     else if (overlay === 'guide') drawGuidePanel();
   }
-  drawMessage();
-  drawSleepFade();
-  if (state === 'menu') { drawOverlay('YERALTI 2', menuLines()); drawMenuButtons(); drawInviteBanner(); }
-  if (state === 'paused') drawOverlay('DURAKLATILDI', ['Devam etmek için P veya ESC']);
 }
 
 function menuLines() {
