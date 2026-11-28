@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>YERALTI - Derinlere Kaz</title>
-  <meta name="description" content="YERALTI: derinlere kaz, cevher bul, boyutlara git, bossları yen! Tarayıcıda ve telefonda ücretsiz oynanan 3B kazı oyunu.">
-  <meta name="keywords" content="yeraltı, yeralti, derinlere kaz, kazı oyunu, maden oyunu, tarayıcı oyunu, ücretsiz oyun">
+  <title>YERALTI 2 - Derinlere Kaz</title>
+  <meta name="description" content="YERALTI 2: derinlere kaz, cevher bul, boyutlara git, bossları yen, şehre ve otoyola çık! Tarayıcıda ve telefonda ücretsiz oynanan 3B oyun.">
+  <meta name="keywords" content="yeraltı 2, yeralti 2, yeraltı, derinlere kaz, kazı oyunu, maden oyunu, tarayıcı oyunu, ücretsiz oyun">
+  <link rel="preload" as="image" href="giris/magara.jpg">
   <style>
     html, body { margin: 0; height: 100%; background: #111; display: grid; place-items: center; overflow: hidden; }
     /* telefonda adres çubuğu ekranın bir kısmını kaplar: oyun gerçekten görünen alana (dvh) sığdırılır */
@@ -22,9 +23,76 @@
       -webkit-user-select: none; user-select: none;
     }
     html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+
+    /* ---- YERALTI 2 giriş ekranı (gerçek fotoğraflar) ---- */
+    #giris { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #000; color: #fff;
+      font-family: system-ui, "Segoe UI", Roboto, sans-serif; transition: opacity .8s ease; }
+    #giris.bitti { opacity: 0; pointer-events: none; }
+    #giris .foto { position: absolute; inset: -4%; background: center / cover no-repeat; opacity: 0;
+      transition: opacity 2.2s ease; animation: yaklas 16s ease-in-out infinite alternate; }
+    #giris .foto.acik { opacity: 1; }
+    @keyframes yaklas { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
+    #giris .karart { position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.05) 0%, rgba(0,0,0,.55) 65%, rgba(0,0,0,.9) 100%),
+                  linear-gradient(to top, rgba(0,0,0,.85) 0%, rgba(0,0,0,0) 45%); }
+    #giris .icerik { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; text-align: center; padding: 16px; gap: clamp(10px, 2.2vh, 22px); }
+    #giris h1 { margin: 0; line-height: .9; font-weight: 900; letter-spacing: .06em;
+      font-size: clamp(36px, min(13vw, 22vh), 170px); text-shadow: 0 6px 30px rgba(0,0,0,.8);
+      opacity: 0; transform: translateY(18px); animation: belir 1.2s .3s ease forwards; }
+    #giris h1 span { color: #ffb300; text-shadow: 0 0 22px rgba(255,160,0,.85), 0 0 60px rgba(255,120,0,.55); }
+    #giris p { margin: 0; font-size: clamp(15px, 2.4vw, 24px); color: #ffe0b2; text-shadow: 0 2px 10px #000;
+      opacity: 0; animation: belir 1s 1s ease forwards; }
+    #giris button { margin-top: 8px; border: 0; cursor: pointer; border-radius: 999px; padding: 14px 46px;
+      font: 800 clamp(18px, 2.6vw, 26px) system-ui, sans-serif; letter-spacing: .08em; color: #2b1600;
+      background: linear-gradient(#ffd54f, #ff9800); box-shadow: 0 8px 28px rgba(255,152,0,.45), inset 0 -3px 0 rgba(0,0,0,.18);
+      opacity: 0; animation: belir 1s 1.5s ease forwards, nabiz 2s 2.5s ease-in-out infinite; }
+    #giris button:hover { filter: brightness(1.08); }
+    #giris button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+    #giris .ipucu { font-size: 13px; color: rgba(255,255,255,.65); opacity: 0; animation: belir 1s 2s ease forwards; }
+    #giris .kaynak { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; padding: 0 16px;
+      font-size: 11px; color: rgba(255,255,255,.55); text-shadow: 0 1px 3px #000; }
+    #giris .kaynak a { color: inherit; }
+    @keyframes belir { to { opacity: 1; transform: none; } }
+    @keyframes nabiz { 50% { transform: scale(1.05); } }
+    @media (prefers-reduced-motion: reduce) { #giris * { animation: none !important; opacity: 1 !important; transform: none !important; } }
   </style>
 </head>
 <body>
+  <!-- YERALTI 2 giriş ekranı: gerçek yeraltı fotoğrafları yavaşça değişir, OYNA'ya basınca oyun başlar -->
+  <div id="giris" role="dialog" aria-label="YERALTI 2 giriş ekranı">
+    <div class="foto acik" style="background-image:url('giris/magara.jpg')"></div>
+    <div class="foto" style="background-image:url('giris/tunel.jpg')"></div>
+    <div class="foto" style="background-image:url('giris/tren.jpg')"></div>
+    <div class="karart"></div>
+    <div class="icerik">
+      <h1>YERALTI <span>2</span></h1>
+      <p>Derinlere kaz · Şehre çık · Yola düş</p>
+      <button id="oyna" type="button">▶ OYNA</button>
+      <div class="ipucu">Enter veya boşluk tuşuyla da başlar</div>
+    </div>
+    <div class="kaynak">Fotoğraflar (Wikimedia Commons):
+      <a href="https://commons.wikimedia.org/wiki/File:Postojna_cave_2008-02-01_interior_04.jpg" target="_blank" rel="noopener">Postojna Mağarası – Szilas (CC0)</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Mine_tunnel_(Orphan_Girl_Mine,_Butte,_Montana,_USA)_2.jpg" target="_blank" rel="noopener">Maden tüneli – James St. John (CC BY 2.0)</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Old_mine_train_in_Sulitjelma_show_mines.jpg" target="_blank" rel="noopener">Maden treni – Frankemann (CC BY-SA 4.0)</a>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const g = document.getElementById('giris'), fotolar = g.querySelectorAll('.foto'); let i = 0, bitti = false;
+      const degistir = setInterval(() => { fotolar[i].classList.remove('acik'); i = (i + 1) % fotolar.length; fotolar[i].classList.add('acik'); }, 6000);
+      function basla() {
+        if (bitti) return; bitti = true; clearInterval(degistir);
+        g.classList.add('bitti'); setTimeout(() => g.remove(), 900);
+        try { if (typeof ensureAudio === 'function') ensureAudio(); } catch (e) { } // ses bu tıklamayla açılabilir
+        const kutu = document.querySelector('body > input'); if (kutu) kutu.focus(); // isim kutusu açıksa hemen yazılabilsin
+      }
+      document.getElementById('oyna').addEventListener('click', basla);
+      // giriş açıkken tuşlar oyuna gitmesin; Enter / boşluk oyunu başlatır
+      addEventListener('keydown', e => { if (bitti) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'Enter' || e.key === ' ') basla(); }, true); // arkadaki isim kutusuna da harf gitmesin
+      document.getElementById('oyna').focus();
+    })();
+  </script>
   <canvas id="game"></canvas>
   <script>
     // oyun, ekranın gerçekten görünen kısmına sığdırılır (telefonda adres çubuğu ve ekran dönünce de)

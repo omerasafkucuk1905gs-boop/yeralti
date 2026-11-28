@@ -2854,7 +2854,7 @@ function drawSetup() {
   ctx.fillStyle = '#5d4037'; ctx.fillRect(0, 430, VIEW_W, 110); // yer ve maden
   ctx.fillStyle = '#4caf50'; ctx.fillRect(0, 422, VIEW_W, 10);
   for (let i = 0; i < 30; i++) { const h = hash(i, 55); ctx.fillStyle = ['#2ecc71', '#f1c40f', '#5dade2'][i % 3]; ctx.fillRect(h % VIEW_W, 450 + (h >> 10) % 80, 8, 8); }
-  text('DERİNLERE KAZ', VIEW_W / 2, 100, 'bold 52px system-ui, sans-serif', '#ffd54f', 'center');
+  text('YERALTI 2', VIEW_W / 2, 100, 'bold 52px system-ui, sans-serif', '#ffd54f', 'center');
   if (setupStep === 'name') {
     text('İSMİNİZİ NE KOYMAK İSTERSİNİZ?', VIEW_W / 2, 200, 'bold 26px system-ui, sans-serif', '#fff', 'center');
     text('Arkadaşların seni bu isimle bulur ve davet eder.', VIEW_W / 2, 226, '14px system-ui, sans-serif', '#c5cae9', 'center');
@@ -19072,13 +19072,17 @@ function askText(placeholder, cb, x = 280, y = 160, w = 400) {
   el.type = 'text';
   el.maxLength = 80;
   el.placeholder = placeholder;
-  const rect = canvas.getBoundingClientRect();
-  const kx = rect.width / VIEW_W, ky = rect.height / VIEW_H;
   Object.assign(el.style, {
-    position: 'fixed', left: `${rect.left + x * kx}px`, top: `${rect.top + y * ky}px`, width: `${w * kx}px`, height: `${32 * ky}px`,
-    fontSize: `${Math.max(12, Math.round(15 * ky))}px`, zIndex: '10', borderRadius: '8px', border: '3px solid #ffd54f',
+    position: 'fixed', zIndex: '10', borderRadius: '8px', border: '3px solid #ffd54f',
     padding: '0 10px', background: '#fffde7', color: '#3e2723', boxSizing: 'border-box', outline: 'none',
   });
+  const place = () => { // oyun alanı büyüyüp küçülünce (tam ekran, telefon dönünce) kutu da yerinde kalsın
+    const rect = canvas.getBoundingClientRect(), kx = rect.width / VIEW_W, ky = rect.height / VIEW_H;
+    Object.assign(el.style, { left: `${rect.left + x * kx}px`, top: `${rect.top + y * ky}px`, width: `${w * kx}px`, height: `${32 * ky}px`, fontSize: `${Math.max(12, Math.round(15 * ky))}px` });
+  };
+  place();
+  const ro = window.ResizeObserver ? new ResizeObserver(place) : null; if (ro) ro.observe(canvas);
+  addEventListener('resize', place); el._unplace = () => { if (ro) ro.disconnect(); removeEventListener('resize', place); };
   // oyun tuşları yazarken çalışmasın
   el.addEventListener('keydown', e => {
     e.stopPropagation();
@@ -19097,6 +19101,7 @@ function submitTextAsk(value) {
 }
 function closeTextAsk() {
   if (!textAsk) return;
+  if (textAsk.el._unplace) textAsk.el._unplace();
   textAsk.el.remove();
   textAsk = null;
   keys.clear();
@@ -33166,7 +33171,7 @@ function render() {
   if (!world) {
     dim = 'over';
     drawBackground();
-    drawOverlay('DERİNLERE KAZ', menuLines());
+    drawOverlay('YERALTI 2', menuLines());
     if (state === 'menu') { drawMenuButtons(); drawInviteBanner(); } // ilk açılışta da BAŞLA düğmesi görünsün
     drawMessage();
     return;
@@ -33323,7 +33328,7 @@ function render() {
   }
   drawMessage();
   drawSleepFade();
-  if (state === 'menu') { drawOverlay('DERİNLERE KAZ', menuLines()); drawMenuButtons(); drawInviteBanner(); }
+  if (state === 'menu') { drawOverlay('YERALTI 2', menuLines()); drawMenuButtons(); drawInviteBanner(); }
   if (state === 'paused') drawOverlay('DURAKLATILDI', ['Devam etmek için P veya ESC']);
 }
 
