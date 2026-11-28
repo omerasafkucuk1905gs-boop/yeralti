@@ -22357,15 +22357,15 @@ function glCarModel(kind) { // yuvarlak hatlı araba
     grp.add(bar); grp.userData.siren = [red, blue];
   }
   // sürücü kapısı (sol taraf, -z): biniş / inişte açılır
-  const door = new THREE.Group(); door.position.set(L * 0.2, 0, -wid / 2 - 0.22);
-  const dp = new THREE.Mesh(new THREE.BoxGeometry(big ? 1.4 : 1.9, hb - 0.4, 0.12), paint); dp.position.set(big ? -0.7 : -0.95, (hb + 0.45) / 2 + 0.1, 0); dp.castShadow = true; door.add(dp);
-  if (!big) { const dw = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.08), glass); dw.position.set(-0.85, hb + 0.75, 0.04); door.add(dw); }
+  const door = new THREE.Group(); door.position.set(L * 0.2, 0, -wid / 2 - 0.03); // gövdeye yaslı (dışarı taşmaz)
+  const dp = new THREE.Mesh(new THREE.BoxGeometry(big ? 1.4 : 1.9, hb - 0.4, 0.08), paint); dp.position.set(big ? -0.7 : -0.95, (hb + 0.45) / 2 + 0.1, 0); dp.castShadow = true; door.add(dp);
+  let dw = null; if (!big) { dw = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.06), glass); dw.position.set(-0.85, hb + 0.75, 0.04); dw.visible = false; door.add(dw); } // kapı camı: sadece kapı açılınca görünür (kapalıyken kabinin camı var)
   grp.add(door);
   // gece far ışığı (yolda aydınlık)
   if (!GL3.beamTex) GL3.beamTex = glTex(128, 128, (g) => { const gr = g.createRadialGradient(20, 64, 4, 40, 64, 110); gr.addColorStop(0, 'rgba(255,245,210,0.95)'); gr.addColorStop(1, 'rgba(255,245,210,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: GL3.beamTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   beam.position.set(L + 4.3, 0.1, 0); grp.add(beam);
-  grp.userData = { paint, door, head, tail, beam, siren: grp.userData.siren };
+  grp.userData = { paint, door, doorWin: dw, head, tail, beam, siren: grp.userData.siren };
   return grp;
 }
 function glMuscleModel() { // OYUNCU: kaslı adam — geniş göğüs ve omuz, pazılar, kalın boyun ve bacaklar, kolsuz atlet
@@ -22625,7 +22625,7 @@ function glRender() {
       if (gy > 0.01) { const fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y), L = 2.4, hf0 = icRampY(c.x + fx * L, c.z + fz * L), hb0 = icRampY(c.x - fx * L, c.z - fz * L); const hf = hf0 > 0 ? hf0 : gy, hb = hb0 > 0 ? hb0 : gy; tp = Math.atan2(hf - hb, 2 * L); }
       if (u.slotKey !== (c.id || key + k)) { u.slotKey = c.id || key + k; u.pitch = tp; } // havuzdaki model başka arabaya geçti: eğimi taşıma
       u.pitch = (u.pitch || 0) + (tp - (u.pitch || 0)) * 0.15; o.rotation.z = u.pitch;
-    } u.door.rotation.y = -(c.door || 0); // açık kapı (biniş / iniş)
+    } u.door.rotation.y = -(c.door || 0); if (u.doorWin) u.doorWin.visible = (c.door || 0) > 0.03; // açık kapı (biniş / iniş)
     u.head.emissiveIntensity = 0.5 + nf * 3; u.tail.emissiveIntensity = 0.4 + nf * 2; u.beam.material.opacity = nf * 0.7; // gece farlar yanar
     if (u.siren) { const on = Math.floor(tt * 4) % 2; u.siren[0].emissiveIntensity = on ? 3 : 0.2; u.siren[1].emissiveIntensity = on ? 0.2 : 3; } // çakar lamba
   }
