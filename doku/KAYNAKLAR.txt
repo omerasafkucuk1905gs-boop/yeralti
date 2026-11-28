@@ -1,0 +1,17 @@
+﻿YERALTI 2 - gerçek fotoğraf dokuları
+Hepsi ambientCG.com'dan, CC0 lisanslı (kamu malı, serbestçe kullanılabilir). 512x512'e küçültüldü.
+
+cim.jpg      ambientCG Grass004  https://ambientcg.com/view?id=Grass004
+asfalt.jpg   ambientCG Asphalt031  https://ambientcg.com/view?id=Asphalt031
+tugla.jpg    ambientCG Bricks105  https://ambientcg.com/view?id=Bricks105
+siva.jpg     ambientCG Plaster001  https://ambientcg.com/view?id=Plaster001
+beton.jpg    ambientCG Concrete034  https://ambientcg.com/view?id=Concrete034
+kiremit.jpg  ambientCG RoofingTiles006  https://ambientcg.com/view?id=RoofingTiles006
+kabuk.jpg    ambientCG Bark012  https://ambientcg.com/view?id=Bark012
+toprak.jpg   ambientCG Ground048  https://ambientcg.com/view?id=Ground048
+kaya.jpg     ambientCG Rock051  https://ambientcg.com/view?id=Rock051
+derin.jpg    ambientCG Rock058  https://ambientcg.com/view?id=Rock058
+kum.jpg      ambientCG Ground080  https://ambientcg.com/view?id=Ground080
+cakil.jpg    ambientCG Gravel041  https://ambientcg.com/view?id=Gravel041
+tahta.jpg    ambientCG Planks037A  https://ambientcg.com/view?id=Planks037A
+kar.jpg      ambientCG Snow010A  https://ambientcg.com/view?id=Snow010A
