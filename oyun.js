@@ -19963,7 +19963,7 @@ function drawPickTeam() {
 
 // ===================== Hayvanat bahçesi, sera, akvaryum, liman, havalimanı =====================
 // 3B şehirdeki binaların içi (ESC ile şehre dönülür)
-const CITY_OVERLAYS = new Set(['kervansaray', 'tutanak', 'susporlari', 'yolculuk', 'gps', 'butik', 'banka', 'closet', 'benzinlik', 'yikama', 'otofuar', 'otoyol', 'charcreate', 'airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
+const CITY_OVERLAYS = new Set(['sehirkart', 'kervansaray', 'tutanak', 'susporlari', 'yolculuk', 'gps', 'butik', 'banka', 'closet', 'benzinlik', 'yikama', 'otofuar', 'otoyol', 'charcreate', 'airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
   'funfair', 'hospital', 'firestation', 'police', 'school', 'military', 'sports', 'winter', 'checkpoint', 'jail', 'repair', 'textile', 'histflight', 'hazel', 'toys', 'ebru', 'hotel', 'garage', 'teknofest',
   'doviz', 'municipal', 'tram', 'holding', 'rize', 'avm', 'berber', 'pharmacy', 'pazar', 'uni', 'bogaz',
   'metro3d', 'icecream', 'concert', 'bookfair', 'passctl', 'customs', 'galeri', 'carcol', 'bossmuseum', 'garajev']);
@@ -20319,6 +20319,7 @@ function drawCityOverlay() {
   else if (overlay === 'tutanak') drawTutanak();
   else if (overlay === 'susporlari') drawWaterSports();
   else if (overlay === 'yolculuk') drawTrip();
+  else if (overlay === 'sehirkart') drawCityCard();
   else if (overlay === 'banka') drawBankBranch();
   else if (overlay === 'closet') drawCloset();
   else if (overlay === 'benzinlik') drawFuelStation();
@@ -21323,6 +21324,10 @@ function cityBlocked(x, z) {
     return false;
   }
   if (z > CITY_SEA && z < CITY_SEA + 110 && Math.abs(x) < 74 && !city.mycar && !city.togg && !city.policeCar) return false; // şehrin kumsalından denize girip yüzülür
+  if (x > CITY_EDGE + 20 && icZone(x, z) >= 0) { // otoyoldan ayrılan şehir yolları ve 26 şehir: sadece binalar kapalı
+    for (const p of CITY_PLACES) if (p.ic !== undefined && Math.abs(x - p.x) < p.w / 2 + 2 && Math.abs(z - p.z) < p.d / 2 + 2) return true;
+    return false;
+  }
   const north = z >= NORTH_END - 6 && Math.abs(x) <= CITY_EDGE + 10; // Kuzey Mahallesi
   if ((x < -CITY_EDGE - 20 && !toTrack) || (x > CITY_EDGE + 20 && !east) || (z < -150 && !north)) return true;
   if (z > CITY_SEA && !(Math.abs(x) < 5 && z < CITY_SEA + 34)) return true; // deniz: sadece iskelede yürünür
@@ -21433,6 +21438,7 @@ function cityInteract() {
   else if (p.id === 'tesis') { closeTextAsk(); city.bubble = null; overlay = 'kervansaray'; }
   else if (p.id === 'kavsak') { closeTextAsk(); city.bubble = null; icUI.pick = null; overlay = 'otoyol'; }
   else if (p.id === 'ant_su') { closeTextAsk(); city.bubble = null; suUI.mini = null; overlay = 'susporlari'; }
+  else if (p.food) icFood(p);
   else if (p.talk) cityTalk(p.name, p.talk);
   else if (p.id === 'yikama') { closeTextAsk(); city.bubble = null; washUI.c = null; overlay = 'yikama'; }
   else if (p.id === 'otofuar') { closeTextAsk(); city.bubble = null; showUI.res = null; overlay = 'otofuar'; }
@@ -21507,6 +21513,7 @@ function updateCity(dt) {
   }
   if (!city.photo && !city.heli && !city.yacht) { highwayTick(px0); radarTick(px0); } // HGS gişesi, radar
   fatigueTick(dt); // uzun yolda uykun gelir
+  if (!city.heli && !city.photo) icArriveTick(); // bir şehre girince şehir kartı
   for (const w of city.walkers) {
     w.t += dt;
     const dx = w.tx - w.x, dz = w.tz - w.z, l = Math.hypot(dx, dz);
@@ -22978,11 +22985,17 @@ function gpsRoute() {
   const G = city.gps; if (!G) return;
   const f = placeFront(G.p), from = { x: city.x, z: city.z };
   // otoyol: şehirden Antalya'ya (ya da tersi) yol otoyoldan geçer
-  const far = q => q.x > CITY_EDGE + 20, hw = [{ x: CITY_EDGE, z: 0 }, { x: HWY_END, z: 0 }], ant = q => (q.z > 20 ? [{ x: HWY_END, z: 0 }, { x: HWY_END, z: ANT_ROAD_Z }, { x: q.x, z: ANT_ROAD_Z }] : []);
+  // otoyol: şehirden Antalya'ya ya da 26 şehre (ya da tersi) yol otoyoldan ve şehir çıkışlarından geçer
+  const far = q => q.x > CITY_EDGE + 20, hw0 = { x: CITY_EDGE, z: 0 };
+  const toHwy = q => { // q'dan otoyola çıkan yol (otoyoldaki son nokta en sonda)
+    if (q.x > ANT_X0 - 40 && q.z > 20) return [{ x: q.x, z: ANT_ROAD_Z }, { x: HWY_END, z: ANT_ROAD_Z }, { x: HWY_END, z: 0 }];
+    const k = icZone(q.x, q.z); if (k >= 0) { const E = IC_EXITS[k]; return [{ x: E.x, z: q.z < E.z - 5 || q.z > E.z + 5 ? E.z : q.z }, { x: E.x, z: 0 }]; }
+    return [{ x: q.x, z: 0 }];
+  };
   let mid;
-  if (far(f) && !far(from)) mid = [...routeTo(from, hw[0]), hw[0], ...(f.x > REST_X + 60 ? [hw[1], ...ant(f)] : [{ x: f.x, z: 0 }])];
-  else if (far(from) && !far(f)) mid = [...(from.z > 20 ? [{ x: from.x, z: ANT_ROAD_Z }, { x: HWY_END, z: ANT_ROAD_Z }] : []), { x: from.x > HWY_END - 10 ? HWY_END : from.x, z: 0 }, hw[0], ...routeTo(hw[0], f)];
-  else if (far(from) && far(f)) mid = [{ x: from.x, z: from.z > 20 ? ANT_ROAD_Z : 0 }, ...ant(f)];
+  if (far(f) && !far(from)) mid = [...routeTo(from, hw0), hw0, ...toHwy(f).reverse()];
+  else if (far(from) && !far(f)) mid = [...toHwy(from), hw0, ...routeTo(hw0, f)];
+  else if (far(from) && far(f)) { const A = toHwy(from), B = toHwy(f).reverse(); mid = (icZone(from.x, from.z) >= 0 && icZone(from.x, from.z) === icZone(f.x, f.z)) ? [] : [...A, ...B]; }
   else mid = routeTo(from, f);
   const raw = [from, ...mid, f], pts = [];
   for (const q of raw) { const l = pts[pts.length - 1]; if (!l || Math.hypot(l.x - q.x, l.z - q.z) > 0.5) pts.push({ x: q.x, z: q.z }); }
@@ -23024,6 +23037,7 @@ function gpsMapDraw(x, y, w, h, s, cx0, cz0, full) { // ortak harita çizimi: yo
   for (const [a, b, c, d] of northRoads()) road(a, b, c, d);
   road(-60, PORT_Z - 4, 60, PORT_Z + 4); road(-60, CITY_SOUTH - 4, 60, CITY_SOUTH + 4); road(CITY_EDGE, -5, HWY_END, 5);
   road(HWY_END - 5, 0, HWY_END + 5, ANT_ROAD_Z + 5); road(ANT_X0 + 10, ANT_ROAD_Z - 5, ANT_X1 - 10, ANT_ROAD_Z + 5); // Antalya
+  for (const E of IC_EXITS) { road(E.x - 5, E.z, E.x + 5, 0); road(E.x - 32, E.z - 5, E.x + 32, E.z + 5); } // 26 şehrin yolları
   ctx.fillStyle = '#2b6ca3'; { const [a, b] = M(ANT_X0, CITY_SEA), [c] = M(ANT_X1, CITY_SEA); ctx.fillRect(a, b, c - a, h); } ctx.fillStyle = '#d7d7d7';
   for (const p of CITY_PLACES) {
     if (!cityVisible(p)) continue;
@@ -23263,6 +23277,76 @@ const INTERCITY = [ // [ad, km, simge, görülecek yer, yemek, ilginç bilgi]
   ['Bolu', 260, '🌲', 'Yedigöller ve Abant Gölü', 'Mengen pilavı', 'Aşçılarıyla ünlü (Mengen).'],
 ];
 const icUI = { pick: null, trip: null, page: 0 };
+// ---- 26 şehir GERÇEKTEN sürülür: otoyolda her şehrin bir ÇIKIŞI var, oradan kuzeye yol ayrılır, yolun sonunda şehir ----
+// Yakın şehirler ilk çıkışlarda; komşu şehirler birbirine çarpmasın diye yollar sırayla kısa / uzun.
+const IC_ORDER = INTERCITY.map((c, i) => i).sort((a, b) => INTERCITY[a][1] - INTERCITY[b][1]);
+const IC_EXITS = (() => {
+  const out = []; let x = 320;
+  while (out.length < INTERCITY.length) {
+    if (!(Math.abs(x - TOLL_X) < 45 || Math.abs(x - 560) < 40 || Math.abs(x - REST_X) < 50)) { const k = out.length; out.push({ i: IC_ORDER[k], x, z: k % 2 ? -560 : -300 }); }
+    x += 66;
+  }
+  return out;
+})();
+const IC_LANDMARK = ['#b0bec5', '#eceff1', '#90caf9', '#a5d6a7', '#ffcc80', '#80cbc4', '#f48fb1', '#fff59d', '#bcaaa4', '#ce93d8'];
+IC_EXITS.forEach((E, k) => { // her şehrin binaları: simge yapı, lokanta, otel
+  const [n, , , see, food, fact] = INTERCITY[E.i];
+  CITY_PLACES.push(
+    { id: `ic${E.i}_see`, ic: E.i, name: `${n} · ${see}`, x: E.x + 17, z: E.z - 15, w: 14, d: 12, h: 12 + (k % 4) * 5, color: IC_LANDMARK[k % IC_LANDMARK.length], keys: [trLower(n)], front: { x: E.x + 17, z: E.z - 5 }, talk: `${see}! ${fact}` },
+    { id: `ic${E.i}_food`, ic: E.i, name: `${n} · Lokanta (${food})`, x: E.x - 17, z: E.z - 15, w: 13, d: 11, h: 8, color: '#ef9a9a', keys: [`${trLower(n)} lokanta`], front: { x: E.x - 17, z: E.z - 5 }, food: true },
+    { id: `ic${E.i}_otel`, ic: E.i, name: `${n} · Otel`, x: E.x + 17, z: E.z + 15, w: 14, d: 11, h: 16, color: '#ffe0b2', keys: [`${trLower(n)} otel`], front: { x: E.x + 17, z: E.z + 5 }, talk: `${n}'a hoş geldiniz! Odalarımız şehir manzaralı.` });
+});
+function icZone(x, z) { // hangi şehrin yolunda / içindesin (-1: hiçbiri)
+  for (let k = 0; k < IC_EXITS.length; k++) { const E = IC_EXITS[k]; if ((Math.abs(x - E.x) < 6 && z < 8 && z > E.z - 36) || (Math.abs(x - E.x) < 34 && Math.abs(z - E.z) < 36)) return k; }
+  return -1;
+}
+function icCityAt(x, z) { for (let k = 0; k < IC_EXITS.length; k++) { const E = IC_EXITS[k]; if (Math.abs(x - E.x) < 34 && Math.abs(z - E.z) < 36) return k; } return -1; }
+function icScene(C, faces, flat) { // şehir yolları (her zaman, yere) ve yakındaki şehirlerin evleri, tabelaları
+  for (const E of IC_EXITS) {
+    flat(E.x - 5, E.z - 34, E.x + 5, -4.5, '#55595e'); // otoyoldan ayrılan yol
+    for (let z = -16; z > E.z + 30; z -= 14) flat(E.x - 0.3, z - 6, E.x + 0.3, z, '#ffffff');
+    if (Math.abs(E.x - C.x) > 420 || Math.abs(E.z - C.z) > 420) continue;
+    flat(E.x - 32, E.z - 5, E.x + 32, E.z + 5, '#55595e'); // şehrin ana caddesi
+    flat(E.x - 32, E.z + 5, E.x + 32, E.z + 7, '#d7ccc8'); flat(E.x - 32, E.z - 7, E.x + 32, E.z - 5, '#d7ccc8'); // kaldırım
+    flat(E.x - 30, E.z + 8, E.x - 6, E.z + 30, '#cfd8dc'); // meydan
+    const k = IC_EXITS.indexOf(E);
+    box(C, faces, E.x - 18, E.z + 19, 1.2, 1.2, 4 + (k % 3), '#9e9e9e'); box(C, faces, E.x - 18, E.z + 19, 3.6, 3.6, 0.6, IC_LANDMARK[k % 10], 4 + (k % 3)); // meydanda anıt / saat kulesi
+    for (const [dx, dz, h, c] of [[-28, -26, 10, '#ffccbc'], [28, -26, 13, '#d1c4e9'], [-28, 28, 9, '#c8e6c9'], [28, 30, 11, '#b3e5fc']]) { box(C, faces, E.x + dx, E.z + dz, 8, 8, h, c); box(C, faces, E.x + dx, E.z + dz, 9, 9, 1, '#b5452f', h); } // evler
+    box(C, faces, E.x + 7, -9, 0.3, 0.3, 4, '#9e9e9e'); box(C, faces, E.x + 7, -9, 0.3, 5, 1.6, '#2e7d32', 4); // çıkış tabelası
+  }
+}
+function icLabels(sign) {
+  for (const E of IC_EXITS) { const [n, , ic] = INTERCITY[E.i]; sign(E.x + 7, 6.6, -9, `${ic} ÇIKIŞ → ${n.toUpperCase()}`, '#2e7d32'); sign(E.x, 8, E.z + 36, `${ic} ${n.toUpperCase()}`, '#e65100'); }
+}
+function icArriveTick() { // bir şehre girince şehir kartı (ilk gelişte +200 TL, koleksiyon)
+  const k = icCityAt(city.x, city.z);
+  if (k < 0) { city.icAt = -1; return; }
+  if (city.icAt === k) return;
+  city.icAt = k; const n = INTERCITY[IC_EXITS[k].i][0];
+  if (!game.citiesVisited) game.citiesVisited = [];
+  const first = !game.citiesVisited.includes(n);
+  if (first) { game.citiesVisited.push(n); earn(200); save(); }
+  icUI.card = { i: IC_EXITS[k].i, first }; overlay = 'sehirkart'; snapPhoto(`${n} gezisi`); happySound();
+}
+function drawCityCard() {
+  const K = icUI.card; if (!K) { overlay = 'city3d'; return; }
+  const [n, km, ic, see, food, fact] = INTERCITY[K.i], W = VIEW_W;
+  const { x, y } = cityRoom(580, 380, `${ic} ${n.toUpperCase()}`, '#ff8f00', '#fff8e1');
+  text(ic, W / 2, y + 140, '80px system-ui, sans-serif', '#000', 'center');
+  text(`${n.toUpperCase()}'A HOŞ GELDİN!`, W / 2, y + 188, 'bold 24px system-ui, sans-serif', '#e65100', 'center');
+  text(`📸 Görülecek yer: ${see}`, W / 2, y + 226, lfont(15, false), '#3e2723', 'center');
+  text(`🍽️ Yemeden dönme: ${food} (lokantada)`, W / 2, y + 254, lfont(15, false), '#3e2723', 'center');
+  text(`💡 ${fact}`, W / 2, y + 282, lfont(14, false), '#5d4037', 'center');
+  if (K.first) text(`🏅 Yeni şehir! +200 TL · Gezdiğin şehir: ${game.citiesVisited.length}/${INTERCITY.length}`, W / 2, y + 314, 'bold 14px system-ui, sans-serif', '#2e7d32', 'center');
+  uiButton(W / 2 - 110, y + 328, 220, 40, '🚶 ŞEHRİ GEZ', () => { icUI.card = null; overlay = 'city3d'; }, { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' });
+}
+function icFood(p) { // şehrin lokantası: yöresel yemek
+  const [n, , , , food] = INTERCITY[p.ic];
+  if (!pay(60, `${n} lokantası`)) return;
+  game.hp = maxHp(); game.fatigue = Math.max(0, (game.fatigue || 0) - 60);
+  if (!game.foodsEaten) game.foodsEaten = []; const first = !game.foodsEaten.includes(food); if (first) game.foodsEaten.push(food);
+  showMsg(`🍽️ ${food} yedin, parmaklarını yedin! Canın doldu ❤️${first ? ` · Yeni lezzet! (${game.foodsEaten.length} yöresel yemek)` : ''}`); happySound(); save();
+}
 function icCost(km) { return { fuel: Math.round(km * 1.1), hgs: Math.round(km * 0.12), hours: Math.round(km / 100 * 10) / 10 }; }
 function startTrip(i) {
   const [name, km] = INTERCITY[i], K = icCost(km), c = city.mycar && activeCar(), togg = city.togg && game.togg;
@@ -23289,7 +23373,10 @@ function drawHighwayEnd() { // şehirlerarası kavşak: 25 şehir listesi
     const [n, km, ic, see, food] = INTERCITY[icUI.pick], K = icCost(km);
     text(`${ic} ${n}`, rx + 16, y + 108, 'bold 18px system-ui, sans-serif', '#fff');
     [`📏 ${km} km`, `⏱ ~${K.hours} saat (gerçekte)`, `⛽ yol benzini ${K.fuel} TL`, `🛣️ HGS ${K.hgs} TL (bakiye ${game.hgs || 0})`, `📸 ${see}`, `🍽️ ${food}`].forEach((l, k) => text(fitText(l, lfont(12, false), 210), rx + 16, y + 140 + k * 24, lfont(12, false), '#e8f5e9'));
-    uiButton(rx + 16, y + 300, 204, 44, '🚗 YOLA ÇIK', () => startTrip(icUI.pick), { bg: '#2e7d32', font: 'bold 15px system-ui, sans-serif' });
+    const ex = IC_EXITS.find(E => E.i === icUI.pick), exNo = IC_EXITS.indexOf(ex) + 1;
+    text(`🛣️ Otoyolda ${exNo}. çıkış`, rx + 16, y + 284, 'bold 12px system-ui, sans-serif', '#ffd54f');
+    uiButton(rx + 16, y + 292, 204, 40, '🧭 GPS İLE SÜREREK GİT', () => { gpsSetDest(cityPlace(`ic${icUI.pick}_see`)); }, { bg: '#2e7d32', font: 'bold 13px system-ui, sans-serif' });
+    uiButton(rx + 16, y + 338, 204, 30, '⏩ hızlı yolculuk (ışınlan)', () => startTrip(icUI.pick), { bg: '#455a64', font: 'bold 11px system-ui, sans-serif' });
   }
   uiButton(rx + 16, y + 396, 204, 34, '↩ Şehre dön', () => { overlay = 'city3d'; }, { bg: '#455a64', font: 'bold 12px system-ui, sans-serif' });
 }
@@ -23328,6 +23415,7 @@ function hwyCars() { // otoyol trafiği (çizim ve kaza kontrolü aynı yerleri 
   for (let i = 0; i < 10; i++) { const dir = i % 2 ? 1 : -1, u = ((tt * (34 + (i % 3) * 6) + i * 263) % len + len) % len; out.push({ x: dir > 0 ? CITY_EDGE + 20 + u : HWY_END - 20 - u, z: dir > 0 ? 2.5 : -2.5, bus: i % 5 === 3, col: ['#e53935', '#fafafa', '#1e88e5', '#212121', '#fdd835', '#43a047', '#9e9e9e'][i % 7] }); }
   return out;
 }
+function radarOn(R) { return hash(Math.floor((city.t || 0) / 45), R) % 3 !== 0; } // her 45 saniyede değişir: çoğu zaman açık, bazen kapalı
 function hwyKmh() { return Math.round((city.speed || 0) * 2); }
 function phoneNote(from, txt) { const P = ensurePhone(); P.msgs.unshift({ from, text: txt, read: false, date: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) }); if (P.msgs.length > 12) P.msgs.length = 12; beep(1320, 0.06, 'sine', 0.04); }
 function radarTick(prevX) {
@@ -23335,6 +23423,7 @@ function radarTick(prevX) {
   if (!driving || Math.abs(city.z) > 7) return;
   for (const R of RADARS) if ((prevX < R) !== (city.x < R)) {
     const v = hwyKmh();
+    if (!radarOn(R)) { if (v > HWY_LIMIT) showMsg('📷 Radar bu sefer kapalıydı... Şanslısın, ama yavaşla!'); continue; } // radar bazen çalışır, bazen kapalı
     if (v > HWY_LIMIT) {
       const amt = 500 + (v - HWY_LIMIT) * 25;
       if (!game.trafficFines) game.trafficFines = [];
@@ -23345,7 +23434,7 @@ function radarTick(prevX) {
   }
 }
 function drawHwySpeed() { // otoyolda: hız sınırı rozeti ve hızın (sınırı aşınca kırmızı)
-  if (!(city.mycar || city.togg) || city.x < CITY_EDGE + 30 || city.x > HWY_END) return;
+  if (!(city.mycar || city.togg) || city.x < CITY_EDGE + 30 || city.x > HWY_END || Math.abs(city.z) > 7) return;
   const v = hwyKmh(), over = v > HWY_LIMIT, x = VIEW_W - 92, y = VIEW_H - 200;
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#c62828'; ctx.lineWidth = 7; ctx.stroke();
   text(`${HWY_LIMIT}`, x, y + 8, 'bold 22px system-ui, sans-serif', '#111', 'center');
@@ -23570,13 +23659,14 @@ function highwayScene(C, faces, flat) { // yol, şerit çizgileri, bariyerler, H
   for (const R of RADARS) if (Math.abs(R - C.x) < 320) { box(C, faces, R, -8, 0.35, 0.35, 6.5, '#9e9e9e'); box(C, faces, R, -8, 1.2, 1.6, 1, '#eceff1', 6.5); box(C, faces, R + 0.7, -7.4, 0.3, 0.5, 0.5, '#212121', 6.7); } // radar direği ve kamerası
   for (let k = 300; k < HWY_END; k += 400) if (Math.abs(k - C.x) < 320) { box(C, faces, k, 8, 0.25, 0.25, 4, '#9e9e9e'); box(C, faces, k, 8, 0.3, 2.6, 2.6, '#ffffff', 3.8); } // hız sınırı tabelası
   flat(REST_X - 22, -24, REST_X + 22, -5, '#5f6368'); // tesisin otoparkı
+  icScene(C, faces, flat); // otoyoldan ayrılan 26 şehrin yolları ve şehirleri
   const near = (x, r = 320) => Math.abs(x - C.x) < r;
   // bariyerler, km tabelaları ve yol kenarı ağaçları: sadece kameranın yakınında
   const k0 = Math.max(CITY_EDGE + 20, Math.floor((C.x - 300) / 8) * 8), k1 = Math.min(HWY_END - 6, C.x + 300);
   for (let k = k0; k < k1; k += 8) { box(C, faces, k, -6, 0.3, 0.3, 1.1, '#9e9e9e'); box(C, faces, k, 6, 0.3, 0.3, 1.1, '#9e9e9e'); }
   if (k1 > k0) { box(C, faces, (k0 + k1) / 2, -6, k1 - k0, 0.2, 0.3, '#bdbdbd', 0.9); box(C, faces, (k0 + k1) / 2, 6, k1 - k0, 0.2, 0.3, '#bdbdbd', 0.9); }
   for (let k = Math.floor((C.x - 320) / 34) * 34; k < C.x + 320; k += 34) {
-    if (k < CITY_EDGE + 30 || k > HWY_END - 30 || Math.abs(k - REST_X) < 40) continue;
+    if (k < CITY_EDGE + 30 || k > HWY_END - 30 || Math.abs(k - REST_X) < 40 || IC_EXITS.some(E => Math.abs(E.x - k) < 14)) continue;
     for (const side of [-1, 1]) { const h = hash(k, side + 7), z = side * (16 + h % 40), sz = 0.8 + (h % 5) / 8; if (glCapture) (GLQ.trees || (GLQ.trees = [])).push([k + (h >> 4) % 14, z, sz]); else { box(C, faces, k, z, 0.8, 0.8, 3.5 * sz, '#6d4c35'); box(C, faces, k, z, 4 * sz, 4 * sz, 4 * sz, '#3f8f35', 3.2 * sz); } }
   }
   for (let k = 600; k < HWY_END; k += 500) if (near(k)) { box(C, faces, k, -9, 0.3, 0.3, 6, '#9e9e9e'); box(C, faces, k, -9, 0.3, 6, 2.4, '#2e7d32', 5); } // yeşil km tabelaları
@@ -23628,8 +23718,9 @@ function highwayLabels(C) { // tabelaların yazısı (2B)
   sign(TOLL_X - 3, 9, 0, 'HGS GİŞESİ', '#2e7d32'); sign(CITY_EDGE + 30, 4, -7, '🛣️ OTOYOL → ANTALYA', '#1565c0');
   sign(REST_X - 30, 6, -8, '🐫 KERVANSARAY TESİSİ 1 km', '#1565c0');
   for (let k = 300; k < HWY_END; k += 400) sign(k, 5.1, 8, `🔴 ${HWY_LIMIT}`, '#c62828');
-  for (const R of RADARS) sign(R, 8.5, -8, '📷 RADAR', '#37474f');
-  sign(560, 5, -14, '🗺️ ŞEHİRLERARASI KAVŞAK (25 şehir)', '#2e7d32');
+  for (const R of RADARS) sign(R, 8.5, -8, radarOn(R) ? '📷 RADAR (açık)' : '📷 RADAR (kapalı)', radarOn(R) ? '#c62828' : '#607d8b');
+  sign(560, 5, -14, '🗺️ YOL HARİTASI (26 şehir)', '#2e7d32');
+  icLabels(sign);
   sign(HWY_END, 12.5, 0, '☀️ ANTALYA\'YA HOŞ GELDİNİZ', '#e65100');
 }
 // ---- HIRSIZ KOVALAMACA: çalınan arabanın peşine polis arabasıyla düş ----
@@ -24051,6 +24142,7 @@ function drawCity3DCore(GLM) {
   const faces = [];
   for (const p of CITY_PLACES) {
     if (p.flat || !cityVisible(p)) continue;
+    if (Math.abs(p.x - C.x) > 650 || Math.abs(p.z - C.z) > 650) continue; // uzaktaki şehirlerin binaları çizilmez (oyun yavaşlamasın)
     if (p.stadium) { cityNoWindows = true; stadiumBoxes(C, faces, p); cityNoWindows = false; continue; }
     if (p.id === 'zoo') { zooBoxes(C, faces, p); continue; }
     let col = p.color;
@@ -24193,8 +24285,8 @@ function drawCity3DCore(GLM) {
   }
   if (city.photo) return; // fotoğraf modunda paneller ve düğmeler yok (temiz fotoğraf)
   panel(10, 10, 300, 70);
-  const nearP = nearCityPlace();
-  text(city.x > ANT_X0 - 60 ? '☀️ ANTALYA' : nearP && ['benzinlik', 'yikama', 'tesis'].includes(nearP.id) ? (nearP.id === 'yikama' ? '🧽 OTO YIKAMA' : '⛽ BENZİNLİK') : city.x > CITY_EDGE + 30 ? '🛣️ OTOYOL' : city.z > PORT_Z ? 'LİMAN ŞEHRİ' : '3B ŞEHİR', 22, 34, 'bold 18px system-ui, sans-serif', '#ffd54f');
+  const nearP = nearCityPlace(), icK = icCityAt(city.x, city.z);
+  text(icK >= 0 ? `${INTERCITY[IC_EXITS[icK].i][2]} ${INTERCITY[IC_EXITS[icK].i][0].toUpperCase()}` : city.x > ANT_X0 - 60 ? '☀️ ANTALYA' : nearP && ['benzinlik', 'yikama', 'tesis'].includes(nearP.id) ? (nearP.id === 'yikama' ? '🧽 OTO YIKAMA' : '⛽ BENZİNLİK') : city.x > CITY_EDGE + 30 ? '🛣️ OTOYOL' : city.z > PORT_Z ? 'LİMAN ŞEHRİ' : '3B ŞEHİR', 22, 34, 'bold 18px system-ui, sans-serif', '#ffd54f');
   text(game.town.mayor ? 'Başkan: SEN' : 'Ziyaretçi', 298, 34, 'bold 13px system-ui, sans-serif', game.town.mayor ? '#69f0ae' : '#b0bec5', 'right');
   text(`Paran: ${fmtMoney(game.money)} TL`, 22, 56, '13px system-ui, sans-serif', '#fff');
   const near = nearCityPlace();
@@ -24308,6 +24400,10 @@ function onRoad(x, z) { // asfaltın üstü mü (araba sadece burada gider)
   if (Math.abs(z) <= 5 && x >= CITY_EDGE && x <= HWY_END + 4) return true; // doğuya çıkan otoyol (HGS gişesi)
   if ((Math.abs(x - HWY_END) <= 5 && z >= -5 && z <= ANT_ROAD_Z + 5) || (Math.abs(z - ANT_ROAD_Z) <= 5 && x >= ANT_X0 + 10 && x <= ANT_X1 - 10)) return true; // Antalya: iniş yolu ve sahil yolu
   if (Math.abs(x - REST_X) <= 22 && z >= -24 && z <= 0) return true; // dinlenme tesisinin otoparkı
+  for (const E of IC_EXITS) { // şehir yolu (otoyoldan kuzeye) ve şehrin ana caddesi
+    if (Math.abs(x - E.x) <= 5 && z <= 2 && z >= E.z - 34) return true;
+    if (Math.abs(z - E.z) <= 5 && Math.abs(x - E.x) <= 32) return true;
+  }
   return toggGrown('yol') && Math.abs(z) <= 4 && x >= CITY_EDGE && x <= BOULEVARD_END;   // Doğu Bulvarı
 }
 function dirAxis(yaw) { return Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw)) ? 'ew' : 'ns'; }
