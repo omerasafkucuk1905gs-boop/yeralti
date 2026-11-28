@@ -21307,10 +21307,11 @@ function cityBlocked(x, z) {
   const east = (x > CITY_EDGE + 20 && x < BOULEVARD_END + 6 && (toggGrown('mahalle') ? Math.abs(z) < 44 : toggGrown('yol') && Math.abs(z) < 10)) // TOGG: büyüyen doğu
     || (x < HWY_END + 4 && Math.abs(z) < 7) || (x < 240 && Math.abs(z) < 30) // otoyol, benzinlik ve oto yıkama
     || (Math.abs(x - REST_X) < 32 && Math.abs(z) < 30) || (x > ANT_X0 && x < ANT_X1 && z > -10 && z < CITY_SEA); // dinlenme tesisi, Antalya
-  if (x > ANT_X0 && x < ANT_X1 && z > 100 && z <= CITY_SEA) { // Antalya: sadece binaların içi kapalı
+  if (x > ANT_X0 && x < ANT_X1 && z > 100 && z <= CITY_SEA + 130) { // Antalya: sadece binaların içi kapalı; denizde yüzülür
     for (const p of CITY_PLACES) if (!p.flat && p.w && Math.abs(x - p.x) < p.w / 2 + 2 && Math.abs(z - p.z) < p.d / 2 + 2) return true;
     return false;
   }
+  if (z > CITY_SEA && z < CITY_SEA + 110 && Math.abs(x) < 74 && !city.mycar && !city.togg && !city.policeCar) return false; // şehrin kumsalından denize girip yüzülür
   const north = z >= NORTH_END - 6 && Math.abs(x) <= CITY_EDGE + 10; // Kuzey Mahallesi
   if ((x < -CITY_EDGE - 20 && !toTrack) || (x > CITY_EDGE + 20 && !east) || (z < -150 && !north)) return true;
   if (z > CITY_SEA && !(Math.abs(x) < 5 && z < CITY_SEA + 34)) return true; // deniz: sadece iskelede yürünür
@@ -21457,6 +21458,7 @@ function updateCity(dt) {
   seaTick(dt); // taşlar, su sıçramaları
   thiefTick(dt); // yankesici
   guardTick(dt); // koruma: peşinden gelir, görev yapar, maaş alır
+  swimTick(dt);  // denizde yüzme
   chaseTick(dt); // çalınan araba kovalamacası
   taxiTick(dt);  // taksicilik
   gpsTick();     // GPS: rota yenilenir, varınca biter
@@ -21465,6 +21467,7 @@ function updateCity(dt) {
   if (city.photo) photoTick(dt); // 3B fotoğraf modu: serbest kamera
   else if (city.heli) heliTick(dt); // helikopter turu
   else if (city.yacht) yachtTick(dt); // yatla denizde gezinti
+  else if (city.lie && lieTick(dt)) { /* şezlongda uzanıyor: yürünmez */ }
   else if (!city.riding) {
     const turn = ((keys.has('KeyD') || keys.has('ArrowRight')) ? 1 : 0) - ((keys.has('KeyA') || keys.has('ArrowLeft')) ? 1 : 0);
     city.yaw += turn * 2.2 * dt;
@@ -21475,7 +21478,7 @@ function updateCity(dt) {
       if (myCar) driveWear(activeCar(), dt); // benzin azalır, araba kirlenir
       if (toggOn) game.togg.bat = Math.max(0, game.togg.bat - 0.8 * toggDrainMul() * dt); // garajdaki batarya pili yavaşlatır
       // kışın kar küreme yoksa TOGG yavaş gider; kendi araban galeriden aldığın modelin hızında
-      const sp = (city.policeCar ? 64 : myCar ? myCarSpeed() * (snowOnRoads() ? 0.7 : 1) : toggOn ? (game.togg.bat > 0 ? 55 : 18) * (snowOnRoads() ? 0.6 : 1) : 34) * mv * dt, nx = city.x + Math.sin(city.yaw) * sp, nz = city.z - Math.cos(city.yaw) * sp;
+      const sp = (city.policeCar ? 64 : myCar ? myCarSpeed() * (snowOnRoads() ? 0.7 : 1) : toggOn ? (game.togg.bat > 0 ? 55 : 18) * (snowOnRoads() ? 0.6 : 1) : isSwimming() ? 13 : 34) * mv * dt, nx = city.x + Math.sin(city.yaw) * sp, nz = city.z - Math.cos(city.yaw) * sp;
       // arabayla yoldan çıkılmaz (yolun dışındaysan önce yola çıkabilirsin)
       const stuck = cityBlocked(city.x, city.z); // bir yere sıkıştıysan oradan çıkabilirsin (yoksa hiç kıpırdayamıyordun)
       const ok = (x, z) => stuck || (!cityBlocked(x, z) && (!drive || !onRoad(city.x, city.z) || onRoad(x, z)));
@@ -22591,6 +22594,16 @@ function glRender() {
       const roll = Math.sin(ta * 10) * 0.25 * k; u.arms[0].rotation.x = -1.1 * k + roll; u.arms[1].rotation.x = -1.1 * k - roll;
       u.legs[0].rotation.x = -0.6 * k; u.legs[1].rotation.x = -0.6 * k;
     }
+    if (H.key === 'player' && city.lie) { // şezlongda sırtüstü uzanır (yüzü gökyüzüne)
+      const L = city.lie; o.position.set(L.x, 0.9, L.z + 3.0); o.rotation.set(-Math.PI / 2 + 0.12, 0, 0, 'YXZ'); o.scale.y = 1;
+      u.legs[0].rotation.x = u.legs[1].rotation.x = 0; u.arms[0].rotation.x = -0.25; u.arms[1].rotation.x = Math.sin(t * 0.5) * 0.08 - 0.25;
+    } else if (H.key === 'player' && isSwimming()) { // serbest stil yüzme: yüzüstü, kulaç atar, ayak çırpar
+      const wy = SEA_Y + seaWaveH(H.x, H.z, t), moving = (city.speed || 0) > 1, sp = moving ? 5 : 1.6;
+      o.position.y = wy - 0.35; o.rotation.x = moving ? 1.35 : 0.35; o.scale.y = 1; // dururken su içinde dik durur (sadece başı ve omuzları görünür)
+      if (!moving) o.position.y = wy - 4.4;
+      u.arms[0].rotation.x = moving ? -t * sp : Math.sin(t * 2) * 0.6 - 0.4; u.arms[1].rotation.x = moving ? -t * sp + Math.PI : -Math.sin(t * 2) * 0.6 - 0.4;
+      u.legs[0].rotation.x = Math.sin(t * 9) * 0.3; u.legs[1].rotation.x = -Math.sin(t * 9) * 0.3;
+    }
     if (H.key === 'player' && (u.imgMan || u.fixed)) { // resimdeki adam / kadın: kendi kıyafeti; mağazadan alıp giydiğin kıyafet onun yerine geçer
       const top = outfitColor('top'), bot = outfitColor('bottom'), sh = outfitColor('shoes'), hat = outfitColor('hat');
       if (u.imgMan) { u.shirt.color.set(top || '#3d7fc4'); u.pants.color.set(bot || '#7f95b5'); u.shoe.color.set(sh || '#2b2b2b'); }
@@ -23250,8 +23263,39 @@ function highwayScene(C, faces, flat) { // yol, şerit çizgileri, bariyerler, H
   if (near(REST_X)) { box(C, faces, REST_X + 16, -14, 10, 6, 0.6, '#eceff1', 6); for (const dx of [12, 20]) box(C, faces, REST_X + dx, -14, 1.2, 1.2, 2.4, '#e53935'); } // tesisin pompaları
   if (near(HWY_END, 420)) { // Antalya: karşılama kapısı, sahil şemsiyeleri, şezlonglar
     box(C, faces, HWY_END - 9, 0, 1.4, 1.4, 9, '#efe6d2'); box(C, faces, HWY_END + 9, 0, 1.4, 1.4, 9, '#efe6d2'); box(C, faces, HWY_END, 0, 20, 1.6, 2.2, '#e65100', 9); // "ANTALYA" kapısı
-    for (let k = ANT_X0 + 30; k < ANT_X1 - 20; k += 22) { const c = ['#e53935', '#1e88e5', '#fdd835', '#43a047'][(k / 22 | 0) % 4]; box(C, faces, k, 205, 0.2, 0.2, 3.4, '#eeeeee'); box(C, faces, k, 205, 3.6, 3.6, 0.4, c, 3.3); box(C, faces, k + 2.6, 207, 1.4, 3.2, 0.5, '#fafafa', 0.2); }
+    for (const [k, z] of SUNBEDS) { const c = ['#e53935', '#1e88e5', '#fdd835', '#43a047'][(k / 22 | 0) % 4]; box(C, faces, k - 3.2, 203, 0.25, 0.25, 6.5, '#eeeeee'); box(C, faces, k - 3.2, 203, 7, 7, 0.4, c, 6.4); // şemsiye
+      box(C, faces, k, z, 2.4, 6.6, 0.25, '#fafafa', 0.55); for (const dz of [-2.8, 2.8]) for (const dx of [-1, 1]) box(C, faces, k + dx, z + dz, 0.2, 0.2, 0.55, '#bdbdbd'); box(C, faces, k, z - 3.1, 2.4, 0.6, 1.2, '#fafafa', 0.8); } // şezlong ve yastık tarafı
   }
+}
+// ---- ANTALYA PLAJI: şezlonga uzan, dinlen; denize gir, yüz ----
+const SUNBEDS = []; for (let k = ANT_X0 + 34; k < ANT_X1 - 20; k += 22) SUNBEDS.push([k, 208]);
+function nearSunbed() { if (city.mycar || city.togg || city.riding || city.yacht || city.heli || city.policeCar) return null; return SUNBEDS.find(([x, z]) => Math.hypot(x - city.x, z - city.z) < 5) || null; }
+function lieDown() { const S = nearSunbed(); if (!S) return; city.lie = { x: S[0], z: S[1], t: 0, done: false }; city.x = S[0] + 2.2; city.z = S[1]; showMsg('🏖️ Şezlonga uzandın. Dalga sesi, güneş... 😎 (W/A/S/D: kalk)'); beep(500, 0.2, 'sine', 0.03, -200); }
+function getUp() { if (!city.lie) return; city.lie = null; showMsg('🚶 Kalktın. Denize girmek ister misin? Kumdan suya yürü!'); }
+function lieTick(dt) {
+  const L = city.lie; if (!L) return false;
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => keys.has(k))) { getUp(); return false; }
+  L.t += dt; L.wave = (L.wave || 0) - dt; if (L.wave <= 0) { L.wave = 3.5; beep(140 + Math.random() * 40, 1.2, 'sine', 0.012, -60); } // dalga sesi
+  if (!L.done && L.t > 12) { L.done = true; game.hp = maxHp(); game.tan = Math.min(100, (game.tan || 0) + 20); showMsg(`☀️ Tam dinlendin! Canın doldu ❤️ · bronzlaşma %${game.tan}`); happySound(); save(); }
+  return true; // uzanırken yürünmez
+}
+function isSwimming() { // denizde (iskelede değil) ve araçta değil
+  return !city.mycar && !city.togg && !city.riding && !city.yacht && !city.heli && !city.policeCar && city.z > CITY_SEA + 0.5 && !(Math.abs(city.x) < 5 && city.z < CITY_SEA + 34);
+}
+function swimTick(dt) { // yüzerken: suda halkalar, ara sıra şıpırtı
+  if (!isSwimming()) { city.swimT = 0; return; }
+  if (!city.swimT) showMsg('🏊 Denize girdin! Yüzüyorsun (W ileri, A/D dön). Kıyıya dönmek için kumsala yüz.');
+  city.swimT = (city.swimT || 0) + dt; city.swimR = (city.swimR || 0) - dt;
+  if ((city.speed || 0) > 1 && city.swimR <= 0) { city.swimR = 0.45; seaRipple(city.x, city.z, 0.09); if (Math.random() < 0.3) beep(600 + Math.random() * 300, 0.04, 'sine', 0.012); }
+}
+function drawBeachHud() {
+  if (city.lie) {
+    const L = city.lie; ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(VIEW_W / 2 - 160, 52, 320, 50, 12); ctx.fill();
+    text(L.done ? '😎 Dinlenmiş ve bronz! Kalkmak için yürü.' : `😌 Dinleniyorsun... %${Math.min(100, Math.round(L.t / 12 * 100))}`, VIEW_W / 2, 74, 'bold 14px system-ui, sans-serif', '#ffe082', 'center');
+    ctx.fillStyle = '#333'; ctx.fillRect(VIEW_W / 2 - 140, 84, 280, 8); ctx.fillStyle = '#ffb74d'; ctx.fillRect(VIEW_W / 2 - 140, 84, 280 * Math.min(1, L.t / 12), 8);
+    uiButton(VIEW_W - 330, VIEW_H - 136, 156, 32, '🚶 KALK', getUp, { bg: 'rgba(93,64,55,0.92)', font: 'bold 12px system-ui, sans-serif' });
+  } else if (nearSunbed()) uiButton(VIEW_W - 330, VIEW_H - 136, 156, 32, '🏖️ ŞEZLONGA UZAN', lieDown, { bg: 'rgba(230,81,0,0.92)', font: 'bold 12px system-ui, sans-serif' });
+  if (isSwimming()) { ctx.fillStyle = 'rgba(0,60,120,0.55)'; roundRect(VIEW_W / 2 - 110, 52, 220, 30, 10); ctx.fill(); text('🏊 Yüzüyorsun', VIEW_W / 2, 72, 'bold 14px system-ui, sans-serif', '#b3e5fc', 'center'); }
 }
 function highwayLabels(C) { // tabelaların yazısı (2B)
   const sign = (x, y, z, txt, col) => { const p = toCam(C, x, y, z); if (p[2] < 2 || p[2] > 160) return; const sx = VIEW_W / 2 + CITY_F * p[0] / p[2], sy = VIEW_H / 2 - CITY_F * p[1] / p[2]; ctx.font = 'bold 12px system-ui, sans-serif'; const w = ctx.measureText(txt).width + 12; ctx.fillStyle = col; roundRect(sx - w / 2, sy - 13, w, 18, 4); ctx.fill(); text(txt, sx, sy, 'bold 12px system-ui, sans-serif', '#fff', 'center'); };
@@ -32505,7 +32549,7 @@ function render() {
   if (textAsk && overlay !== 'map' && overlay !== 'city3d' && overlay !== 'worldmap' && overlay !== 'museum' && overlay !== 'timeask' && overlay !== 'friends') closeTextAsk();
   if (state === 'playing' && overlay === 'phone' && phoneUI.back === 'city3d' && world) { drawCity3D(); drawPhone(); drawMessage(); return; } // 3B şehirde telefon: arkada şehir görünür
   if (state === 'playing' && overlay === 'city3d' && world && city.photo) { drawCity3D(); drawPhotoHud(); if (!city.photoShot) drawMessage(); return; } // fotoğraf modu: sadece kamera düğmeleri
-  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawSeaHud(); drawTaxiHud(); drawMiniMap(); drawMessage(); return; }
+  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawSeaHud(); drawTaxiHud(); drawBeachHud(); drawMiniMap(); drawMessage(); return; }
   // şehirdeki binaların içi: arkada şehir görünür
   if (state === 'playing' && CITY_OVERLAYS.has(overlay) && world) { drawCity3D(); drawCityOverlay(); drawMessage(); drawSleepFade(); return; }
   if (state === 'playing' && metroRide && world) { drawMetroRide(); drawMessage(); return; }
