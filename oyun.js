@@ -6189,7 +6189,7 @@ function drawToggCar(cx, feet, facing) {
 // 3B şehirde arkadan TOGG T10X: tam genişlik LED stop şeridi, siyah tavan ve spoiler, koyu arka cam,
 // ortada TOGG logosu, plaka, siyah tampon ve difüzör, iki yanda tekerlekler ve aynalar
 function drawToggRear(C) {
-  const p = toCam(C, city.x, 0, city.z);
+  const p = toCam(C, city.x, playerY(), city.z); // köprüdeyse yukarıda
   if (p[2] < 1) return;
   const s = CITY_F / p[2], gx = VIEW_W / 2 + CITY_F * p[0] / p[2], gy = VIEW_H / 2 - CITY_F * p[1] / p[2];
   const col = TOGG_COLORS[game.togg.color][1], dark = shade(col, 0.72), U = v => v * s, t = performance.now() / 1000;
@@ -14044,7 +14044,7 @@ function myCarTick(dt) {
   const G = game.cars, sp = city.speed || 0;
   if (sp > 5) c.km += Math.round(sp * dt * 10);
   const others = [...(city.traffic || []).map(t => ({ x: t.ns ? laneOf(t) : t.pos, z: t.ns ? t.pos : laneOf(t), col: t.col })), ...hwyCars()];
-  if (sp > 20 && G.accT <= 0) for (const t of others) {
+  if (sp > 20 && G.accT <= 0 && !(city.deck && playerY() > 2)) for (const t of others) {
     if (Math.hypot(t.x - city.x, t.z - city.z) < 3) { // küçük çarpışma: dur, kaza tespit tutanağı tut
       G.accT = 8; const dmg = 8 + Math.floor(Math.random() * 15); c.cond = Math.max(5, c.cond - dmg);
       const cost = Math.round(carModel(c).price * dmg / 400 / 10) * 10;
@@ -14060,11 +14060,11 @@ function myCarTick(dt) {
 function myCarSpeed() { const c = activeCar(); return c ? carModel(c).speed * (0.6 + c.cond / 250) : 34; }
 function drawMyCarBoxes(C, faces) {
   const c = activeCar(); if (!c) return;
-  const M = carModel(c), col = CAR_COLORS[c.col] || '#e53935', ns = Math.abs(Math.cos(city.yaw)) > Math.abs(Math.sin(city.yaw));
-  if (M.kind === 'moto') { vehBox(C, faces, city.x, city.z, ns, 3, 1, 1.2, col, 0.6); box(C, faces, city.x, city.z, 1, 1, 1.6, playerLook(1).shirt, 1.8); return; }
+  const M = carModel(c), col = CAR_COLORS[c.col] || '#e53935', ns = Math.abs(Math.cos(city.yaw)) > Math.abs(Math.sin(city.yaw)), y = playerY(); // köprüdeyse yukarıda
+  if (M.kind === 'moto') { vehBox(C, faces, city.x, city.z, ns, 3, 1, 1.2, col, 0.6 + y); box(C, faces, city.x, city.z, 1, 1, 1.6, playerLook(1).shirt, 1.8 + y); return; }
   const len = M.kind === 'van' ? 6.5 : M.kind === 'sport' ? 5.2 : 5, h = M.kind === 'van' ? 2.6 : M.kind === 'sport' ? 1.1 : 1.5;
-  vehBox(C, faces, city.x, city.z, ns, len, 3, h, col, 0.5);
-  vehBox(C, faces, city.x, city.z, ns, len * 0.55, 2.7, M.kind === 'sport' ? 0.9 : 1.1, '#90caf9', 0.5 + h);
+  vehBox(C, faces, city.x, city.z, ns, len, 3, h, col, 0.5 + y);
+  vehBox(C, faces, city.x, city.z, ns, len * 0.55, 2.7, M.kind === 'sport' ? 0.9 : 1.1, '#90caf9', 0.5 + h + y);
 }
 function drawMyCarDash() {
   if (!city.mycar) return;
@@ -14235,7 +14235,7 @@ function drawMyCarPhoto(C) {
   const fr = city.camFront && carImg(c.m, 'on');
   const im = fr || (city.camFront ? null : carImg(c.m, 'arka')) || carImg(c.m, 'yan');
   if (!im) return false;
-  const p = toCam(C, city.x, 0, city.z);
+  const p = toCam(C, city.x, playerY(), city.z); // köprüdeyse yukarıda
   if (p[2] < 1) return true;
   const s = CITY_F / p[2], gx = VIEW_W / 2 + CITY_F * p[0] / p[2], gy = VIEW_H / 2 - CITY_F * p[1] / p[2];
   const rear = im === CAR_IMG[`${c.m}-arka`], crop = rear && CAR_REAR_CROP[c.m], kind = fr ? 'on' : rear ? 'arka' : 'yan';
@@ -21492,7 +21492,7 @@ function updateCity(dt) {
   taxiTick(dt);  // taksicilik
   gpsTick();     // GPS: rota yenilenir, varınca biter
   if (pressed.has('KeyG') && !city.photo) { pressed.delete('KeyG'); gpsUI.res = null; overlay = 'gps'; return; } // büyük harita
-  const px0 = city.x;
+  const px0 = city.x, pz0 = city.z;
   if (city.photo) photoTick(dt); // 3B fotoğraf modu: serbest kamera
   else if (city.heli) heliTick(dt); // helikopter turu
   else if (city.yacht) yachtTick(dt); // yatla denizde gezinti
@@ -21512,7 +21512,9 @@ function updateCity(dt) {
       const sp = Math.min(hwyCap, city.policeCar ? 64 : myCar ? myCarSpeed() * (snowOnRoads() ? 0.7 : 1) : toggOn ? (game.togg.bat > 0 ? 55 : 18) * (snowOnRoads() ? 0.6 : 1) : isSwimming() ? 13 : 34) * mv * dt, nx = city.x + Math.sin(city.yaw) * sp, nz = city.z - Math.cos(city.yaw) * sp;
       // arabayla yoldan çıkılmaz (yolun dışındaysan önce yola çıkabilirsin)
       const stuck = cityBlocked(city.x, city.z); // bir yere sıkıştıysan oradan çıkabilirsin (yoksa hiç kıpırdayamıyordun)
-      const ok = (x, z) => stuck || (!cityBlocked(x, z) && (!drive || !onRoad(city.x, city.z) || onRoad(x, z)));
+      const offDeck = (x, z) => city.deck && icRampY(city.x, city.z) > 1.5 && icRampY(x, z) <= 0; // köprüden aşağı atlanmaz
+      const intoBank = (x, z) => !city.deck && icRampY(city.x, city.z) <= 1.5 && Math.abs(z) >= HW + 2 && icRampY(x, z) > 1.5; // tümseğin yamacından içine girilmez (köprünün altı açık)
+      const ok = (x, z) => !offDeck(x, z) && !intoBank(x, z) && (stuck || (!cityBlocked(x, z) && (!drive || !onRoad(city.x, city.z) || onRoad(x, z))));
       if (ok(nx, city.z)) city.x = nx;
       if (ok(city.x, nz)) city.z = nz;
     }
@@ -21520,7 +21522,7 @@ function updateCity(dt) {
     else if (pressed.has('KeyV')) enterAirport();
     if (pressed.has('KeyŞ')) callCar();
   }
-  if (!city.photo && !city.heli && !city.yacht) { highwayTick(px0); radarTick(px0); } // HGS gişesi, radar
+  if (!city.photo && !city.heli && !city.yacht) { highwayTick(px0); if (!city.deck) radarTick(px0); deckTick({ x: px0, z: pz0 }); } // HGS gişesi, radar, köprü
   fatigueTick(dt); // uzun yolda uykun gelir
   if (!city.heli && !city.photo) icArriveTick(); // bir şehre girince şehir kartı
   for (const w of city.walkers) {
@@ -21550,8 +21552,29 @@ function cityCam() {
   if (city.photo) { const P = city.photo; return { x: P.x, z: P.z, y: P.y, sin: Math.sin(P.yaw), cos: Math.cos(P.yaw), sp: Math.sin(P.p), cp: Math.cos(P.p), p: P.p }; } // fotoğraf modu: serbest kamera
   if (city.heli) { const H = city.heli, yw = H.yaw, b = 30, pp = 0.32; return { x: H.x - Math.sin(yw) * b, z: H.z + Math.cos(yw) * b, y: H.y + 11, sin: Math.sin(yw), cos: Math.cos(yw), sp: Math.sin(pp), cp: Math.cos(pp), p: pp }; }
   if (overlay === 'charcreate') { const yw = city.yaw + Math.PI, b = 9.5, pp = 0.05; return { x: city.x - Math.sin(yw) * b + Math.cos(yw) * 3, z: city.z + Math.cos(yw) * b + Math.sin(yw) * 3, y: 4.2, sin: Math.sin(yw), cos: Math.cos(yw), sp: Math.sin(pp), cp: Math.cos(pp), p: pp }; } // karakter yaratma: önden yakın çekim (karakter solda)
-  const front = city.mycar && city.camFront, yaw = city.yaw + (front ? Math.PI : 0), back = M.back + (M.back > 0 ? extra : 0), p = M.p; // ÖNDEN BAK: kamera arabanın önünde
-  return { x: cx - Math.sin(yaw) * back, z: cz + Math.cos(yaw) * back, y: M.y + (city.riding ? 3 : city.yacht ? 7 : 0) + icRampY(cx, cz), sin: Math.sin(yaw), cos: Math.cos(yaw), sp: Math.sin(p), cp: Math.cos(p), p };
+  const front = city.mycar && city.camFront, yaw = city.yaw + (front ? Math.PI : 0), p0 = M.p;
+  let back = M.back + (M.back > 0 ? extra : 0);
+  // köprü / tümsek yakınında: kamera yükselir, biraz yaklaşır ve aşağı bakar (duvarın, dolgunun içinde kalmaz)
+  // zemin: oyuncunun, kameranın ve aradaki noktaların altındaki yükseklik (tümsek / köprü); büyüğü alınır → kamera tümseğin içine girmez.
+  // köprünün ALTINDAN geçerken (köprüde değilsen, otoyolun üstündeki kısım) kamera köprü tablasının altında kalır.
+  const py = playerY(), sw = Math.sin(yaw), cw = Math.cos(yaw), ahead = city.deck ? 0 : Math.min(30, (city.speed || 0) * 0.5); // hızlıysan önceden davran
+  let gMax = py, under = false;
+  if (M.back > 0 && cx > CITY_EDGE) for (let d = -ahead; d <= back; d += 2) {
+    const sx = cx - sw * d, sz = cz + cw * d, h = icRampY(sx, sz);
+    if (h <= 0) continue;
+    if (!city.deck && Math.abs(sz) < HW + 2) under = true; else if (d >= 0) gMax = Math.max(gMax, h);
+  }
+  const lift = gMax - py; // kameranın arkasında tümsek varsa
+  if (lift > 0.5) back = Math.max(9, back * 0.8);
+  const p = p0 + (lift > 0.5 ? Math.min(0.15, lift * 0.03) : 0);
+  let ty = M.y + (city.riding ? 3 : city.yacht ? 7 : 0) + gMax;
+  if (under && M.y < 30) ty = Math.min(ty, IC_DECK - 1.5); // köprünün altında: tablanın içine girmesin
+  // yumuşak geçiş: kamera her karede hedefe yavaşça yaklaşır (köprü altına girerken biraz daha hızlı)
+  city.camY = city.camY === undefined || Math.abs(city.camY - ty) > 30 ? ty : city.camY + (ty - city.camY) * (under && ty < city.camY ? 0.25 : 0.12);
+  city.camP = city.camP === undefined ? p : city.camP + (p - city.camP) * 0.12;
+  city.camB = city.camB === undefined ? back : city.camB + (back - city.camB) * 0.12;
+  const pp = city.camP, bb = city.camB;
+  return { x: cx - Math.sin(yaw) * bb, z: cz + Math.cos(yaw) * bb, y: city.camY, sin: Math.sin(yaw), cos: Math.cos(yaw), sp: Math.sin(pp), cp: Math.cos(pp), p: pp };
 }
 function toCam(C, x, y, z) {
   const dx = x - C.x, dz = z - C.z, dy = y - C.y;
@@ -22576,12 +22599,18 @@ function glRender() {
   for (let i = 0; i < n; i++) { const [x, z, w, d, h, color, y0] = GLQ.boxes[i]; m.compose(v.set(x, y0 || 0, z), q, s.set(Math.max(0.05, w), Math.max(0.05, h), Math.max(0.05, d))); B.setMatrixAt(i, m); B.setColorAt(i, glCol(color)); }
   B.count = n; B.instanceMatrix.needsUpdate = true; if (B.instanceColor) B.instanceColor.needsUpdate = true;
   const P = [], Cl = [];
-  GLQ.polys.forEach(([pts, color], idx) => { // sonra çizilen (yol) öncekinin (kaldırım) biraz üstünde: titreme olmasın
+  const Nm = [];
+  GLQ.polys.forEach(([pts, color, solid], idx) => { // sonra çizilen (yol) öncekinin (kaldırım) biraz üstünde: titreme olmasın
     const c = glCol(color), y = 0.03 + idx * 0.0006;
-    for (let k = 1; k < pts.length - 1; k++) for (const pt of [pts[0], pts[k], pts[k + 1]]) { P.push(pt[0], y, pt[2]); Cl.push(c.r, c.g, c.b); }
+    let nx = 0, ny = 1, nz = 0;
+    if (solid) { // eğik yüzey (köprü rampası, tümsek yamacı): gerçek yüksekliği ve kendi yönü
+      const a = pts[0], b = pts[1], d = pts[2], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+      nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    }
+    for (let k = 1; k < pts.length - 1; k++) for (const pt of [pts[0], pts[k], pts[k + 1]]) { P.push(pt[0], solid ? pt[1] : y, pt[2]); Cl.push(c.r, c.g, c.b); Nm.push(nx, ny, nz); }
   });
   G.flats.geometry.dispose(); const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(Cl, 3));
-  const Nm = new Float32Array(P.length); for (let i = 1; i < Nm.length; i += 3) Nm[i] = 1; fg.setAttribute('normal', new THREE.BufferAttribute(Nm, 3)); // hepsi yukarı bakar
+  fg.setAttribute('normal', new THREE.Float32BufferAttribute(Nm, 3)); // düz alanlar yukarı bakar, eğikler kendi yönüne
   const Uv = new Float32Array(P.length / 3 * 2); for (let i = 0, j = 0; i < P.length; i += 3, j += 2) { Uv[j] = P[i] / 10; Uv[j + 1] = P[i + 2] / 10; } fg.setAttribute('uv', new THREE.BufferAttribute(Uv, 2)); // asfalt dokusu dünyaya göre
   G.flats.geometry = fg; G.flats.material.side = THREE.DoubleSide;
   const used = {};
@@ -22589,8 +22618,14 @@ function glRender() {
   for (const c of GLQ.cars) {
     const key = c.kind || 'car', pool = G.pools['car_' + key] || (G.pools['car_' + key] = []), k = used[key] || 0;
     let o = pool[k]; if (!o) { o = glCarModel(key); pool.push(o); G.scene.add(o); G.pools.car.push(o); }
-    used[key] = k + 1; o.visible = true; o.position.set(c.x, (c.y || 0) + icRampY(c.x, c.z), c.z); // köprüde yükselir o.rotation.y = c.yaw !== undefined ? c.yaw : c.ns ? Math.PI / 2 : 0; o.userData.paint.color.set(c.col || '#c62828');
-    const u = o.userData; u.door.rotation.y = -(c.door || 0); // açık kapı (biniş / iniş)
+    used[key] = k + 1; o.visible = true; o.position.set(c.x, c.y || 0, c.z); /* köprüde yükselir (y) */ o.rotation.y = c.yaw !== undefined ? c.yaw : c.ns ? Math.PI / 2 : 0; o.userData.paint.color.set(c.col || '#c62828');
+    const u = o.userData;
+    { // yokuşta eğim: arabanın önündeki ve arkasındaki noktanın yüksekliğinden (inişte burun aşağı, çıkışta yukarı), yavaşça değişir
+      let tp = 0; const gy = c.y || 0;
+      if (gy > 0.01) { const fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y), L = 2.4, hf0 = icRampY(c.x + fx * L, c.z + fz * L), hb0 = icRampY(c.x - fx * L, c.z - fz * L); const hf = hf0 > 0 ? hf0 : gy, hb = hb0 > 0 ? hb0 : gy; tp = Math.atan2(hf - hb, 2 * L); }
+      if (u.slotKey !== (c.id || key + k)) { u.slotKey = c.id || key + k; u.pitch = tp; } // havuzdaki model başka arabaya geçti: eğimi taşıma
+      u.pitch = (u.pitch || 0) + (tp - (u.pitch || 0)) * 0.15; o.rotation.z = u.pitch;
+    } u.door.rotation.y = -(c.door || 0); // açık kapı (biniş / iniş)
     u.head.emissiveIntensity = 0.5 + nf * 3; u.tail.emissiveIntensity = 0.4 + nf * 2; u.beam.material.opacity = nf * 0.7; // gece farlar yanar
     if (u.siren) { const on = Math.floor(tt * 4) % 2; u.siren[0].emissiveIntensity = on ? 3 : 0.2; u.siren[1].emissiveIntensity = on ? 0.2 : 3; } // çakar lamba
   }
@@ -22607,7 +22642,7 @@ function glRender() {
     else if (H.key === 'player') { if (!G.playerM) { G.playerM = glManModel(); G.scene.add(G.playerM); } o = G.playerM; } // oyuncu: resimdeki adam (varsayılan)
     else { o = G.pools.human[hi]; if (!o) { o = glHumanModel(); G.pools.human.push(o); G.scene.add(o); } hi++; }
     o.visible = true; const u = o.userData, L = H.look || {}, px = o.position.x, pz = o.position.z, moved = Math.hypot(H.x - px, H.z - pz);
-    o.position.set(H.x, H.y !== undefined ? H.y : icRampY(H.x, H.z), H.z);
+    o.position.set(H.x, H.y !== undefined ? H.y : H.key === 'player' ? playerY() : 0, H.z);
     if (H.key === 'player' && overlay === 'charcreate') o.rotation.y = -yaw + Math.sin(t * 0.6) * 0.7; // karakter yaratma: kameraya dönük, yavaşça döner
     else if (H.key === 'player' && !GLQ.playerWalk) o.rotation.y = Math.PI - (city.yacht ? city.yacht.yaw : yaw);
     else if (moved > 0.01 && moved < 3) o.rotation.y = Math.atan2(H.x - px, H.z - pz);
@@ -22998,7 +23033,7 @@ function gpsRoute() {
   const far = q => q.x > CITY_EDGE + 20, hw0 = { x: CITY_EDGE, z: 0 };
   const toHwy = q => { // q'dan otoyola çıkan yol (otoyoldaki son nokta en sonda)
     if (q.x > ANT_X0 - 40 && q.z > 20) return [{ x: q.x, z: ANT_ROAD_Z }, { x: HWY_END, z: ANT_ROAD_Z }, { x: HWY_END, z: 0 }];
-    const k = icZone(q.x, q.z); if (k >= 0) { const E = IC_EXITS[k]; return [...(q.z < IC_RAMP_Z - 6 ? [{ x: E.bx, z: q.z }] : []), { x: E.bx, z: IC_RAMP_Z }, { x: E.x, z: IC_RAMP_Z }, { x: E.x, z: 0 }]; }
+    const k = icZone(q.x, q.z); if (k >= 0) { const E = IC_EXITS[k]; return [...(q.z < IC_RAMP_Z - 6 ? [{ x: E.bx, z: q.z }] : []), { x: E.bx, z: IC_RAMP_Z }, { x: E.x, z: IC_RAMP_Z }, { x: E.x, z: IC_SL }, { x: icOut(E), z: IC_SL }, { x: icOut(E), z: 4 }]; }
     return [{ x: q.x, z: 0 }];
   };
   let mid;
@@ -23046,7 +23081,7 @@ function gpsMapDraw(x, y, w, h, s, cx0, cz0, full) { // ortak harita çizimi: yo
   for (const [a, b, c, d] of northRoads()) road(a, b, c, d);
   road(-60, PORT_Z - 4, 60, PORT_Z + 4); road(-60, CITY_SOUTH - 4, 60, CITY_SOUTH + 4); road(CITY_EDGE, -HW, HWY_END, HW);
   road(HWY_END - 5, 0, HWY_END + 5, ANT_ROAD_Z + 5); road(ANT_X0 + 10, ANT_ROAD_Z - 5, ANT_X1 - 10, ANT_ROAD_Z + 5); // Antalya
-  for (const E of IC_EXITS) { road(E.x - 5, IC_RAMP_Z, E.x + 5, 0); road(E.x - 5, IC_RAMP_Z - 5, E.bx + 5, IC_RAMP_Z + 5); road(E.bx - 5, E.z - 30, E.bx + 5, IC_RAMP_Z); road(E.bx - 58, E.z - 5, E.bx + 58, E.z + 5); road(E.bx - 58, E.z - 39, E.bx + 58, E.z - 29); } // 26 şehrin yolları
+  for (const E of IC_EXITS) { road(icOut(E) - 5, 0, icOut(E) + 5, IC_SL + 5); road(icOut(E) - 5, IC_SL - 5, E.x + 5, IC_SL + 5); road(E.x - 5, IC_RAMP_Z - 5, E.x + 5, IC_SL); road(E.x - 5, IC_RAMP_Z - 5, E.bx + 5, IC_RAMP_Z + 5); road(E.bx - 5, E.z - 30, E.bx + 5, IC_RAMP_Z); road(E.bx - 58, E.z - 5, E.bx + 58, E.z + 5); road(E.bx - 58, E.z - 39, E.bx + 58, E.z - 29); } // 26 şehrin yolları
   ctx.fillStyle = '#2b6ca3'; { const [a, b] = M(ANT_X0, CITY_SEA), [c] = M(ANT_X1, CITY_SEA); ctx.fillRect(a, b, c - a, h); } ctx.fillStyle = '#d7d7d7';
   // yol adları: "Bursa yolu", "Antalya otoyolu"
   const lf = `bold ${full ? 11 : 9}px system-ui, sans-serif`;
@@ -23133,7 +23168,7 @@ function roadHelp() { // çekici: araba Usta Garajı'nda tamir edilir, benzin ko
 function carLifeBoxes(C, faces) {
   const K = city.chase;
   if (K) { const yw = K.ax === 'ns' ? (K.dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (K.dir > 0 ? 0 : Math.PI); if (glCapture) GLQ.cars.push({ x: K.x, z: K.z, yaw: yw, kind: K.kind, col: K.col }); else drawVehicle(C, faces, K.x, K.z, K.ax === 'ns', 'car', K.col); }
-  if (city.policeCar) { if (glCapture) GLQ.cars.push({ x: city.x, z: city.z, yaw: Math.PI / 2 - city.yaw, kind: 'police', col: '#f5f5f5' }); else drawVehicle(C, faces, city.x, city.z, dirAxis(city.yaw) === 'ns', 'car', '#1e3a8a'); }
+  if (city.policeCar) { if (glCapture) GLQ.cars.push({ x: city.x, z: city.z, y: playerY(), yaw: Math.PI / 2 - city.yaw, kind: 'police', col: '#f5f5f5' }); else drawVehicle(C, faces, city.x, city.z, dirAxis(city.yaw) === 'ns', 'car', '#1e3a8a', playerY()); }
   const T = city.taxi;
   if (T && city.mycar) {
     const K = taxiCurb(T.phase === 'pickup' ? T.from : T.to), P = K.road, S = K.curb;
@@ -23255,9 +23290,10 @@ function drawTaxiHud() {
 // ---- OTOYOL ve HGS gişesi ----
 function highwayTick(prevX) {
   const driving = (city.mycar && activeCar()) || (city.togg && game.togg) || city.policeCar;
+  if (Math.abs(city.z) < HW + 1 && (prevX < TOLL_X) !== (city.x < TOLL_X)) { // gişe: arabayla da yürüyerek de 'Yola Çık!' başlar / şehre dönünce susar
+    if (city.x >= TOLL_X) { city.roadSong = true; if (roadSongAudio) roadSongAudio.currentTime = 0; } else city.roadSong = false;
+  }
   if (driving && Math.abs(city.z) < HW + 1 && (prevX < TOLL_X) !== (city.x < TOLL_X)) {
-    if (city.x >= TOLL_X) { city.roadSong = true; if (roadSongAudio) roadSongAudio.currentTime = 0; showMsg('🎵 Yola Çık! İyi yolculuklar!'); } // otoyola çıkış: yol şarkısı başlar
-    else city.roadSong = false; // şehre dönüş: şarkı susar
     if (game.hgsTag && (game.hgs || 0) >= TOLL_FEE) { game.hgs -= TOLL_FEE; showMsg(`🛣️ HGS: -${TOLL_FEE} TL · kalan bakiye ${game.hgs} TL. İyi yolculuklar!`); beep(1000, 0.08, 'sine', 0.04); }
     else { const fine = TOLL_FEE * 5; game.money = Math.max(0, game.money - fine); showMsg(`🚨 HGS ${game.hgsTag ? 'bakiyen yetersiz' : 'etiketin yok'}! Kaçak geçiş cezası: ${fine} TL. Benzinlikten HGS yükle.`); sadSound(); }
     save();
@@ -23317,37 +23353,82 @@ IC_EXITS.forEach((E, k) => { // her şehrin binaları: simge yapı, lokanta, ote
     { id: `ic${E.i}_otel`, ic: E.i, name: `${n} · Otel`, x: X + 22, z: Z + 18, w: 18, d: 12, h: 22, color: '#ffe0b2', keys: [`${trLower(n)} otel`], front: { x: X + 22, z: Z + 2 }, talk: `${n}'a hoş geldiniz! Odalarımız şehir manzaralı.` },
     { id: `ic${E.i}_bel`, ic: E.i, name: `T.C. ${n} Belediyesi`, x: X - 22, z: Z - 51, w: 18, d: 12, h: 16, color: '#eceff1', keys: [`${trLower(n)} belediye`], front: { x: X - 22, z: Z - 36 }, talk: `${n} Belediyesi: "Şehrimize hoş geldiniz! Temiz şehir, mutlu şehir."` });
 });
+// ---- KAVŞAK (gerçek otoyol çıkışı gibi): sağ şeritten çık → güneydeki çıkış yolu → toprak dolgu (tümsek) ile yüksel →
+// KÖPRÜ ile karşı yönün (otoyolun) ÜSTÜNDEN geç → kuzeydeki yan yoldan inerek şehir yoluna bağlan. Köprünün altından trafik akar.
+const IC_SL = HW + 50, IC_DECK = 7; // güneydeki çıkış yolunun çizgisi (rampa uzun ve yumuşak olsun diye uzakta), köprü yüksekliği
+const IC_RS = IC_SL - 5, IC_RE = HW + 2; // güney rampası: çıkış yolunun KENARINDAN başlar (yol düz kalır), otoyolun kenarında köprü yüksekliğine ulaşır
+function icOut(E) { return E.x - 45; } // otoyoldan ayrılma noktası (çıkıştan önce)
 function icZone(x, z) { // hangi şehrin yolunda / içindesin (-1: hiçbiri)
   for (let k = 0; k < IC_EXITS.length; k++) {
-    const E = IC_EXITS[k];
-    if (Math.abs(x - E.x) < 7 && z < HW + 2 && z > IC_RAMP_Z - 7) return k; // otoyoldan bağlantı
-    if (Math.abs(z - IC_RAMP_Z) < 7 && x > E.x - 7 && x < E.bx + 7) return k; // yan yol (rampa)
+    const E = IC_EXITS[k], o = icOut(E);
+    if (Math.abs(x - o) < 16 && z > HW - 2 && z < IC_SL + 7) return k; // otoyoldan çıkış (güneye, geniş ayrılma şeridi)
+    if (Math.abs(z - IC_SL) < 7 && x > o - 7 && x < E.x + 7) return k; // çıkış yolu
+    if (Math.abs(x - E.x) < 7 && z < IC_SL + 7 && z > IC_RAMP_Z - 7) return k; // köprü (otoyolun üstünden)
+    if (Math.abs(z - IC_RAMP_Z) < 7 && x > E.x - 7 && x < E.bx + 7) return k; // kuzeydeki yan yol (iniş)
     if (Math.abs(x - E.bx) < 7 && z < IC_RAMP_Z + 7 && z > E.z) return k; // şehir yolu
     if (Math.abs(x - E.bx) < IC_HALF && Math.abs(z - E.z) < IC_HALF) return k; // şehir
   }
   return -1;
 }
-// ÜST GEÇİT: otoyoldan şehre giden yan yol, altından dere geçen bir köprü; araba yükselir, köprüden geçer, iner
-const IC_BRIDGE_H = 5;
-function icRampY(x, z) {
-  if (Math.abs(z - IC_RAMP_Z) > 6) return 0;
-  for (const E of IC_EXITS) if (x > E.x - 1 && x < E.bx + 1) { const u = Math.min(1, Math.max(0, (x - E.x) / (E.bx - E.x))); return IC_BRIDGE_H * Math.sin(Math.PI * u); }
+function icRampY(x, z) { // köprünün / dolgu rampanın yüksekliği (bu alanın dışında 0)
+  for (const E of IC_EXITS) {
+    if (Math.abs(x - E.x) <= 5.5 && z <= IC_SL + 5 && z >= IC_RAMP_Z - 5.5) { // güneyden yükselir, otoyolun üstünde düz
+      return z > IC_RE ? IC_DECK * Math.min(1, Math.max(0, (IC_RS - z) / (IC_RS - IC_RE))) : IC_DECK;
+    }
+    if (Math.abs(z - IC_RAMP_Z) <= 5.5 && x > E.x + 5.5 && x <= E.bx + 5) return IC_DECK * Math.max(0, 1 - (x - E.x - 5.5) / (E.bx - 5 - E.x - 5.5)); // kuzeyde iner (şehir yolunun köşesinden önce yere değer)
+  }
   return 0;
 }
-function icBridge(C, faces, E) { // köprü tablası (asfalt), korkuluklar, ayaklar; altında dere
-  const L = E.bx - E.x, st = 3;
-  for (let x = E.x; x < E.bx; x += st) {
-    const y = icRampY(x + st / 2, IC_RAMP_Z);
-    box(C, faces, x + st / 2, IC_RAMP_Z, st + 0.1, 10, 0.5, '#55595e', Math.max(0, y - 0.5)); // tabla
-    if (y > 0.8) { box(C, faces, x + st / 2, IC_RAMP_Z - 5.2, st + 0.1, 0.4, 1.1, '#cfd8dc', y); box(C, faces, x + st / 2, IC_RAMP_Z + 5.2, st + 0.1, 0.4, 1.1, '#cfd8dc', y); } // korkuluk
-    if (y > 0.8) box(C, faces, x + st / 2, IC_RAMP_Z, st + 0.1, 9.6, Math.max(0.1, y - 0.6), '#9ea7ad', 0.05); // köprünün beton gövdesi
-  }
-  for (const f of [0.3, 0.7]) box(C, faces, E.x + L * f, IC_RAMP_Z, 1.6, 8, 0.5, '#8d9399', 0.02); // ayak tabanları
+function deckTick(prev) { // köprünün üstünde misin altında mı? Rampadan (alçak uçtan) girersen üstünde, otoyoldan girersen altında
+  const h = icRampY(city.x, city.z);
+  if (h <= 0) { city.deck = false; return; }
+  if (!city.deck && h < 1.5 && icRampY(prev.x, prev.z) < 1.5) city.deck = true;
 }
-function icCityAt(x, z) { for (let k = 0; k < IC_EXITS.length; k++) { const E = IC_EXITS[k]; if (Math.abs(x - E.bx) < IC_HALF && Math.abs(z - E.z) < IC_HALF) return k; } return -1; }
+function playerY() { return city.deck ? icRampY(city.x, city.z) : 0; }
+// eğik (yokuş) yüzey: WebGL'de gerçek yüksekliğiyle, basit grafikte derinlik sırasına girer
+function slopeQuad(C, faces, v, color) {
+  if (glCapture) { GLQ.polys.push([v, color, true]); return; }
+  const ax = v[1][0] - v[0][0], ay = v[1][1] - v[0][1], az = v[1][2] - v[0][2], bx = v[2][0] - v[0][0], by = v[2][1] - v[0][1], bz = v[2][2] - v[0][2];
+  const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, nl = Math.hypot(nx, ny, nz) || 1;
+  const cx = v.reduce((s, p) => s + p[0], 0) / v.length, cy = v.reduce((s, p) => s + p[1], 0) / v.length, cz = v.reduce((s, p) => s + p[2], 0) / v.length;
+  const depth = toCam(C, cx, cy, cz)[2]; if (depth < -5) return;
+  faces.push({ depth, v, color: shade(color, 0.62 + 0.38 * Math.abs(ny / nl)) });
+}
+// tümsek (dolgu rampa): P(u, w, h) → dünya noktası (u: yol boyunca, w: yana, h: yükseklik); u0'da h0, u1'de h1. wallSide: o yan dik beton duvar (otoyola bakan)
+function icRamp(C, faces, P, u0, h0, u1, h1, wallSide) {
+  const n = Math.max(1, Math.ceil(Math.abs(u1 - u0) / 4));
+  for (let i = 0; i < n; i++) { // 4 m'lik parçalar (basit grafikte sıralama doğru olsun), ama hepsi aynı düz yokuşun parçası: basamak yok
+    const a = u0 + (u1 - u0) * i / n, b = u0 + (u1 - u0) * (i + 1) / n, ha = h0 + (h1 - h0) * i / n, hb = h0 + (h1 - h0) * (i + 1) / n;
+    slopeQuad(C, faces, [P(a, -5, ha + 0.03), P(a, 5, ha + 0.03), P(b, 5, hb + 0.03), P(b, -5, hb + 0.03)], '#55595e'); // asfalt yokuş
+    for (const s of [-1, 1]) {
+      slopeQuad(C, faces, [P(a, s * 4.5, ha + 0.06), P(a, s * 4.7, ha + 0.06), P(b, s * 4.7, hb + 0.06), P(b, s * 4.5, hb + 0.06)], '#eceff1'); // yol kenarı çizgisi
+      slopeQuad(C, faces, [P(a, s * 5, ha), P(a, s * 6, ha), P(b, s * 6, hb), P(b, s * 5, hb)], '#7cb342'); // çimenli banket
+      if (s === wallSide) slopeQuad(C, faces, [P(a, s * 6, ha), P(a, s * 6, 0), P(b, s * 6, 0), P(b, s * 6, hb)], '#9ea7ad'); // dik istinat duvarı
+      else slopeQuad(C, faces, [P(a, s * 6, ha), P(a, s * (6 + 0.8 * ha), 0.02), P(b, s * (6 + 0.8 * hb), 0.02), P(b, s * 6, hb)], '#6aa84f'); // tümseğin çimenli yamacı
+      if (Math.max(ha, hb) > 0.4) slopeQuad(C, faces, [P(a, s * 5.2, ha), P(b, s * 5.2, hb), P(b, s * 5.2, hb + 1.1), P(a, s * 5.2, ha + 1.1)], '#cfd8dc'); // korkuluk (yokuşa paralel)
+    }
+  }
+}
+function icBridge(C, faces, E) { // dolgu rampa (çimenli tümsek), köprü tablası, korkuluklar, ayaklar
+  const D = IC_DECK, R = IC_RAMP_Z, zN = R - 5.5;
+  icRamp(C, faces, (u, w, h) => [E.x + w, h, u], IC_RS, 0, IC_RE, D, 0); // güneyden yumuşakça yükselen tümsek
+  box(C, faces, E.x, IC_RE + 0.7, 2 * (6 + 0.8 * D), 1.4, D - 0.3, '#9ea7ad'); // güney köprü ayağı (tümseğin ucundaki beton duvar)
+  box(C, faces, E.x, (IC_RE + zN) / 2, 11, IC_RE - zN, 0.6, '#55595e', D - 0.6); // köprü tablası (otoyolun üstünde, düz)
+  box(C, faces, E.x, (IC_RE + zN) / 2, 11.2, IC_RE - zN, 0.25, '#9ea7ad', D - 0.85); // tablanın altı
+  box(C, faces, E.x - 5.2, (IC_RE + zN) / 2, 0.4, IC_RE - zN, 1.1, '#cfd8dc', D); // sol korkuluk (baştan sona)
+  box(C, faces, E.x + 5.2, (IC_RE + R + 5) / 2, 0.4, IC_RE - R - 5, 1.1, '#cfd8dc', D); // sağ korkuluk (yan yola sapılan yerde açık)
+  box(C, faces, E.x, zN + 0.2, 11, 0.4, 1.1, '#cfd8dc', D); // kuzey uçtaki korkuluk
+  box(C, faces, E.x, (-HW - 2.5 + zN) / 2, 11, -HW - 2.5 - zN, D - 0.6, '#6aa84f'); // kuzey tarafta tablanın altı dolgu
+  box(C, faces, E.x, -HW - 2.5, 12, 1.4, D - 0.6, '#9ea7ad'); // kuzey köprü ayağı
+  box(C, faces, E.x, 0, 1.6, 1.4, D - 0.6, '#9ea7ad'); // orta ayak
+  icRamp(C, faces, (u, w, h) => [u, h, R + w], E.x + 5.5, D, E.bx - 5, 0, 1); // kuzeyde yan yoldan iniş (otoyola bakan yanı beton duvar)
+}
 function icOnRoad(x, z) { // şehir yolları asfalt mı
   for (const E of IC_EXITS) {
-    if (Math.abs(x - E.x) <= 5 && z <= HW && z >= IC_RAMP_Z - 5) return true;
+    const o = icOut(E);
+    if (Math.abs(x - o) <= 14 && z >= HW - 2 && z <= IC_SL + 5) return true; // geniş çıkış ağzı
+    if (Math.abs(z - IC_SL) <= 5 && x >= o - 5 && x <= E.x + 5) return true;
+    if (Math.abs(x - E.x) <= 5 && z <= IC_SL + 5 && z >= IC_RAMP_Z - 5) return true;
     if (Math.abs(z - IC_RAMP_Z) <= 5 && x >= E.x - 5 && x <= E.bx + 5) return true;
     if (Math.abs(x - E.bx) <= 5 && z <= IC_RAMP_Z + 5 && z >= E.z - IC_HALF + 4) return true;
     if ((Math.abs(z - E.z) <= 5 || Math.abs(z - (E.z - 34)) <= 5) && Math.abs(x - E.bx) <= IC_HALF - 4) return true; // iki cadde
@@ -23356,10 +23437,9 @@ function icOnRoad(x, z) { // şehir yolları asfalt mı
 }
 function icScene(C, faces, flat) { // şehir yolları ve yakındaki şehirlerin binaları, lambaları, tabelaları
   for (const E of IC_EXITS) {
-    const X = E.bx, Z = E.z;
-    flat(E.x - 5, IC_RAMP_Z - 5, E.x + 5, -HW, '#55595e'); // otoyoldan bağlantı
-    { const mx = (E.x + X) / 2; flat(mx - 4, IC_RAMP_Z - 40, mx + 4, -HW - 1.5, '#4fa3d8'); } // köprünün altından geçen dere
-    if (Math.abs(E.x - C.x) < 400) icBridge(C, faces, E); // yan yol: üst geçit (köprü)
+    const X = E.bx, Z = E.z, o = icOut(E);
+    flat(o - 14, HW, o + 14, IC_SL + 5, '#55595e'); flat(o - 14, IC_SL - 5, E.x + 5, IC_SL + 5, '#55595e'); // otoyoldan çıkış ve çıkış yolu (güneyde)
+    if (Math.abs(E.x - C.x) < 400) icBridge(C, faces, E); // tümsekten yükselen, karşı yolun üstünden geçen köprü
     flat(X - 5, Z - IC_HALF + 4, X + 5, IC_RAMP_Z - 5, '#55595e'); // şehir yolu
     flat(X - 5.4, Z + IC_HALF, X - 5, IC_RAMP_Z - 5, '#d6d6d6'); flat(X + 5, Z + IC_HALF, X + 5.4, IC_RAMP_Z - 5, '#d6d6d6'); // yol kenarı çizgisi
     for (let z = IC_RAMP_Z - 12; z > Z + IC_HALF; z -= 14) flat(X - 0.3, z - 6, X + 0.3, z, '#ffffff');
@@ -23367,24 +23447,22 @@ function icScene(C, faces, flat) { // şehir yolları ve yakındaki şehirlerin 
     const near = Math.abs(X - C.x) < 220 && Math.abs(Z - C.z) < 300;
     for (const zz of [Z, Z - 34]) { flat(X - IC_HALF + 4, zz - 5, X + IC_HALF - 4, zz + 5, '#55595e'); flat(X - IC_HALF + 4, zz + 5, X + IC_HALF - 4, zz + 7, '#d7ccc8'); flat(X - IC_HALF + 4, zz - 7, X + IC_HALF - 4, zz - 5, '#d7ccc8'); } // iki cadde ve kaldırım
     flat(X - 50, Z + 8, X - 8, Z + 40, '#cfd8dc'); // meydan
-    // sokak lambaları: şehir yolu boyunca (resimdeki gibi)
-    for (let z = IC_RAMP_Z - 20; z > Z + IC_HALF; z -= 30) if (Math.abs(z - C.z) < 260 && Math.abs(X - C.x) < 160) { box(C, faces, X + 7, z, 0.3, 0.3, 9, '#8d9399'); box(C, faces, X + 5.5, z, 3, 0.3, 0.3, '#8d9399', 9); box(C, faces, X + 4.4, z, 1, 0.5, 0.25, '#fff8e1', 8.7); }
-    // kavşakta yön tabelaları (yeşil: şehir merkezi, mavi: otoyol) ve girişte mavi "İLİMİZE HOŞ GELDİNİZ" panosu
-    box(C, faces, X - 8, IC_RAMP_Z - 9, 0.3, 0.3, 4.5, '#9e9e9e'); box(C, faces, X - 8, IC_RAMP_Z - 9, 0.3, 4, 1.4, '#2e7d32', 4.5); box(C, faces, X - 8, IC_RAMP_Z - 9, 0.3, 4, 1, '#1565c0', 3.3);
-    const bz = Z + IC_HALF + 18; for (const dx of [-5, 5]) box(C, faces, X + 14 + dx, bz, 0.4, 0.4, 3, '#cfd8dc'); box(C, faces, X + 14, bz, 14, 0.5, 5, '#1a237e', 3);
-    box(C, faces, E.x + 9, -HW - 3, 0.3, 0.3, 4.5, '#9e9e9e'); box(C, faces, E.x + 9, -HW - 3, 0.3, 6, 1.8, '#2e7d32', 4.5); // otoyolda çıkış tabelası
+    for (let z = IC_RAMP_Z - 20; z > Z + IC_HALF; z -= 30) if (Math.abs(z - C.z) < 260 && Math.abs(X - C.x) < 160) { box(C, faces, X + 7, z, 0.3, 0.3, 9, '#8d9399'); box(C, faces, X + 5.5, z, 3, 0.3, 0.3, '#8d9399', 9); box(C, faces, X + 4.4, z, 1, 0.5, 0.25, '#fff8e1', 8.7); } // sokak lambaları
+    box(C, faces, X - 8, IC_RAMP_Z - 9, 0.3, 0.3, 4.5, '#9e9e9e'); box(C, faces, X - 8, IC_RAMP_Z - 9, 0.3, 4, 1.4, '#2e7d32', 4.5); box(C, faces, X - 8, IC_RAMP_Z - 9, 0.3, 4, 1, '#1565c0', 3.3); // yön tabelaları
+    const bz = Z + IC_HALF + 18; for (const dx of [-5, 5]) box(C, faces, X + 14 + dx, bz, 0.4, 0.4, 3, '#cfd8dc'); box(C, faces, X + 14, bz, 14, 0.5, 5, '#1a237e', 3); // İLİMİZE HOŞ GELDİNİZ panosu
+    box(C, faces, o - 18, HW + 3, 0.3, 0.3, 4.5, '#9e9e9e'); box(C, faces, o - 18, HW + 3, 0.3, 6, 1.8, '#2e7d32', 4.5); // otoyolda çıkış tabelası (sağda)
     if (!near) continue;
     const k = IC_EXITS.indexOf(E);
-    box(C, faces, X - 29, Z + 24, 1.4, 1.4, 6 + (k % 3), '#9e9e9e'); box(C, faces, X - 29, Z + 24, 4, 4, 0.6, IC_LANDMARK[k % 10], 6 + (k % 3)); // meydanda anıt / saat kulesi
-    // apartmanlar ve evler (her şehirde biraz farklı yükseklik)
+    box(C, faces, X - 29, Z + 24, 1.4, 1.4, 6 + (k % 3), '#9e9e9e'); box(C, faces, X - 29, Z + 24, 4, 4, 0.6, IC_LANDMARK[k % 10], 6 + (k % 3)); // anıt
     const B = [[-48, -17], [48, -17], [-48, 18], [48, 18], [-48, -51], [22, -51], [48, -51], [-22, 50], [22, 50], [-48, 50], [48, 50]];
     B.forEach(([dx, dz], j) => { const h = 8 + hash(k * 13 + j, 77) % 22, c = ['#ffccbc', '#d1c4e9', '#c8e6c9', '#b3e5fc', '#fff9c4', '#f8bbd0', '#d7ccc8'][(k + j) % 7]; box(C, faces, X + dx, Z + dz, 12, 11, h, c); box(C, faces, X + dx, Z + dz, 12.6, 11.6, 0.8, h > 16 ? '#90a4ae' : '#b5452f', h); });
   }
 }
+function icCityAt(x, z) { for (let k = 0; k < IC_EXITS.length; k++) { const E = IC_EXITS[k]; if (Math.abs(x - E.bx) < IC_HALF && Math.abs(z - E.z) < IC_HALF) return k; } return -1; }
 function icLabels(sign) {
   for (const E of IC_EXITS) {
     const [n, , ic] = INTERCITY[E.i], N = n.toUpperCase(), X = E.bx, Z = E.z;
-    sign(E.x + 9, 7.2, -HW - 3, `${ic} ÇIKIŞ → ${N}`, '#2e7d32');
+    sign(icOut(E) - 18, 7.2, HW + 3, `${ic} ÇIKIŞ → ${N}`, '#2e7d32'); sign(E.x, IC_DECK + 3.2, IC_SL - 4, `⬆ ${N} (köprüden)`, '#2e7d32');
     sign(X - 8, 6.4, IC_RAMP_Z - 9, `↑ ${N} ŞEHİR MERKEZİ`, '#2e7d32'); sign(X - 8, 4.4, IC_RAMP_Z - 9, '↓ OTOYOL · ANTALYA', '#1565c0');
     sign(X + 14, 7.4, Z + IC_HALF + 18, `İLİMİZE HOŞ GELDİNİZ`, '#1a237e'); sign(X + 14, 5.2, Z + IC_HALF + 18, `T.C. ${N} BELEDİYESİ`, '#283593');
   }
@@ -23735,10 +23813,10 @@ function highwayScene(C, faces, flat) { // yol, şerit çizgileri, bariyerler, H
   const near = (x, r = 320) => Math.abs(x - C.x) < r;
   // bariyerler, km tabelaları ve yol kenarı ağaçları: sadece kameranın yakınında
   const k0 = Math.max(CITY_EDGE + 20, Math.floor((C.x - 300) / 8) * 8), k1 = Math.min(HWY_END - 6, C.x + 300);
-  for (let k = k0; k < k1; k += 8) { if (IC_EXITS.some(E => k > E.x - 8 && k < E.x + 8)) continue; box(C, faces, k, -HW - 1, 0.3, 0.3, 1.1, '#9e9e9e'); box(C, faces, k, HW + 1, 0.3, 0.3, 1.1, '#9e9e9e'); }
-  if (k1 > k0) { let a = k0; for (const E of IC_EXITS.filter(E => E.x > k0 && E.x < k1).sort((p, q) => p.x - q.x)) { if (E.x - 8 > a) box(C, faces, (a + E.x - 8) / 2, -HW - 1, E.x - 8 - a, 0.2, 0.3, '#bdbdbd', 0.9); a = E.x + 8; } if (k1 > a) box(C, faces, (a + k1) / 2, -HW - 1, k1 - a, 0.2, 0.3, '#bdbdbd', 0.9); box(C, faces, (k0 + k1) / 2, HW + 1, k1 - k0, 0.2, 0.3, '#bdbdbd', 0.9); } // çıkışlarda bariyer açık
+  for (let k = k0; k < k1; k += 8) { box(C, faces, k, -HW - 1, 0.3, 0.3, 1.1, '#9e9e9e'); if (!IC_EXITS.some(E => k > icOut(E) - 16 && k < icOut(E) + 16)) box(C, faces, k, HW + 1, 0.3, 0.3, 1.1, '#9e9e9e'); }
+  if (k1 > k0) { let a = k0; for (const E of IC_EXITS.filter(E => icOut(E) > k0 && icOut(E) < k1).sort((p, q) => p.x - q.x)) { const o = icOut(E); if (o - 16 > a) box(C, faces, (a + o - 16) / 2, HW + 1, o - 16 - a, 0.2, 0.3, '#bdbdbd', 0.9); a = o + 16; } if (k1 > a) box(C, faces, (a + k1) / 2, HW + 1, k1 - a, 0.2, 0.3, '#bdbdbd', 0.9); box(C, faces, (k0 + k1) / 2, -HW - 1, k1 - k0, 0.2, 0.3, '#bdbdbd', 0.9); } // çıkışlarda bariyer açık
   for (let k = Math.floor((C.x - 320) / 34) * 34; k < C.x + 320; k += 34) {
-    if (k < CITY_EDGE + 30 || k > HWY_END - 30 || Math.abs(k - REST_X) < 40 || IC_EXITS.some(E => k > E.x - 14 && k < E.bx + 14)) continue;
+    if (k < CITY_EDGE + 30 || k > HWY_END - 30 || Math.abs(k - REST_X) < 40 || IC_EXITS.some(E => k > icOut(E) - 20 && k < E.bx + 14)) continue;
     for (const side of [-1, 1]) { const h = hash(k, side + 7), z = side * (16 + h % 40), sz = 0.8 + (h % 5) / 8; if (glCapture) (GLQ.trees || (GLQ.trees = [])).push([k + (h >> 4) % 14, z, sz]); else { box(C, faces, k, z, 0.8, 0.8, 3.5 * sz, '#6d4c35'); box(C, faces, k, z, 4 * sz, 4 * sz, 4 * sz, '#3f8f35', 3.2 * sz); } }
   }
   for (let k = 600; k < HWY_END; k += 500) if (near(k)) { box(C, faces, k, -HW - 4, 0.3, 0.3, 6, '#9e9e9e'); box(C, faces, k, -HW - 4, 0.3, 6, 2.4, '#2e7d32', 5); } // yeşil km tabelaları
@@ -24265,8 +24343,8 @@ function drawCity3DCore(GLM) {
     if (A && at > 1.45) city.carAnim = null;
     const ramp = (a, b) => Math.min(1, Math.max(0, (at - a) / (b - a)));
     const doorOf = () => !A ? 0 : A.type === 'in' ? 1.1 * (ramp(0.45, 0.8) - ramp(1.05, 1.35)) : 1.1 * (ramp(0, 0.3) - ramp(1.0, 1.35));
-    if (!city.riding && city.mycar && activeCar()) { const c = activeCar(); GLQ.cars.push({ x: city.x, z: city.z, yaw: Math.PI / 2 - city.yaw, kind: kindOf(c), col: CAR_COLORS[c.col] || '#c62828', door: A && A.type === 'in' ? doorOf() : 0 }); }
-    else if (!city.riding && city.togg && game.togg) GLQ.cars.push({ x: city.x, z: city.z, yaw: Math.PI / 2 - city.yaw, kind: 'car', col: '#eceff1', door: A && A.type === 'in' ? doorOf() : 0 });
+    if (!city.riding && city.mycar && activeCar()) { const c = activeCar(); GLQ.cars.push({ x: city.x, z: city.z, y: playerY(), yaw: Math.PI / 2 - city.yaw, kind: kindOf(c), col: CAR_COLORS[c.col] || '#c62828', door: A && A.type === 'in' ? doorOf() : 0 }); }
+    else if (!city.riding && city.togg && game.togg) GLQ.cars.push({ x: city.x, z: city.z, y: playerY(), yaw: Math.PI / 2 - city.yaw, kind: 'car', col: '#eceff1', door: A && A.type === 'in' ? doorOf() : 0 });
     if (game.cars) for (const c of roadCars()) if (c.park && !(city.mycar && c.uid === game.cars.active)) GLQ.cars.push({ x: c.park.x, z: c.park.z, yaw: Math.PI / 2 - (c.park.yaw || 0), kind: kindOf(c), col: CAR_COLORS[c.col] || '#9e9e9e', door: A && A.type === 'out' && A.uid === c.uid ? doorOf() : 0 });
     if (A && A.type === 'out' && A.garage && at < 1.45) GLQ.cars.push({ x: A.x, z: A.z, yaw: Math.PI / 2 - A.yaw, kind: A.kind, col: A.col, door: doorOf() }); // garaja girecek araba inene kadar görünür
     if (A && at < 1.45) {
@@ -24288,12 +24366,12 @@ function drawCity3DCore(GLM) {
   else if (!city.riding && city.mycar && activeCar()) { if (!carImg(activeCar().m, 'arka') && !carImg(activeCar().m, 'yan')) drawMyCarBoxes(C, faces); } // galeriden aldığın araba (fotoğrafı yoksa kutularla)
   else if (!city.riding && city.togg && game.togg) { /* TOGG: kutularla değil, sonra arkadan resim olarak çizilir (drawToggRear) */ }
   else if (!city.riding && !city.policeCar && !city.heli) { // oyuncu
-    const look = playerLook(1);
-    box(C, faces, city.x, city.z, 1.8, 1.4, 2.4, look.legs);
-    box(C, faces, city.x, city.z, 2.2, 1.6, 2.4, look.shirt, 2.4);
-    if (look.stripe) box(C, faces, city.x, city.z, 0.7, 1.7, 2.3, look.stripe, 2.45); // forma çizgisi
-    box(C, faces, city.x, city.z, 1.6, 1.6, 1.6, '#f1c27d', 4.8);
-    box(C, faces, city.x, city.z, 1.8, 1.8, 0.5, look.hat || '#444', 6.4);
+    const look = playerLook(1), py = playerY(); // köprüdeyse yukarıda
+    box(C, faces, city.x, city.z, 1.8, 1.4, 2.4, look.legs, py);
+    box(C, faces, city.x, city.z, 2.2, 1.6, 2.4, look.shirt, 2.4 + py);
+    if (look.stripe) box(C, faces, city.x, city.z, 0.7, 1.7, 2.3, look.stripe, 2.45 + py); // forma çizgisi
+    box(C, faces, city.x, city.z, 1.6, 1.6, 1.6, '#f1c27d', 4.8 + py);
+    box(C, faces, city.x, city.z, 1.8, 1.8, 0.5, look.hat || '#444', 6.4 + py);
   }
   faces.sort((a, b) => b.depth - a.depth);
   for (const f of faces) { if (f.draw) { f.draw(); continue; } cityPoly(C, f.v, HD ? hdFog(f.color, f.depth, nf) : f.color); if (f.tex && f.depth < 150) cityFaceTex(C, f, nf); } // yakın duvarlarda pencereler (ULTRA: cam + sis)
@@ -24721,18 +24799,18 @@ function cityLifeTick(dt) {
 
 // ---- 3B çizim ----
 function vehBox(C, faces, x, z, ns, len, wid, h, col, y0) { box(C, faces, x, z, ns ? wid : len, ns ? len : wid, h, col, y0); }
-function drawVehicle(C, faces, x, z, ns, kind, col) {
-  if (glCapture) { GLQ.cars.push({ x, z, ns, kind, col }); return; } // gerçekçi 3B araba modeli
+function drawVehicle(C, faces, x, z, ns, kind, col, y = 0) { // y: köprüdeyse yükseklik
+  if (glCapture) { GLQ.cars.push({ x, z, y, ns, kind, col }); return; } // gerçekçi 3B araba modeli
   const big = kind === 'bus' || kind === 'fire', len = kind === 'bus' ? 10 : big ? 8 : 5.5, wid = big ? 3.4 : 3;
-  vehBox(C, faces, x, z, ns, len, wid, big ? 3.2 : 1.6, col, 0.5);
-  if (kind === 'bus') vehBox(C, faces, x, z, ns, len * 0.96, wid + 0.1, 1, '#90caf9', 2.2); // pencere şeridi
-  else vehBox(C, faces, x, z, ns, len * 0.55, wid * 0.9, 1.2, kind === 'car' ? '#90caf9' : shade(col, 0.92), big ? 3.7 : 2.1);
-  if (kind === 'amb') vehBox(C, faces, x, z, ns, len * 1.01, wid + 0.1, 0.4, '#e53935', 1.2);
-  if (kind === 'pol') vehBox(C, faces, x, z, ns, len * 0.3, wid * 1.02, 0.6, '#ffffff', 1.4);
-  if (kind === 'fire') vehBox(C, faces, x, z, ns, len * 0.8, 0.6, 0.5, '#bdbdbd', 4.9); // merdiven
+  vehBox(C, faces, x, z, ns, len, wid, big ? 3.2 : 1.6, col, 0.5 + y);
+  if (kind === 'bus') vehBox(C, faces, x, z, ns, len * 0.96, wid + 0.1, 1, '#90caf9', 2.2 + y); // pencere şeridi
+  else vehBox(C, faces, x, z, ns, len * 0.55, wid * 0.9, 1.2, kind === 'car' ? '#90caf9' : shade(col, 0.92), (big ? 3.7 : 2.1) + y);
+  if (kind === 'amb') vehBox(C, faces, x, z, ns, len * 1.01, wid + 0.1, 0.4, '#e53935', 1.2 + y);
+  if (kind === 'pol') vehBox(C, faces, x, z, ns, len * 0.3, wid * 1.02, 0.6, '#ffffff', 1.4 + y);
+  if (kind === 'fire') vehBox(C, faces, x, z, ns, len * 0.8, 0.6, 0.5, '#bdbdbd', 4.9 + y); // merdiven
   if (kind === 'amb' || kind === 'pol' || kind === 'fire') { // dönen tepe lambası
     const on = Math.floor(city.t * 6) % 2;
-    box(C, faces, x, z, 1, 1, 0.6, on ? '#ff1744' : '#2979ff', big ? 4.9 : 3.3);
+    box(C, faces, x, z, 1, 1, 0.6, on ? '#ff1744' : '#2979ff', (big ? 4.9 : 3.3) + y);
   }
 }
 function cityLifeFlats(C, flat) {
