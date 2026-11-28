@@ -19957,7 +19957,7 @@ function drawPickTeam() {
 
 // ===================== Hayvanat bahçesi, sera, akvaryum, liman, havalimanı =====================
 // 3B şehirdeki binaların içi (ESC ile şehre dönülür)
-const CITY_OVERLAYS = new Set(['butik', 'banka', 'closet', 'benzinlik', 'yikama', 'otofuar', 'otoyol', 'charcreate', 'airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
+const CITY_OVERLAYS = new Set(['gps', 'butik', 'banka', 'closet', 'benzinlik', 'yikama', 'otofuar', 'otoyol', 'charcreate', 'airport', 'mega', 'science', 'orient', 'togg', 'airline', 'signal', 'alienworld', 'shipyard', 'rocketcenter', 'zoo', 'greenhouse', 'trade', 'cinema', 'home', 'tea', 'factory', 'weather', 'sculpt', 'telescope', 'race', 'olympics', 'daha17', 'marathon', 'planerace', 'detective', 'spy',
   'funfair', 'hospital', 'firestation', 'police', 'school', 'military', 'sports', 'winter', 'checkpoint', 'jail', 'repair', 'textile', 'histflight', 'hazel', 'toys', 'ebru', 'hotel', 'garage', 'teknofest',
   'doviz', 'municipal', 'tram', 'holding', 'rize', 'avm', 'berber', 'pharmacy', 'pazar', 'uni', 'bogaz',
   'metro3d', 'icecream', 'concert', 'bookfair', 'passctl', 'customs', 'galeri', 'carcol', 'bossmuseum', 'garajev']);
@@ -20308,6 +20308,7 @@ function drawCityOverlay() {
   else if (overlay === 'rize') drawRize();
   else if (overlay === 'avm') drawAvm();
   else if (overlay === 'butik') drawButik();
+  else if (overlay === 'gps') drawGpsMap();
   else if (overlay === 'banka') drawBankBranch();
   else if (overlay === 'closet') drawCloset();
   else if (overlay === 'benzinlik') drawFuelStation();
@@ -21445,6 +21446,8 @@ function updateCity(dt) {
   thiefTick(dt); // yankesici
   chaseTick(dt); // çalınan araba kovalamacası
   taxiTick(dt);  // taksicilik
+  gpsTick();     // GPS: rota yenilenir, varınca biter
+  if (pressed.has('KeyG') && !city.photo) { pressed.delete('KeyG'); gpsUI.res = null; overlay = 'gps'; return; } // büyük harita
   const px0 = city.x;
   if (city.photo) photoTick(dt); // 3B fotoğraf modu: serbest kamera
   else if (city.heli) heliTick(dt); // helikopter turu
@@ -22814,6 +22817,114 @@ function thiefBoxes(C, faces) { // hırsız koşar; yakalanınca yanında polis 
   if (T.caught) drawVehicle(C, faces, T.x + 5, T.z, true, 'car', '#1e3a8a');
 }
 
+// ===================== GPS HARİTA: köşede mini harita, yer ara, en kısa yol, süre, benzin yeter mi =====================
+// 1 birim ≈ 10 metre. Yol yolların üstünden bulunur (makam aracının kullandığı yol bulma).
+const GPS_M = 10;
+const gpsUI = { q: '', res: null };
+function gpsSearch(q) {
+  const t = trLower(q || '').trim(); if (!t) return [];
+  const exact = matchPlace(q), list = CITY_PLACES.filter(p => cityVisible(p) && (trLower(p.name).includes(t) || p.keys.some(k => k.includes(t) || t.includes(k))));
+  if (exact && !list.includes(exact)) list.unshift(exact);
+  return list.slice(0, 8);
+}
+function gpsSetDest(p) {
+  city.gps = { p, at: 0 }; gpsRoute(); overlay = 'city3d';
+  const I = gpsInfo(); showMsg(`🗺️ Rota: ${p.name} · ${I.m} · ${I.timeTxt}${I.fuelTxt ? ' · ' + I.fuelTxt : ''}`); beep(880, 0.06, 'triangle', 0.04);
+}
+function gpsRoute() {
+  const G = city.gps; if (!G) return;
+  const f = placeFront(G.p), from = { x: city.x, z: city.z };
+  const raw = [from, ...routeTo(from, f), f], pts = [];
+  for (const q of raw) { const l = pts[pts.length - 1]; if (!l || Math.hypot(l.x - q.x, l.z - q.z) > 0.5) pts.push({ x: q.x, z: q.z }); }
+  G.pts = pts; G.dist = pts.reduce((s, q, i) => s + (i ? Math.hypot(q.x - pts[i - 1].x, q.z - pts[i - 1].z) : 0), 0); G.at = performance.now();
+}
+function gpsInfo() {
+  const G = city.gps; if (!G) return null;
+  const car = city.mycar && activeCar(), togg = city.togg && game.togg && !car, drive = car || togg || city.policeCar;
+  const sp = city.policeCar ? 64 : car ? myCarSpeed() : togg ? 55 : 34, sec = Math.round(G.dist / sp), meters = Math.round(G.dist * GPS_M);
+  const realKmh = drive ? 50 : 5, realMin = Math.max(1, Math.round(meters / (realKmh * 1000 / 60))); // gerçek hayatta: şehir içi 50 km/s arabayla, yürüyerek 5 km/s
+  const m = meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${meters} m`;
+  let fuelTxt = '', fuelOk = true;
+  if (car) { const need = Math.ceil(sec * 0.28), have = Math.floor(carFuel(car)); fuelOk = have >= need; fuelTxt = fuelOk ? `⛽ benzin yeter (%${need} gider, %${have} var)` : `⛽ BENZİN YETMEZ! (%${need} lazım, %${have} var)`; }
+  else if (togg) { const need = Math.ceil(sec * 0.8 * toggDrainMul()), have = Math.floor(game.togg.bat); fuelOk = have >= need; fuelTxt = fuelOk ? `🔋 şarj yeter (%${need})` : `🔋 ŞARJ YETMEZ! (%${need} lazım)`; }
+  return { m, sec, realMin, fuelTxt, fuelOk, timeTxt: `oyunda ~${sec} sn · gerçek hayatta ~${realMin} dk ${drive ? 'arabayla' : 'yürüyerek'}` };
+}
+function gpsTick() {
+  const G = city.gps; if (!G) return;
+  if (performance.now() - G.at > 700) gpsRoute(); // ilerledikçe yol yeniden hesaplanır
+  const f = placeFront(G.p);
+  if (Math.hypot(f.x - city.x, f.z - city.z) < 12) { showMsg(`🏁 Vardın: ${G.p.name}! (E ile gir)`); happySound(); city.gps = null; }
+}
+function gpsFlats(C) { // yolun üstünde mavi rota çizgisi
+  const G = city.gps; if (!G || !G.pts) return;
+  for (let i = 1; i < G.pts.length; i++) {
+    const a = G.pts[i - 1], b = G.pts[i], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * 0.8, nz = dx / l * 0.8;
+    cityPoly(C, [[a.x + nx, 0.05, a.z + nz], [b.x + nx, 0.05, b.z + nz], [b.x - nx, 0.05, b.z - nz], [a.x - nx, 0.05, a.z - nz]], '#2196f3');
+  }
+}
+function gpsMapDraw(x, y, w, h, s, cx0, cz0, full) { // ortak harita çizimi: yollar, yerler, rota, oyuncu
+  const M = (wx, wz) => [x + w / 2 + (wx - cx0) * s, y + h / 2 + (wz - cz0) * s];
+  ctx.save(); roundRect(x, y, w, h, full ? 10 : 14); ctx.clip();
+  ctx.fillStyle = '#3d6b35'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#2b6ca3'; { const [, sy] = M(0, CITY_SEA); ctx.fillRect(x, sy, w, y + h - sy); } // deniz
+  const road = (x0, z0, x1, z1) => { const [a, b] = M(x0, z0), [c, d] = M(x1, z1); ctx.fillRect(Math.min(a, c), Math.min(b, d), Math.max(2, Math.abs(c - a)), Math.max(2, Math.abs(d - b))); };
+  ctx.fillStyle = '#d7d7d7';
+  for (const rx of CITY_X) road(rx - 4, rx === 0 ? -104 : -84, rx + 4, rx === 0 ? CITY_SOUTH + 4 : 84);
+  for (const rz of CITY_Z) road(-CITY_EDGE - 4, rz - 4, CITY_EDGE + 4, rz + 4);
+  for (const [a, b, c, d] of northRoads()) road(a, b, c, d);
+  road(-60, PORT_Z - 4, 60, PORT_Z + 4); road(-60, CITY_SOUTH - 4, 60, CITY_SOUTH + 4); road(CITY_EDGE, -5, HWY_END, 5);
+  for (const p of CITY_PLACES) {
+    if (!cityVisible(p)) continue;
+    const [px, pz] = M(p.x, p.z), pw = Math.max(3, (p.w || 14) * s), pd = Math.max(3, (p.d || 14) * s);
+    if (px < x - 20 || px > x + w + 20 || pz < y - 20 || pz > y + h + 20) continue;
+    ctx.fillStyle = p.stadium ? '#43a047' : p.flat || p.color || '#9e9e9e'; ctx.fillRect(px - pw / 2, pz - pd / 2, pw, pd);
+    if (full) button(px - Math.max(6, pw / 2), pz - Math.max(6, pd / 2), Math.max(12, pw), Math.max(12, pd), () => { gpsUI.res = [p]; gpsUI.sel = p; });
+  }
+  const G = city.gps;
+  if (G && G.pts) { // rota
+    ctx.strokeStyle = '#1e88e5'; ctx.lineWidth = full ? 5 : 4; ctx.lineJoin = 'round'; ctx.beginPath();
+    G.pts.forEach((q, i) => { const [mx, mz] = M(q.x, q.z); if (i) ctx.lineTo(mx, mz); else ctx.moveTo(mx, mz); }); ctx.stroke();
+    const f = placeFront(G.p), [fx, fz] = M(f.x, f.z); text('🏁', fx, fz + 4, `${full ? 20 : 16}px system-ui, sans-serif`, '#fff', 'center');
+  }
+  if (full && gpsUI.sel && gpsUI.sel !== (G && G.p)) { const [sx, sz] = M(gpsUI.sel.x, gpsUI.sel.z); ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sz, 12, 0, Math.PI * 2); ctx.stroke(); }
+  // oyuncu oku (baktığın yöne döner)
+  const [ox, oz] = M(city.x, city.z);
+  ctx.save(); ctx.translate(ox, oz); ctx.rotate(city.yaw); ctx.fillStyle = '#ff5252'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(7, 7); ctx.lineTo(0, 3); ctx.lineTo(-7, 7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  ctx.restore();
+  if (!full) { ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2; roundRect(x, y, w, h, 14); ctx.stroke(); text('K', x + w / 2, y + 14, 'bold 11px system-ui, sans-serif', '#fff', 'center'); }
+}
+function drawMiniMap() { // sol üstte, bilgi panelinin altında
+  if (city.photo) return;
+  const x = 10, y = 88, w = 180, h = 150;
+  gpsMapDraw(x, y, w, h, 0.75, city.x, city.z, false);
+  button(x, y, w, h, () => { gpsUI.res = null; gpsUI.sel = null; overlay = 'gps'; });
+  uiButton(x, y + h + 4, 88, 26, '🔍 YER ARA', gpsAsk, { bg: 'rgba(0,0,0,0.7)', border: '#64b5f6', font: 'bold 11px system-ui, sans-serif' });
+  uiButton(x + 92, y + h + 4, 88, 26, city.gps ? '✕ ROTAYI SİL' : '🗺️ BÜYÜK (G)', () => { if (city.gps) city.gps = null; else { gpsUI.res = null; overlay = 'gps'; } }, { bg: 'rgba(0,0,0,0.7)', border: '#64b5f6', font: 'bold 11px system-ui, sans-serif' });
+  const I = gpsInfo();
+  if (I) {
+    ctx.fillStyle = 'rgba(0,0,0,0.72)'; roundRect(x, y + h + 34, 300, 66, 10); ctx.fill();
+    text(fitText(`🏁 ${city.gps.p.name} · ${I.m}`, 'bold 12px system-ui, sans-serif', 284), x + 8, y + h + 52, 'bold 12px system-ui, sans-serif', '#90caf9');
+    text(fitText(`⏱ ${I.timeTxt}`, '11px system-ui, sans-serif', 284), x + 8, y + h + 70, '11px system-ui, sans-serif', '#fff');
+    if (I.fuelTxt) text(fitText(I.fuelTxt, 'bold 11px system-ui, sans-serif', 284), x + 8, y + h + 88, 'bold 11px system-ui, sans-serif', I.fuelOk ? '#a5d6a7' : '#ff8a80');
+  }
+}
+function gpsAsk() { askText('Nereye gidelim? (ör. benzinlik, hastane, banka)', t => { if (!t) return; const r = gpsSearch(t); if (r.length === 1) gpsSetDest(r[0]); else if (r.length) { gpsUI.res = r; gpsUI.q = t; overlay = 'gps'; } else showMsg(`🗺️ "${t}" haritada bulunamadı.`); }, 280, 160, 400); }
+function drawGpsMap() {
+  const { x, y } = cityRoom(900, 490, '🗺️ ŞEHİR HARİTASI · GPS', '#64b5f6', '#0f1b2a');
+  gpsMapDraw(x + 20, y + 60, 520, 410, 0.58, 120, -90, true);
+  const rx = x + 556;
+  uiButton(rx, y + 60, 324, 36, `🔍 ${gpsUI.q ? `"${gpsUI.q}"` : 'YER ARA (yaz)'}`, gpsAsk, { bg: '#1565c0', font: 'bold 13px system-ui, sans-serif' });
+  const POP = ['benzinlik', 'banka', 'butik', 'yikama', 'garajev', 'hastane', 'karakol', 'vapur', 'avm', 'galeri'].map(cityPlace).filter(Boolean);
+  const list = gpsUI.res || POP;
+  text(gpsUI.res ? 'Bulunanlar (tıkla → rota):' : 'Sık gidilenler (tıkla → rota):', rx, y + 116, 'bold 12px system-ui, sans-serif', '#90caf9');
+  list.slice(0, 9).forEach((p, i) => {
+    const sel = gpsUI.sel === p, f = placeFront(p), d = Math.round(Math.hypot(f.x - city.x, f.z - city.z) * GPS_M);
+    uiButton(rx, y + 124 + i * 36, 324, 32, fitText(`${p.name} · ${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m'} (kuş uçuşu)`, 'bold 12px system-ui, sans-serif', 300), () => gpsSetDest(p), { bg: sel ? '#f9a825' : '#263f5c', font: 'bold 12px system-ui, sans-serif' });
+  });
+  text('Haritada bir binaya tıkla, sonra listeden seç. 🔴 ok: sen · mavi çizgi: en kısa yol', x + 20, y + 484, lfont(11, false), '#b0bec5');
+}
+
 // ===================== ARABA HAYATI: benzin, şarj, HGS, yol yardımı, oto yıkama, taksi, otoyol, kovalamaca, oto show =====================
 const HWY_END = 430, TOLL_X = 235, FUEL_PRICE = 4, EV_PRICE = 2, TOLL_FEE = 30, TOW_PRICE = 300;
 function carFuel(c) { if (c.fuel === undefined) c.fuel = 100; return c.fuel; }
@@ -23364,6 +23475,7 @@ function drawCity3DCore(GLM) {
   raceTrackFlats(C, flat); // batıdaki yarış pisti (yere çizilir)
   toggCityFlats(flat);     // TOGG ile büyüyen doğu: bulvar ve mahalle parkı
   cityLifeFlats(C, flat);  // kavşaklarda yaya geçitleri
+  gpsFlats(C);             // GPS: yolun üstünde mavi rota
   if (GLM) { /* gölgeleri WebGL güneşi yapar */ }
   else if (HD) hdShadows(C, nf); // ULTRA: binaların gölgeleri yerde
   else cityBlockGrid(C);  // yerdeki blok çizgileri (çim, yol, kaldırım: hepsi bloklardan)
@@ -23463,7 +23575,7 @@ function drawCity3DCore(GLM) {
   if (HD && !GLM) hdGrade(nf); // ULTRA: sinematik renk ve güneş parlaması
   // bina adları
   // bina adları: yakındakiler önce, üst üste binen ve uzaktaki adlar yazılmaz (karmaşa olmasın)
-  const labels = [], taken = [[VIEW_W - 240, 0, 240, 240], [0, 0, 320, 88], [VIEW_W / 2 - 310, 88, 620, 50]]; // sağ üst düğmeler, sol üst panel ve konuşma balonu: bina adları bunların altında kalmasın
+  const labels = [], taken = [[VIEW_W - 240, 0, 240, 240], [0, 0, 320, 88], [0, 88, 200, 190], [VIEW_W / 2 - 310, 88, 620, 50]]; // sağ üst düğmeler, sol üst panel ve konuşma balonu: bina adları bunların altında kalmasın
   for (const p of CITY_PLACES) {
     if (!cityVisible(p) || p.id.startsWith('sarj') || city.photo) continue; // fotoğraf modunda bina adları yazılmaz
     const top = toCam(C, p.x, (p.h || 1) + 4, p.z);
@@ -32225,7 +32337,7 @@ function render() {
   if (textAsk && overlay !== 'map' && overlay !== 'city3d' && overlay !== 'worldmap' && overlay !== 'museum' && overlay !== 'timeask' && overlay !== 'friends') closeTextAsk();
   if (state === 'playing' && overlay === 'phone' && phoneUI.back === 'city3d' && world) { drawCity3D(); drawPhone(); drawMessage(); return; } // 3B şehirde telefon: arkada şehir görünür
   if (state === 'playing' && overlay === 'city3d' && world && city.photo) { drawCity3D(); drawPhotoHud(); if (!city.photoShot) drawMessage(); return; } // fotoğraf modu: sadece kamera düğmeleri
-  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawSeaHud(); drawTaxiHud(); drawMessage(); return; }
+  if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawSeaHud(); drawTaxiHud(); drawMiniMap(); drawMessage(); return; }
   // şehirdeki binaların içi: arkada şehir görünür
   if (state === 'playing' && CITY_OVERLAYS.has(overlay) && world) { drawCity3D(); drawCityOverlay(); drawMessage(); drawSleepFade(); return; }
   if (state === 'playing' && metroRide && world) { drawMetroRide(); drawMessage(); return; }
