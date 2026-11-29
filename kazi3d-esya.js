@@ -291,6 +291,7 @@ function k3xAttack(tool, ray) { // sol tık: araçla ateş, yaratığa vur, ok a
     K3X.shots.push({ kind: 'bomb', x: P.x + dx, y: P.y + 1.2, z: P.z + dz, vx: dx * sp, vy: dy * sp + (M.type === 'bombCar' ? 6 : 0), vz: dz * sp, t: 6, g: M.type === 'bombCar' ? 14 : 2, m: k3xAddShotMesh('bomb') });
     beep(200, 0.25, 'sawtooth', 0.05, -100); return true;
   }
+  if (M && M.type !== 'robot') return true; // diğer araçlarda sol tık kazmaz
   if (M && M.type === 'robot') { // madenci robot: baktığın yerde 3x3 kazar (her 10 blokta 1 Kızıltaş)
     K3X.robotT = (K3X.robotT || 0) - 1 / 60; if (K3X.robotT > 0) return true; K3X.robotT = 0.35;
     const r = k3Ray(5); if (r.miss) return true;
@@ -336,15 +337,16 @@ function k3xShotsTick(dt) {
     const hitMob = K3X.mobs.find(z => Math.hypot(z.x - s.x, z.z - s.z) < 0.5 && s.y > z.y && s.y < z.y + 1.9);
     const solid = k3Solid(Math.floor(s.x), Math.floor(s.y), Math.floor(s.z));
     if (s.kind === 'arrow' && hitMob) { hitMob.hp -= 15; hitMob.hit = 0.25; if (hitMob.hp <= 0) k3xKill(hitMob); s.t = 0; }
-    else if (s.kind === 'bomb' && (solid || hitMob)) { k3xBoom(s.x, s.y, s.z); s.t = 0; }
+    else if (s.kind === 'bomb' && (solid || hitMob || (s.tgt && s.y <= s.tgt.y + 0.5))) { k3xBoom(s.x, s.y, s.z, s.power || 0); s.t = 0; }
     else if (solid) s.t = 0;
   }
   K3X.shots = K3X.shots.filter(s => { if (s.t <= 0) K3.scene.remove(s.m); return s.t > 0; });
 }
-function k3xBoom(x, y, z) { // bomba / füze patlaması (TNT gibi) + yakındaki zombiler
+function k3xBoom(x, y, z, power = 0) { // bomba / füze patlaması (TNT gibi) + yakındaki zombiler
   const bx = Math.max(1, Math.min(K3_SX - 2, Math.floor(x))), by = Math.max(1, Math.floor(y)), bz = Math.max(1, Math.min(K3_SZ - 2, Math.floor(z)));
   const was = k3Get(bx, by, bz); if (was !== B_ANAKAYA) { K3.V[k3Idx(bx, by, bz)] = B_TNT; } k3Explode(bx, by, bz);
-  for (const m of K3X.mobs) if (Math.hypot(m.x - x, m.y - y, m.z - z) < 4) k3xKill(m);
+  for (const m of K3X.mobs) if (Math.hypot(m.x - x, m.y - y, m.z - z) < 4 + power * 0.3) k3xKill(m);
+  if (power >= 4) for (let i = 0; i < Math.min(8, Math.floor(power / 2)); i++) { const a = i / Math.min(8, Math.floor(power / 2)) * Math.PI * 2, r = 2.6; k3xBoom(x + Math.cos(a) * r, y - 1, z + Math.sin(a) * r, 0); } // çok TNT: daha büyük patlama
 }
 
 // ---------- eşya kullanma (sağ tık / E) ----------
@@ -453,6 +455,7 @@ function k3xObjModel(o) {
 K3H.update.push(dt => {
   const P = K3.P;
   K3X.atkCd = Math.max(0, K3X.atkCd - dt);
+  if (K3.boost > 0) { K3.boost -= dt; const d = 16 * dt, dx = -Math.sin(P.yaw) * Math.cos(P.pitch) * d, dy = Math.sin(P.pitch) * d + 0.1 * d, dz = -Math.cos(P.yaw) * Math.cos(P.pitch) * d; if (!k3Collide(P.x + dx, P.y + dy, P.z + dz)) { P.x += dx; P.y += dy; P.z += dz; P.vy = Math.max(P.vy, 0); } else K3.boost = 0; } // elitra + havai fişek
   // roketten iniş: uzay haritası kapandıysa (ya da gezegenden Dünya'ya dönüldüyse) roket envantere döner
   if (player.inRocket !== null && overlay !== 'space' && !(typeof launchT !== 'undefined' && launchT > 0)) { game.rockets.splice(player.inRocket, 1); player.inRocket = null; game.inv.rocket = (game.inv.rocket || 0) + 1; showMsg('Roketten indin; roket envanterine geri döndü.'); }
   if (pressed.has('KeyÇ') && HOTBAR[hotbarSel] && HOTBAR[hotbarSel].id === 'robotArm') k3xRobotArm(k3Ray());
@@ -488,3 +491,33 @@ K3H.hud.push(() => {
   const near = K3X.mobs.filter(z => Math.hypot(z.x - K3.P.x, z.z - K3.P.z) < 10).length;
   if (near && !M) text(`🧟 ${near} zombi yakında! Kazma, balta, yay ya da lazerle vur · kamp ateşine yaklaşamazlar`, VIEW_W / 2, VIEW_H - 140, 'bold 13px system-ui, sans-serif', '#ff8a80', 'center');
 });
+
+// ---------- F-16 radarı (R): TNT yükle, haritadan hedef seç, füzeyi fırlat (eski oyundaki gibi) ----------
+function k3xRadarToggle() { K3X.radar = !K3X.radar; message.t = 0; if (document.pointerLockElement) document.exitPointerLock(); beep(800, 0.08, 'square', 0.04); }
+function k3xRadarDraw() { // ana dosyadaki k3Hud en son çağırır (diğer yazılar üstüne binmesin)
+  if (!K3X.radar) return;
+  if (!K3X.mount || K3X.mount.type !== 'f16') { K3X.radar = false; return; }
+  ctx.fillStyle = 'rgba(0,20,10,0.78)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const S = Math.min(VIEW_H - 100, 400), x = 40, y = (VIEW_H - S) / 2, cells = K3_SX + 2, sc = S / cells, ox = x + S / 2 - (K3_SX / 2) * sc, oy = y + S / 2 - (K3_SZ / 2) * sc;
+  k3DrawMap(x, y, S, S, cells, false);
+  ctx.strokeStyle = 'rgba(0,230,118,0.35)'; ctx.lineWidth = 1; for (let i = 1; i < 8; i++) { ctx.beginPath(); ctx.moveTo(x + i * S / 8, y); ctx.lineTo(x + i * S / 8, y + S); ctx.moveTo(x, y + i * S / 8); ctx.lineTo(x + S, y + i * S / 8); ctx.stroke(); }
+  const T = K3X.radarT;
+  if (T) { const px = ox + T.x * sc, py = oy + T.z * sc; ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, 10, 0, 7); ctx.moveTo(px - 16, py); ctx.lineTo(px + 16, py); ctx.moveTo(px, py - 16); ctx.lineTo(px, py + 16); ctx.stroke(); }
+  button(x, y, S, S, () => { K3X.radarT = { x: Math.max(1, Math.min(K3_SX - 2, (mouse.x - ox) / sc)), z: Math.max(1, Math.min(K3_SZ - 2, (mouse.y - oy) / sc)) }; beep(1000, 0.04, 'square', 0.03); });
+  const lx = x + S + 30;
+  text('✈ F-16 RADAR', lx, y + 24, 'bold 22px system-ui, sans-serif', '#00e676');
+  text('1) TNT yükle  2) haritada hedefe tıkla  3) FIRLAT', lx, y + 50, '13px system-ui, sans-serif', '#b9f6ca');
+  text(`Uçakta TNT: ${game.f16Tnt || 0} / ${F16_MAX_TNT}  ·  Çantada: ${game.inv.tnt || 0}`, lx, y + 82, 'bold 15px system-ui, sans-serif', '#fff');
+  const load = n => { if (n < 0) { game.inv.tnt += game.f16Tnt || 0; game.f16Tnt = 0; return; } const k = Math.min(n, game.inv.tnt || 0, F16_MAX_TNT - (game.f16Tnt || 0)); if (k <= 0) { showMsg((game.f16Tnt || 0) >= F16_MAX_TNT ? `En fazla ${F16_MAX_TNT} TNT yüklenir.` : 'Çantanda TNT yok (Birleştirici: 3 Çakıl + 1 Demir = 2 TNT).'); return; } game.inv.tnt -= k; game.f16Tnt = (game.f16Tnt || 0) + k; beep(300, 0.08, 'square', 0.04); };
+  uiButton(lx, y + 100, 90, 34, '+1 TNT', () => load(1), { bg: '#2e7d32' }); uiButton(lx + 98, y + 100, 90, 34, '+5 TNT', () => load(5), { bg: '#2e7d32' }); uiButton(lx + 196, y + 100, 100, 34, 'BOŞALT', () => load(-1), { bg: '#5d4037' });
+  text(T ? `Hedef seçildi (${Math.round(T.x)}, ${Math.round(T.z)})` : 'Hedef yok: haritaya tıkla', lx, y + 164, '14px system-ui, sans-serif', T ? '#ff8a80' : '#cfd8dc');
+  uiButton(lx, y + 180, 296, 46, '🚀 FÜZEYİ FIRLAT', () => {
+    if (!T) { showMsg('Önce haritada bir hedefe tıkla.'); return; }
+    const n = game.f16Tnt || 0; if (n <= 0) { showMsg('Önce uçağa TNT yükle.'); return; }
+    const P = K3.P, tx = T.x, tz = T.z, ty = K3_TOP - 1, dx = tx - P.x, dy = ty - (P.y + 1), dz = tz - P.z, L = Math.hypot(dx, dy, dz) || 1, sp = 45;
+    K3X.shots.push({ kind: 'bomb', x: P.x, y: P.y + 1, z: P.z, vx: dx / L * sp, vy: dy / L * sp, vz: dz / L * sp, t: 8, g: 0, power: n, tgt: { x: tx, y: ty - 2, z: tz }, m: k3xAddShotMesh('bomb') });
+    game.f16Tnt = 0; K3X.radar = false; showMsg(`🚀 Füze fırlatıldı! ${n} TNT'lik patlama geliyor...`); beep(400, 0.8, 'sawtooth', 0.06, -300);
+  }, { bg: '#c62828', border: '#ffcdd2', font: 'bold 17px system-ui, sans-serif' });
+  uiButton(lx, y + 240, 296, 34, '✕ RADARI KAPAT (R)', () => { K3X.radar = false; }, { bg: '#37474f' });
+  text('Sol tık ile de baktığın yere tek TNT\'lik füze atabilirsin.', lx, y + 300, '12px system-ui, sans-serif', '#a5d6a7');
+}

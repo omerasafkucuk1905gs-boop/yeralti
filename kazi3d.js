@@ -440,7 +440,7 @@ function k3Move(dx, dz, dt, climb) {
     if (!k3Collide(nx, P.y, nz)) { P.x = nx; P.z = nz; }
     else if ((P.ground || climb !== undefined) && !k3Collide(nx, P.y + 1.02, nz) && !k3Collide(P.x, P.y + 1.02, P.z)) { P.x = nx; P.z = nz; P.y += 1.02; } // tek basamağa kendiliğinden çık
   }
-  if (climb !== undefined) P.vy = climb; else if (K3.swim) { P.vy = Math.max(-2.5, P.vy - 6 * dt); } else { P.vy -= 24 * dt; if (P.vy < -30) P.vy = -30; }
+  if (climb !== undefined) P.vy = climb; else if (K3.swim) { P.vy = Math.max(-2.5, P.vy - 6 * dt); } else if (game.elytraOn && !P.ground && P.vy < -3) { P.vy = Math.max(-3.2, P.vy - 6 * dt); const g = 7 * dt; if (!k3Collide(P.x - Math.sin(P.yaw) * g, P.y, P.z)) P.x -= Math.sin(P.yaw) * g; if (!k3Collide(P.x, P.y, P.z - Math.cos(P.yaw) * g)) P.z -= Math.cos(P.yaw) * g; } else { P.vy -= 24 * dt; if (P.vy < -30) P.vy = -30; }
   const ny = P.y + P.vy * dt;
   if (!k3Collide(P.x, ny, P.z)) { P.y = ny; P.ground = false; }
   else {
@@ -496,9 +496,12 @@ function k3Give(t2name) {
 }
 
 // ---------- güncelleme ----------
+function tool0() { return HOTBAR[hotbarSel] ? HOTBAR[hotbarSel].id : 'pick'; }
 function k3Update(dt) {
   K3.on = true;
   const P = K3.P;
+  const k3x = typeof K3X !== 'undefined' ? K3X : null, mounted = !!(k3x && k3x.mount);
+  if (k3x && k3x.radar) { if (pressed.has('Escape') || pressed.has('KeyR')) { k3x.radar = false; } return; } // F-16 radarı açıkken uçak bekler
   if ((pressed.has('Escape') && !K3.bigMap) || pressed.has('KeyP')) { if (document.pointerLockElement) document.exitPointerLock(); state = 'paused'; k3Save(); save(); return; }
   if (pressed.has('Tab')) { toggleHud(); if (document.pointerLockElement) document.exitPointerLock(); }
   const open = fn => { if (document.pointerLockElement) document.exitPointerLock(); fn(); };
@@ -506,19 +509,26 @@ function k3Update(dt) {
   if (pressed.has('KeyK')) return open(() => toggleOverlay('market'));
   if (pressed.has('KeyC')) return open(() => toggleOverlay('bag'));
   if (pressed.has('Keyİ')) return open(openPhone);
-  if (pressed.has('KeyM')) { K3.bigMap = !K3.bigMap; K3.mapFind = false; message = null; if (document.pointerLockElement) document.exitPointerLock(); beep(600, 0.05, 'triangle', 0.04); }
+  if (pressed.has('KeyM')) { K3.bigMap = !K3.bigMap; K3.mapFind = false; message.t = 0; if (document.pointerLockElement) document.exitPointerLock(); beep(600, 0.05, 'triangle', 0.04); }
   if (K3.bigMap) { if (pressed.has('Escape')) K3.bigMap = false; return; } // büyük harita açıkken yürünmez
   if (K3.dest) { const D = K3.dest; if (Math.hypot(P.x - D.x, P.z - D.z) < 2.5 && Math.abs(P.y - D.y) < 2.5) { showMsg(`📍 ${D.name}: geldin!`); happySound(); K3.dest = null; } }
   if (pressed.has('KeyJ')) return open(() => toggleOverlay('achievements'));
   if (pressed.has('KeyX')) return open(() => toggleOverlay('skills'));
   if (pressed.has('KeyY')) return open(() => toggleOverlay('pets'));
-  if (pressed.has('KeyR')) return open(() => toggleOverlay('album'));
+  if (pressed.has('KeyR')) { if (mounted && k3x.mount.type === 'f16') k3xRadarToggle(); else return open(() => toggleOverlay('album')); } // F-16'da R: radar (eski oyundaki gibi), yoksa albüm
+  if (pressed.has('KeyZ')) return open(() => toggleOverlay('wheel'));
+  if (pressed.has('KeyI')) return open(() => toggleOverlay('league'));
+  if (pressed.has('KeyÜ')) return open(() => openWorldMap());
+  if (pressed.has('KeyO')) useOxygenTank(false);
+  if (pressed.has('KeyÇ') && !(HOTBAR[hotbarSel] && HOTBAR[hotbarSel].id === 'robotArm')) return open(toggleNews); // Ç: gazete (robot kol seçiliyse blok kaldırır)
+  if (pressed.has('KeyV') && !mounted) toggleElytra(); // elitra: düşerken süzülürsün
+  if (pressed.has('KeyF') && !mounted) K3.attackTap = true; // F: vur
   if (pressed.has('KeyT')) return open(() => toggleOverlay('tablet'));
   if (pressed.has('KeyÖ')) toggleMusic();
   if (pressed.has('KeyG')) sellAll(); // her yerde sat (eskisi gibi)
   if (pressed.has('KeyH')) { try { drinkPotion(); } catch (e) { /* iksir yok */ } }
-  if (pressed.has('KeyĞ')) k3Teleport(); // ışınlanma taşına git
-  if (pressed.has('KeyQ')) { const i = HOTBAR.findIndex(h => h.id === 'ladder'); if (i >= 0) { hotbarSel = i; showMsg('Merdiven seçildi: duvara bakıp sağ tık / E.'); } }
+  if (pressed.has('KeyĞ')) { if (mounted) showMsg('Önce araçtan in (E).'); else k3Teleport(); } // ışınlanma taşına git
+  if (pressed.has('KeyQ') && !mounted) { const i = HOTBAR.findIndex(h => h.id === 'ladder'); if (i >= 0) { hotbarSel = i; showMsg('Merdiven seçildi: duvara bakıp sağ tık / E.'); } }
   for (let n = 1; n <= HOTBAR_SIZE; n++) if (digitPressed(n)) hotbarSel = n - 1; // envanter: 1-9
   // yürü
   const k = keys, run = k.has('ShiftLeft') || k.has('ShiftRight');
@@ -542,6 +552,7 @@ function k3Update(dt) {
   const ray = k3Ray(), ch = k3ChestHit(ray);
   K3.target = ray.miss ? null : ray; K3.chestT = ch;
   const use = pressed.has('KeyE') || K3.useTap;
+  if (K3.attackTap) { K3.attackTap = false; if (typeof k3xAttack === 'function' && !k3xAttack(tool0(), ray) && message.t <= 0) showMsg('Vuracak bir şey yok.'); } // F tuşu
   const tool = HOTBAR[hotbarSel] ? HOTBAR[hotbarSel].id : 'pick', digTool = tool === 'pick' || tool === 'axe' || tool === 'brush';
   const wantDig = K3.digHeld || (mouse.down && !overlay);
   const digging = wantDig && digTool && P.energy > 0 && !ray.miss && !ch && k3CanDig(ray, tool);
@@ -560,7 +571,8 @@ function k3Update(dt) {
     if (K3.dig.p >= 1) k3Break(ray);
   } else { K3.dig = null; P.energy = Math.min(100, P.energy + dt * 12); }
   P.swing = digging && !ray.miss ? P.swing + dt * 9 : Math.max(0, P.swing - dt * 4) % (Math.PI * 2);
-  if ((pressed.has('KeyL') || K3.lampTap) && !ray.miss && ray.face) { const f = ray.face; k3AddLamp(ray.x + 0.5 + f[0] * 0.75, ray.y + 0.5 + f[1] * 0.75 + (f[1] ? 0 : 0.3), ray.z + 0.5 + f[2] * 0.75); }
+  if (mounted && (pressed.has('KeyL') || K3.lampTap)) { /* araçtayken lamba asılmaz */ }
+  else if ((pressed.has('KeyL') || K3.lampTap) && !ray.miss && ray.face) { const f = ray.face; k3AddLamp(ray.x + 0.5 + f[0] * 0.75, ray.y + 0.5 + f[1] * 0.75 + (f[1] ? 0 : 0.3), ray.z + 0.5 + f[2] * 0.75); }
   else if (pressed.has('KeyL') || K3.lampTap) showMsg('💡 Lambayı asmak için bir duvara bak.');
   K3.lampTap = false; K3.useTap = false;
   // can: yüzeyde dolar (eskisi gibi), yeraltında yavaş
@@ -670,6 +682,7 @@ function k3Hud() {
   } else { try { drawHudMenu(game.billDue > 0); } catch (e) { /* menü çizilemedi */ } }
   for (const f of (K3H.hud || [])) { try { f(); } catch (e) { console.warn(e); } } // eklentilerin ekran yazıları (araç, yağmur, olta...)
   try { drawHotbar(false); } catch (e) { /* envanter çizilemedi */ } // envanter (oyunun aynısı)
+  if (typeof K3X !== 'undefined' && K3X.radar && typeof k3xRadarDraw === 'function') { k3xRadarDraw(); return; } // F-16 radarı tüm ekranı kaplar
   k3MiniMap(); k3DestHud();
   if (K3.bigMap) { k3BigMap(); return; }
   if (phone) {
@@ -725,8 +738,8 @@ function k3MiniMap() {
   if (isPhone() && K3.bigMap) return;
   const x = 14, y = 68, w = isPhone() ? 150 : 170;
   k3DrawMap(x, y, w, w, K3_SX + 2, false); // harita sabit: bütün maden sahası, sadece senin okun hareket eder
-  uiButton(x, y + w + 8, w / 2 - 3, 32, '🔍 YER ARA', () => { K3.bigMap = true; K3.mapFind = true; message = null; if (document.pointerLockElement) document.exitPointerLock(); }, { bg: 'rgba(0,0,0,0.65)', border: '#4fc3f7', font: 'bold 12px system-ui, sans-serif' });
-  uiButton(x + w / 2 + 3, y + w + 8, w / 2 - 3, 32, '⤢ BÜYÜK (M)', () => { K3.bigMap = true; K3.mapFind = false; message = null; if (document.pointerLockElement) document.exitPointerLock(); }, { bg: 'rgba(0,0,0,0.65)', border: '#4fc3f7', font: 'bold 12px system-ui, sans-serif' });
+  uiButton(x, y + w + 8, w / 2 - 3, 32, '🔍 YER ARA', () => { K3.bigMap = true; K3.mapFind = true; message.t = 0; if (document.pointerLockElement) document.exitPointerLock(); }, { bg: 'rgba(0,0,0,0.65)', border: '#4fc3f7', font: 'bold 12px system-ui, sans-serif' });
+  uiButton(x + w / 2 + 3, y + w + 8, w / 2 - 3, 32, '⤢ BÜYÜK (M)', () => { K3.bigMap = true; K3.mapFind = false; message.t = 0; if (document.pointerLockElement) document.exitPointerLock(); }, { bg: 'rgba(0,0,0,0.65)', border: '#4fc3f7', font: 'bold 12px system-ui, sans-serif' });
 }
 function k3Places() { // YER ARA listesi
   const P = K3.P, r = K3.room, list = [
@@ -869,7 +882,8 @@ function k3UseItem(ray) {
     case 'spyglass': K3.zoom = !K3.zoom; beep(K3.zoom ? 900 : 600, 0.05, 'triangle', 0.04); return;
     case 'firework':
       if ((game.inv.firework || 0) <= 0) { showMsg('Havai fişeğin yok. Birleştirici: 1 Elmas + 1 Zümrüt = 6 fişek.'); return; }
-      game.inv.firework--; P.vy = 16; P.ground = false; beep(300, 0.4, 'sawtooth', 0.05, 900);
+      game.inv.firework--; beep(300, 0.4, 'sawtooth', 0.05, 900);
+      if (game.elytraOn) { K3.boost = 1.3; P.vy = 5; } else P.vy = 16; P.ground = false; // elitrayla baktığın yöne uçarsın
       for (let i = 0; i < 30; i++) K3.parts.push({ x: P.x, y: P.y + 0.2, z: P.z, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 3, vz: (Math.random() - 0.5) * 4, t: 0.8, col: ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff'][i % 4] });
       return;
     case 'ladder':
