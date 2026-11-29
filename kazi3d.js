@@ -14,7 +14,7 @@ const K3_VER = 3; // dünya büyüdü (96 x 96): eski kayıt yeni dünyaya uymaz
 const B_HAVA = 0, B_TOPRAK = 1, B_KIL = 2, B_TAS = 3, B_CAKIL = 4, B_DEMIR = 5, B_ALTIN = 6, B_ZUMRUT = 7, B_ELMAS = 8, B_ANAKAYA = 9,
   B_CIMEN = 10, B_LAPIS = 11, B_AMETIST = 12, B_KIZILTAS = 13, B_OBSIDYEN = 14,
   B_ENDKARA = 15, B_KUMTASI = 16, B_SOVALYE = 17, B_DEMIRBLOK = 18, B_TNT = 19, // envanterden koyulan bloklar
-  B_SU = 20, B_FOSIL = 21; // göl suyu, taşın içindeki fosil (fırçayla kazılır)
+  B_SU = 20, B_FOSIL = 21, B_LAV = 22; // göl suyu, taşın içindeki fosil (fırçayla kazılır), lav (derinde, içine girilmez)
 // t2: oyunun (2B) blok türü — kırılınca aynı eşyayı versin diye. gem: cevher kristalinin rengi, glow: karanlıkta parlaması
 const K3_INFO = {
   [B_CIMEN]: { ad: 'Çimen', sert: 0.4, t2: 'GRASS' },
@@ -59,7 +59,7 @@ function k3Noise(x, y, z, s) {
 }
 const k3Idx = (x, y, z) => (y * K3_SZ + z) * K3_SX + x;
 function k3Get(x, y, z) { if (x < 0 || z < 0 || x >= K3_SX || z >= K3_SZ || y < 0) return B_ANAKAYA; if (y >= K3_SY) return B_HAVA; return K3.V[k3Idx(x, y, z)]; }
-const k3Solid = (x, y, z) => { const t = k3Get(x, y, z); return t !== B_HAVA && t !== B_SU; }; // su içinden geçilir
+const k3Solid = (x, y, z) => { const t = k3Get(x, y, z); return t !== B_HAVA && t !== B_SU && t !== B_LAV; }; // su ve lav sıvı (lav yakar: kazi3d-ekstra2.js)
 function k3InWater(dy = 0.3) { const P = K3.P; return k3Get(Math.floor(P.x), Math.floor(P.y + dy), Math.floor(P.z)) === B_SU; }
 const k3Edge = (x, z) => x === 0 || z === 0 || x === K3_SX - 1 || z === K3_SZ - 1; // maden sahasının sınırı
 
@@ -131,6 +131,7 @@ const K3_PAINT = { cim: ['cim', null, 1], toprak: ['toprak', '#7a4e32', 1.7], ki
 function k3MatKey(t, top) {
   if (t === B_CIMEN) return top ? 'cim' : 'toprak';
   if (t === B_SU) return 'su';
+  if (t === B_LAV) return 'lav';
   if (K3_INFO[t] && K3_INFO[t].gem) return 'ore' + t;
   return { [B_TOPRAK]: 'toprak', [B_KIL]: 'kil', [B_TAS]: 'tas', [B_CAKIL]: 'cakil', [B_ANAKAYA]: 'anakaya', [B_OBSIDYEN]: 'obsidyen', [B_ENDKARA]: 'endkara', [B_KUMTASI]: 'kumtasi', [B_SOVALYE]: 'sovalye', [B_DEMIRBLOK]: 'demirblok', [B_TNT]: 'tnt', [B_FOSIL]: 'fosil' }[t] || 'tas';
 }
@@ -171,6 +172,7 @@ function k3MakeMaterials() {
     K3.mats[key] = new THREE.MeshStandardMaterial({ map: mk(false), vertexColors: true, roughness: ore ? 0.55 : key === 'obsidyen' ? 0.25 : 0.97, metalness: key === 'obsidyen' ? 0.3 : 0, emissive: ore ? '#ffffff' : '#000000', emissiveMap: ore ? mk(true) : null, emissiveIntensity: ore ? 0.55 : 0 });
   }
   K3.mats.su = new THREE.MeshStandardMaterial({ color: '#06233b', transparent: true, opacity: 0.86, roughness: 0.55, metalness: 0, vertexColors: true, depthWrite: false }); // koyu: yüzeyin güçlü ışığında doğal göl mavisi görünür // göl suyu
+  K3.mats.lav = new THREE.MeshStandardMaterial({ color: '#ff5a00', emissive: '#ff3d00', emissiveIntensity: 1.4, roughness: 0.6, vertexColors: true }); // kendi ışığıyla parlayan lav
   if (typeof onPhotosReady === 'function') onPhotosReady(() => { for (const [tx, cv, key, em] of K3.texList) { k3PaintTex(cv, key, em); tx.needsUpdate = true; } });
 }
 
@@ -199,11 +201,12 @@ function k3BuildChunk(cx, cy, cz) {
       const nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2];
       if (nx < 0 || ny < 0 || nz < 0 || nx >= K3_SX || nz >= K3_SZ) continue;
       const nb = ny < K3_SY ? K3.V[k3Idx(nx, ny, nz)] : B_HAVA;
-      if (t === B_SU ? nb !== B_HAVA : (nb !== B_HAVA && nb !== B_SU)) continue; // suyun ardı görünür
+      const liq = t === B_SU || t === B_LAV;
+      if (liq ? nb !== B_HAVA : (nb !== B_HAVA && nb !== B_SU && nb !== B_LAV)) continue; // suyun / lavın ardı görünür
       const mk = k3MatKey(t, F.n[1] > 0), A = per[mk] || (per[mk] = { p: [], c: [], u: [], n: [] });
       const P = [], AO = [], axes = F.n[0] ? [1, 2] : F.n[1] ? [0, 2] : [0, 1];
       for (const c of F.c) {
-        const vx = x + c[0], vy = y + c[1], vz = z + c[2], j = t === B_SU ? [0, -0.15, 0] : k3Jit(vx, vy, vz);
+        const vx = x + c[0], vy = y + c[1], vz = z + c[2], j = liq ? [0, -0.15, 0] : k3Jit(vx, vy, vz);
         P.push([vx + j[0], vy + j[1], vz + j[2]]);
         const t1 = [0, 0, 0], t2 = [0, 0, 0]; t1[axes[0]] = c[axes[0]] * 2 - 1; t2[axes[1]] = c[axes[1]] * 2 - 1;
         const s1 = k3Solid(nx + t1[0], ny + t1[1], nz + t1[2]) ? 1 : 0, s2 = k3Solid(nx + t2[0], ny + t2[1], nz + t2[2]) ? 1 : 0, cr = k3Solid(nx + t1[0] + t2[0], ny + t1[1] + t2[1], nz + t1[2] + t2[2]) ? 1 : 0;

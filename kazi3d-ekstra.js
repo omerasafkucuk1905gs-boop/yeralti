@@ -137,7 +137,7 @@ const K3E_TUT = [
   ['🚶 Yürü', 'W A S D tuşları', 'Sol alttaki joystick'],
   ['⛏ Kaz', 'Sol tıkı basılı tut', '⛏ düğmesine basılı tut'],
   ['🎒 Eşya seç ve kullan', '1-9 ile seç, sağ tık / E ile kullan', 'Alttaki kutuya dokun, E ile kullan'],
-  ['🗺 Harita ve menü', 'M: harita · Tab: menü · ESC: duraklat', 'Sol üstteki BÜYÜK düğmesi: harita'],
+  ['📍 Harita ve menü', 'M: harita · Tab: menü · ESC: duraklat', 'Sol üstteki BÜYÜK düğmesi: harita'],
 ];
 function k3eTutorial(dt) {
   const S = game.k3; if (S.tut === undefined) S.tut = k3eStats().blocks > 20 ? 99 : 0; // deneyimli oyuncuya gösterilmez
