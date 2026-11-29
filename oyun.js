@@ -19016,6 +19016,7 @@ function capturePhoto() {
     const oc = off.getContext('2d');
     if (city.photo) oc.filter = PHOTO_FILTERS[city.photo.f][1] || 'none'; // fotoğraf modunun filtresi
     if (GL3 && !GL3.failed && GL3.cv.style.display !== 'none') { try { oc.drawImage(GL3.cv, 0, 0, off.width, off.height); } catch (e) { /* 3B katman alınamadı */ } } // gerçekçi 3B şehir alttaki tuvalde
+    if (typeof K3 !== 'undefined' && K3.cv && K3.cv.style.display !== 'none') { try { oc.drawImage(K3.cv, 0, 0, off.width, off.height); } catch (e) { /* 3B maden alınamadı */ } } // 3B dünya (maden)
     oc.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, off.width, off.height);
     album.unshift({ title, date: new Date().toLocaleDateString('tr-TR'), img: off.toDataURL('image/jpeg', Q.q) });
     if (album.length > ALBUM_MAX) album.length = ALBUM_MAX;

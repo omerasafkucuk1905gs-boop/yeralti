@@ -330,7 +330,7 @@ function k3Beams() { // madendeki odada ahşap destekler
 function k3Init() {
   try {
     const cv = document.createElement('canvas');
-    const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+    const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }); // fotoğraf (F2) çekilebilsin
     R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.9; R.autoClear = false;
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhone() ? 1 : 1.5));
     Object.assign(cv.style, { position: 'fixed', left: '0px', top: '0px', pointerEvents: 'none', zIndex: '0', display: 'none' });
@@ -418,7 +418,8 @@ function k3Input() {
   const cvs = canvas, locked = () => document.pointerLockElement === cvs;
   addEventListener('mousemove', e => {
     if (!locked() || !K3.on) return;
-    K3.P.yaw -= e.movementX * 0.0024; K3.P.pitch = Math.max(-1.45, Math.min(1.45, K3.P.pitch - e.movementY * 0.0024));
+    const o = game.k3opt || {}, s = 0.0024 * (o.sens || 1), inv = o.invert ? -1 : 1; // ayarlar: hassasiyet, ters fare
+    K3.P.yaw -= e.movementX * s; K3.P.pitch = Math.max(-1.45, Math.min(1.45, K3.P.pitch - e.movementY * s * inv));
   });
   addEventListener('pointerdown', e => { // fare kilitliyken tıklama düğmelere gitmez: kazar
     if (!K3.on || e.pointerType === 'touch') return;
@@ -448,7 +449,7 @@ function k3Input() {
     const t = K3.touch.get(e.pointerId); if (!t) return;
     const p = toCanvas(e), pad = k3Pads();
     if (t.role === 'joy') { const dx = p.x - pad.joy.x, dy = p.y - pad.joy.y, l = Math.hypot(dx, dy), m = Math.min(1, l / pad.joy.r); K3.joy = { x: l ? dx / l * m : 0, y: l ? dy / l * m : 0 }; }
-    else if (t.role === 'look' || t.role === 'dig') { K3.P.yaw -= (p.x - t.x) * 0.006; K3.P.pitch = Math.max(-1.45, Math.min(1.45, K3.P.pitch - (p.y - t.y) * 0.006)); }
+    else if (t.role === 'look' || t.role === 'dig') { const o = game.k3opt || {}, s = 0.006 * (o.sens || 1), inv = o.invert ? -1 : 1; K3.P.yaw -= (p.x - t.x) * s; K3.P.pitch = Math.max(-1.45, Math.min(1.45, K3.P.pitch - (p.y - t.y) * s * inv)); }
     t.x = p.x; t.y = p.y;
   }, true);
   const end = e => { const t = K3.touch.get(e.pointerId); if (!t) return; K3.touch.delete(e.pointerId); if (t.role === 'joy') K3.joy = { x: 0, y: 0 }; if (t.role === 'dig') K3.digHeld = false; };
@@ -668,9 +669,10 @@ function k3Render() {
   G.scene.fog.near = 2.5 + sf * 40; G.scene.fog.far = 22 + sf * 170;
   G.sun.intensity = sf * (1 - nf) * 1.0; G.skyHemi.intensity = sf * (0.55 - nf * 0.4); G.sunDisc.visible = sf > 0.05 && nf < 0.6;
   G.head.intensity = (0.85 + Math.sin(performance.now() / 90) * 0.025) * Math.max(1 - sf * (1 - nf), 0.15);
-  const bob = Math.sin(P.bob) * 0.045, eyeY = P.y + K3_EYE + bob;
+  const calm = game.k3opt && game.k3opt.bob === false; // ayar: kamera sallanması kapalı (mide bulantısı önleyici)
+  const bob = calm ? 0 : Math.sin(P.bob) * 0.045, eyeY = P.y + K3_EYE + bob;
   const fov = K3.zoom ? 22 : 72; if (G.cam.fov !== fov) { G.cam.fov = fov; G.cam.updateProjectionMatrix(); }
-  const sk = K3.shake > 0 ? K3.shake * 0.25 : 0;
+  const sk = K3.shake > 0 && !calm ? K3.shake * 0.25 : 0;
   G.cam.position.set(P.x + (Math.random() - 0.5) * sk, eyeY + (Math.random() - 0.5) * sk, P.z + (Math.random() - 0.5) * sk); G.cam.rotation.order = 'YXZ'; G.cam.rotation.set(P.pitch, P.yaw, 0);
   G.head.position.set(P.x - Math.sin(P.yaw) * 0.4, eyeY + 0.25, P.z - Math.cos(P.yaw) * 0.4);
   const T = G.target;
