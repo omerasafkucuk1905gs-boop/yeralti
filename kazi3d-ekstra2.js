@@ -25,8 +25,10 @@ for (const [b, ad, key, price, gem, glow] of K3E2_ORES) {
   if (!ORE_LIST.includes(t)) ORE_LIST.push(t); // tüccara satılır
   if (!INV_ORDER.includes(key)) INV_ORDER.push(key); // çantada görünür
 }
-K3_INFO[B_GEOD] = { ad: 'Geod (içi kristal!)', sert: 1.4, t2: 'AMETHYST', gem: '#b388ff', glow: '#6a1b9a' };
-K3_INFO[B_GIZLI] = { ad: 'Garip renkli duvar', sert: 1.0, t2: 'STONE', gem: '#d7a86e', glow: '#5d4037' };
+K3_INFO[B_GEOD] = { ad: 'Geod', sert: 1.4, t2: 'AMETHYST', gem: '#b388ff', glow: '#6a1b9a' }; // içi kristal dolu taş
+K3_INFO[B_GIZLI] = { ad: 'Garip renkli duvar', sert: 1.0, t2: 'STONE' }; // parlamaz: taştan biraz farklı renkte düz blok
+K3_PAINT.gizli = ['kaya', '#a8927c', 1.25];
+if (typeof k3MatKey === 'function') { const old = k3MatKey; k3MatKey = function (t, top) { return t === B_GIZLI ? 'gizli' : old(t, top); }; }
 function k3e2InvInit() { if (game && game.inv) for (const r of K3E2_ORES) if (typeof game.inv[r[2]] !== 'number') game.inv[r[2]] = 0; }
 if (typeof invCount === 'function') { const old = invCount; invCount = function () { k3e2InvInit(); return old() + K3E2_ORES.reduce((s, r) => s + (game.inv[r[2]] || 0), 0); }; } // satışta sayılsın
 if (typeof k3Give === 'function') { const old = k3Give; k3Give = function (t2name) { k3e2InvInit(); return old(t2name); }; }
@@ -71,12 +73,16 @@ function k3e2Generate(seed) {
   for (let i = 0; i < 18; i++) { const x = 2 + Math.floor(R() * (K3_SX - 4)), y = K3_TOP - 30 - Math.floor(R() * 35), z = 2 + Math.floor(R() * (K3_SZ - 4)); if (ok(x, y, z) && V[k3Idx(x, y, z)] === B_TAS) V[k3Idx(x, y, z)] = B_GEOD; }
   // sandıklar katı bloğun içinde kalmasın; 88) derinliğe göre sandık türü
   K3.chests = K3.chests.filter(c => k3Get(c.x, c.y, c.z) === B_HAVA);
-  for (const c of K3.chests) if (!c.kind) c.kind = c.d > 62 ? 'altin' : c.d > 35 ? 'demir' : 'tahta'; // altın sandık nadir: en derinde
+  // altın sandık nadir: sadece en derindeki 3 sandık (+ gizli odadaki); 35 m'den aşağısı demir, gerisi tahta
+  const deep = K3.chests.filter(c => !c.kind && !c.first).sort((a, b) => b.d - a.d);
+  deep.forEach((c, i) => { c.kind = i < 3 ? 'altin' : c.d > 35 ? 'demir' : 'tahta'; });
+  for (const c of K3.chests) if (!c.kind) c.kind = 'tahta';
 }
 
 // ===== İLK KAREDE: süsler (sarkıt, dikit, kristal, mantar), tabelalar, eski madenin eşyaları, ışıklar =====
 function k3e2Init(G) {
   K3E2.ready = true;
+  K3E2.flashL = new THREE.PointLight('#ffd54f', 0, 8, 1.5); K3E2.flashL.position.set(0, -50, 0); G.scene.add(K3E2.flashL); // sandık parıltısı: baştan bir kez, sönük
   const mk = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; G.scene.add(m); return m; };
   const stone = new THREE.MeshStandardMaterial({ color: '#9e958c', roughness: 0.9 });
   K3E2.meshes = {
@@ -169,7 +175,7 @@ if (typeof k3OpenChest === 'function') {
     if (c.kind === 'demir') k3WithInvDiff(() => { game.inv.gold += 2; game.inv.emerald += 2; });
     if (c.kind === 'altin') k3WithInvDiff(() => { lootChest(0, 0); game.inv.diamond += 2; game.inv.gold += 4; });
     if (c.kind && c.kind !== 'tahta') showMsg(c.kind === 'altin' ? '🏆 ALTIN SANDIK! İçinden elmas ve altın çıktı.' : '🔩 Demir sandık: içinden altın ve zümrüt çıktı.');
-    const L = new THREE.PointLight(c.kind === 'altin' ? '#ffd54f' : '#fff3c4', 2.2, 8, 1.5); L.position.set(c.x + 0.5, c.y + 1, c.z + 0.5); K3.scene.add(L); K3E2.flashes.push({ L, t: 1.6 });
+    const L = K3E2.flashL; if (L) { L.color.set(c.kind === 'altin' ? '#ffd54f' : '#fff3c4'); L.position.set(c.x + 0.5, c.y + 1, c.z + 0.5); K3E2.flashT = 1.6; } // tek ışık taşınır (ışık sayısı değişmez)
     for (let k = 0; k < 40; k++) K3.parts.push({ x: c.x + 0.5, y: c.y + 0.7, z: c.z + 0.5, vx: (Math.random() - 0.5) * 2.5, vy: 1.5 + Math.random() * 3.5, vz: (Math.random() - 0.5) * 2.5, t: 1.2 + Math.random() * 0.8, col: Math.random() < 0.5 ? '#fff59d' : '#ffd54f' });
   };
 }
@@ -178,8 +184,7 @@ if (typeof k3OpenChest === 'function') {
 K3H.render.push(G => { if (!K3E2.ready) k3e2Init(G); });
 K3H.update.push(dt => {
   const P = K3.P, S = game.k3; if (!S.found) S.found = []; if (!S.sect) S.sect = [];
-  for (const f of K3E2.flashes) { f.t -= dt; f.L.intensity = Math.max(0, f.t) * 1.4; if (f.t <= 0) K3.scene.remove(f.L); }
-  K3E2.flashes = K3E2.flashes.filter(f => f.t > 0);
+  if (K3E2.flashL) { K3E2.flashT = Math.max(0, (K3E2.flashT || 0) - dt); K3E2.flashL.intensity = K3E2.flashT * 1.4; } // sandık parıltısı söner
   // 27) lav: içine girilmez, yanına gelince uyarı
   const feet = k3Get(Math.floor(P.x), Math.floor(P.y + 0.1), Math.floor(P.z));
   if (feet === B_LAV) { game.hp = Math.max(0, game.hp - 45 * dt); K3.hurt = 0.7; P.vy = 7; if (message.t <= 0) showMsg('🔥 Lav! Çok sıcak, hemen çık!'); }
@@ -203,7 +208,7 @@ if (typeof k3eStatsPanel === 'function') {
   k3eStatsPanel = function () {
     old();
     const x = (VIEW_W - 640) / 2, y = 70, S = game.k3, f = S.found || [];
-    text(`📍 Keşif: %${Math.round((S.sect || []).length / 64 * 100)} · Bulunan yerler: ${f.length}/${K3E2.places.length}`, x + 30, y + 360, 'bold 15px system-ui, sans-serif', '#80deea');
-    text(K3E2.places.map(p => f.includes(p.name) ? `${p.icon} ${p.name}` : '❔ ???').join('  ·  '), x + 30, y + 388, '13px system-ui, sans-serif', '#cfd8dc');
+    text(`📍 Keşif: %${Math.round((S.sect || []).length / 64 * 100)} · Bulunan yerler: ${f.length}/${K3E2.places.length}`, x + 30, y + 362, 'bold 15px system-ui, sans-serif', '#80deea');
+    text(fitText(K3E2.places.map(p => f.includes(p.name) ? `${p.icon} ${p.name}` : '❔ ???').join('  ·  '), '13px system-ui, sans-serif', 580), x + 30, y + 390, '13px system-ui, sans-serif', '#cfd8dc');
   };
 }

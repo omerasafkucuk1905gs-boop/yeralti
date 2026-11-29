@@ -33287,7 +33287,7 @@ function render() {
     k3Render(); ctx.clearRect(0, 0, VIEW_W, VIEW_H);
     if (state === 'playing' && !overlay) k3Hud();
     if (pendingPhoto && sleepT <= 0) capturePhoto();
-    drawPanels(); drawMessage(); drawSleepFade();
+    drawPanels(); if (typeof k3PanelOpen === 'function' && k3PanelOpen()) k3MsgBottom(); else drawMessage(); drawSleepFade(); // panel açıkken mesaj en altta
     if (state === 'menu') { drawOverlay('YERALTI 2', menuLines()); drawMenuButtons(); drawInviteBanner(); }
     if (state === 'paused') drawOverlay('DURAKLATILDI', ['Devam etmek için P veya ESC']);
     return;

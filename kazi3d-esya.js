@@ -118,7 +118,7 @@ K3H.render.push(G => {
   G.shovel.visible = false; // kürek yerine elinde seçili eşyanın kendisi var
   if (K3X.hand && !K3X.mount) {
     if (K3X.hand.userData.tool) { K3X.hand.position.copy(G.shovel.position); K3X.hand.rotation.copy(G.shovel.rotation); }
-    else { const P = K3.P, sw = Math.sin(P.swing) * 0.5; K3X.hand.position.set(0.36 + Math.cos(P.bob) * 0.01, -0.3 + Math.abs(Math.sin(P.bob)) * 0.015 + sw * 0.05, -0.68); K3X.hand.rotation.set(0.25 + sw * 0.4, -0.5, 0); }
+    else { const P = K3.P, sw = Math.sin(P.swing) * 0.5, hb = game.k3opt && game.k3opt.bob === false ? 0 : P.bob; K3X.hand.position.set(0.36 + Math.cos(hb) * 0.01, -0.3 + Math.abs(Math.sin(hb)) * 0.015 + sw * 0.05, -0.68); K3X.hand.rotation.set(0.25 + sw * 0.4, -0.5, 0); }
   }
   // drone kamerası
   if (K3X.mount && K3X.mount.type === 'drone') { const D = K3X.mount; G.cam.position.set(D.x, D.y, D.z); }

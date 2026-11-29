@@ -6,7 +6,13 @@
 // WebGL açılamazsa eski 2B dünya kullanılır (oyun bozulmaz).
 // =====================================================================================
 const K3 = { ok: null, on: false };
-const K3H = { render: [], update: [] }; // eklentiler (kazi3d-esya.js: eşyalar, araçlar, yaratıklar) buraya bağlanır
+const K3H = { render: [], update: [], hud: [] }; // eklentiler (kazi3d-esya.js, kazi3d-ekstra*.js) buraya bağlanır
+function k3PanelOpen() { return !!(K3.bigMap || (typeof K3X !== 'undefined' && K3X.radar)); } // büyük harita, paneller ya da F-16 radarı açık mı
+function k3MsgBottom() { // panel açıkken mesaj ekranın en altında (panelin altında) görünür
+  if (!message || message.t <= 0 || !message.text) return;
+  const f = 'bold 14px system-ui, sans-serif', t = fitText(message.text, f, VIEW_W - 80); ctx.font = f; const w = ctx.measureText(t).width + 30;
+  ctx.globalAlpha = Math.min(1, message.t * 2); ctx.fillStyle = 'rgba(0,0,0,0.8)'; roundRect(VIEW_W / 2 - w / 2, VIEW_H - 40, w, 30, 10); ctx.fill(); text(t, VIEW_W / 2, VIEW_H - 20, f, '#fff', 'center'); ctx.globalAlpha = 1;
+}
 const K3_SX = 96, K3_SZ = 96, K3_SY = 100, K3_TOP = 80; // dünya boyu (m); K3_TOP: yüzey (çimenin üstü), derinlik 0
 const K3_CS = 8; // parça (chunk) boyu
 const K3_VER = 3; // dünya büyüdü (96 x 96): eski kayıt yeni dünyaya uymaz
@@ -686,7 +692,8 @@ function k3Render() {
   for (let i = 0; i < G.pm.count; i++) { const p = G.parts[i]; m.compose(v.set(p.x, p.y, p.z), q, s.setScalar(Math.min(1, p.t * 2))); G.pm.setMatrixAt(i, m); G.pm.setColorAt(i, col.set(p.col)); }
   G.pm.instanceMatrix.needsUpdate = true; if (G.pm.instanceColor) G.pm.instanceColor.needsUpdate = true;
   const sw = Math.sin(P.swing) * 0.5;
-  G.shovel.position.set(0.55 + Math.cos(P.bob) * 0.015, -0.95 + Math.abs(Math.sin(P.bob)) * 0.02 + sw * 0.1, -0.9 - sw * 0.15);
+  const hb = calm ? 0 : P.bob; // sallanma kapalıysa elindeki de sallanmaz
+  G.shovel.position.set(0.55 + Math.cos(hb) * 0.015, -0.95 + Math.abs(Math.sin(hb)) * 0.02 + sw * 0.1, -0.9 - sw * 0.15);
   G.shovel.rotation.set(-0.72 + sw * 0.6, -0.55, 0.42);
   for (const f of K3H.render) { try { f(G); } catch (e) { console.warn(e); } } // eklentiler: eldeki eşya, araçlar, yaratıklar
   G.R.clear(); G.R.render(G.scene, G.cam); G.R.clearDepth(); G.R.render(G.hand, G.handCam);

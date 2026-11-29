@@ -8,7 +8,8 @@
 const K3E = { ready: false, panel: null, dripT: 2, fps: 60, ft: 16, last: 0, tut: { yaw: 0, walk: 0, t: 0 } };
 function k3eOpt() { if (!game.k3opt) game.k3opt = { sens: 1, invert: false, bob: true, compass: true, fps: false, q: 2 }; return game.k3opt; }
 function k3eStats() { const S = game.k3; if (!S.stats) S.stats = { blocks: 0, ores: {}, kills: 0 }; return S.stats; }
-const K3E_RARE = ['Demir', 'Zümrüt', 'Altın', 'Lapis', 'Ametist', 'Kızıltaş', 'Elmas', 'Obsidyen']; // nadirlik sırası
+const K3E_RARE = ['Mermer', 'Demir', 'Lületaşı', 'Zümrüt', 'Krom', 'Altın', 'Bor', 'Lapis', 'Ametist', 'Oltu Taşı', 'Kızıltaş', 'Geod', 'Elmas', 'Obsidyen', 'Meteor Taşı']; // nadirlik sırası (en nadiri sonda)
+K3H.hud = K3H.hud || [];
 
 // ===== KURULUM (ilk karede) =====
 function k3eInit(G) {
@@ -46,6 +47,7 @@ function k3eQuality(q) { const o = k3eOpt(); o.q = q; if (K3.R) { K3.R.setPixelR
 K3H.render.push(G => {
   if (!K3E.ready) k3eInit(G);
   const P = K3.P, now = performance.now();
+  const fdt = K3E.last ? Math.min(0.1, (now - K3E.last) / 1000) : 0; // kare süresi (sn): bulutlar kare hızından bağımsız kayar
   if (K3E.last) { const dt = now - K3E.last; if (dt < 500) K3E.ft = K3E.ft * 0.92 + dt * 0.08; } K3E.last = now; K3E.fps = Math.round(1000 / K3E.ft);
   // 1) çatlak: kırılmak üzere olan blokta 3 aşama
   const T = K3.target, D = K3.dig;
@@ -61,7 +63,7 @@ K3H.render.push(G => {
   const cam = G.cam.position;
   K3E.stars.position.copy(cam); K3E.stars.material.opacity = nf * sf;
   K3E.moon.visible = nf > 0.3 && sf > 0.05; K3E.moon.position.set(cam.x - 300, cam.y + 380, cam.z - 220);
-  for (const s of K3E.clouds) { s.position.x += 0.03; if (s.position.x > K3_SX / 2 + 450) s.position.x -= 900; s.material.opacity = sf * (1 - nf * 0.7) * 0.9; s.visible = sf > 0.02; }
+  for (const s of K3E.clouds) { s.position.x += 1.8 * fdt; /* saniyede 1,8 m */ if (s.position.x > K3_SX / 2 + 450) s.position.x -= 900; s.material.opacity = sf * (1 - nf * 0.7) * 0.9; s.visible = sf > 0.02; }
 });
 
 // ===== GÜNCELLEME (her kare) =====
@@ -140,7 +142,7 @@ const K3E_TUT = [
   ['📍 Harita ve menü', 'M: harita · Tab: menü · ESC: duraklat', 'Sol üstteki BÜYÜK düğmesi: harita'],
 ];
 function k3eTutorial(dt) {
-  const S = game.k3; if (S.tut === undefined) S.tut = k3eStats().blocks > 20 ? 99 : 0; // deneyimli oyuncuya gösterilmez
+  const S = game.k3; if (S.tut === undefined) S.tut = (S.dug || []).length > 20 ? 99 : 0; // eski / deneyimli oyuncuya gösterilmez
   if (S.tut >= K3E_TUT.length) return;
   const P = K3.P, E = K3E.tut;
   if (E.py === undefined) { E.py = P.yaw; E.px = P.x; E.pz = P.z; E.b0 = k3eStats().blocks; E.sel = hotbarSel; }
@@ -177,8 +179,8 @@ function k3eStatsPanel() {
   const rare = K3E_RARE.filter(n => S.ores[n]).pop();
   const rows = [['Kazılan blok', S.blocks], ['En derin nokta', `${k3.best || 0} m`], ['En nadir cevher', rare || '—'], ['Açılan sandık', `${open} / ${all} (kalan ${Math.max(0, all - open)})`], ['Yenilen zombi', S.kills || 0]];
   rows.forEach(([a, b], i) => { text(a, x + 30, y + 80 + i * 30, '15px system-ui, sans-serif', '#b0bec5'); text(String(b), x + 250, y + 80 + i * 30, 'bold 15px system-ui, sans-serif', '#fff'); });
-  text('Bulunan cevherler', x + 30, y + 250, 'bold 15px system-ui, sans-serif', '#ffe082');
-  K3E_RARE.forEach((n, i) => { const cx = x + 30 + (i % 4) * 150, cy = y + 280 + Math.floor(i / 4) * 30; text(`${n}: ${S.ores[n] || 0}`, cx, cy, '14px system-ui, sans-serif', S.ores[n] ? '#fff' : '#607d8b'); });
+  text('Bulunan cevherler (nadirlik sırasıyla)', x + 30, y + 248, 'bold 15px system-ui, sans-serif', '#ffe082');
+  K3E_RARE.forEach((n, i) => { const cx = x + 30 + (i % 5) * 118, cy = y + 275 + Math.floor(i / 5) * 25; text(fitText(`${n}: ${S.ores[n] || 0}`, '13px system-ui, sans-serif', 112), cx, cy, '13px system-ui, sans-serif', S.ores[n] ? '#fff' : '#607d8b'); });
 }
 function k3eOptsPanel() {
   const { x, y } = k3ePanelBox('⚙ AYARLAR'), o = k3eOpt(), row = (i, label, val, fn, extra) => { const yy = y + 70 + i * 46; text(label, x + 30, yy + 22, '15px system-ui, sans-serif', '#cfd8dc'); if (extra) extra(yy); else uiButton(x + 330, yy, 150, 34, val, fn, { bg: '#37474f', border: '#90a4ae', font: 'bold 13px system-ui, sans-serif' }); };
@@ -193,8 +195,11 @@ function k3eOptsPanel() {
 }
 function k3eKeysPanel() {
   const { x, y } = k3ePanelBox('❓ NASIL OYNANIR?');
-  const L = [['Fare', 'etrafına bak (önce ekrana tıkla)'], ['W A S D', 'yürü · Shift: koş'], ['Boşluk', 'zıpla / yüz / tırman'], ['Sol tık', 'kaz · F: vur'], ['Sağ tık / E', 'eşyayı kullan, sandık aç, araca bin/in'], ['1 - 9', 'envanterden eşya seç'], ['L', 'lamba as'], ['Q', 'merdiveni seç'], ['G', 'madenlerini sat']];
-  const R2 = [['M', 'harita · YER ARA'], ['Tab', 'menü'], ['C / K', 'çanta / market'], ['İ (i)', 'telefon'], ['R', 'albüm (F-16\'da radar)'], ['F2', 'fotoğraf çek'], ['V', 'elitra'], ['Ğ', 'ışınlanma taşına git'], ['ESC', 'duraklat · fareyi bırak']];
-  L.forEach(([k, v], i) => { text(k, x + 30, y + 76 + i * 34, 'bold 14px system-ui, sans-serif', '#ffe082'); text(v, x + 120, y + 76 + i * 34, '13px system-ui, sans-serif', '#eceff1'); });
-  R2.forEach(([k, v], i) => { text(k, x + 340, y + 76 + i * 34, 'bold 14px system-ui, sans-serif', '#ffe082'); text(v, x + 410, y + 76 + i * 34, '13px system-ui, sans-serif', '#eceff1'); });
+  const cols = [ // 3 sütun: yazılar sütun genişliğine sığdırılır (yandakine değmez)
+    [['Fare', 'etrafına bak'], ['W A S D', 'yürü'], ['Shift', 'koş'], ['Boşluk', 'zıpla / yüz / tırman'], ['Sol tık', 'kaz'], ['F', 'vur'], ['Sağ tık / E', 'kullan, aç, bin/in'], ['1 - 9', 'eşya seç'], ['L', 'lamba as'], ['Q', 'merdiveni seç']],
+    [['M', 'harita · YER ARA'], ['Tab', 'menü'], ['C', 'çanta'], ['K', 'market'], ['İ (i)', 'telefon'], ['T', 'tablet'], ['G', 'madenleri sat'], ['H', 'can iksiri iç'], ['O', 'oksijen tüpü'], ['ESC / P', 'duraklat']],
+    [['R', 'albüm (F-16: radar)'], ['F2', 'fotoğraf çek'], ['V', 'elitra'], ['Ğ', 'ışınlanma taşı'], ['J', 'başarımlar'], ['X', 'yetenekler'], ['Y', 'evcil hayvanlar'], ['Z', 'şans çarkı'], ['I / Ü', 'lig / dünya haritası'], ['Ç / Ö', 'gazete / müzik']],
+  ];
+  const cw = 196;
+  cols.forEach((col, ci) => col.forEach(([k, v], i) => { const cx = x + 22 + ci * (cw + 8), cy = y + 72 + i * 32; text(fitText(k, 'bold 13px system-ui, sans-serif', 68), cx, cy, 'bold 13px system-ui, sans-serif', '#ffe082'); text(fitText(v, '13px system-ui, sans-serif', cw - 76), cx + 72, cy, '13px system-ui, sans-serif', '#eceff1'); }));
 }
