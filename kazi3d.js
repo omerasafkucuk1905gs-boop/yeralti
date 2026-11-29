@@ -7,7 +7,7 @@
 // =====================================================================================
 const K3 = { ok: null, on: false };
 const K3H = { render: [], update: [], hud: [] }; // eklentiler (kazi3d-esya.js, kazi3d-ekstra*.js) buraya bağlanır
-function k3PanelOpen() { return !!(K3.bigMap || (typeof K3X !== 'undefined' && K3X.radar)); } // büyük harita, paneller ya da F-16 radarı açık mı
+function k3PanelOpen() { return !!(K3.bigMap || (typeof K3X !== 'undefined' && K3X.radar) || (typeof K3B !== 'undefined' && K3B.menu)); } // büyük harita, paneller ya da F-16 radarı açık mı
 function k3MsgBottom() { // panel açıkken mesaj ekranın en altında (panelin altında) görünür
   if (!message || message.t <= 0 || !message.text) return;
   const f = 'bold 14px system-ui, sans-serif', t = fitText(message.text, f, VIEW_W - 80); ctx.font = f; const w = ctx.measureText(t).width + 30;
@@ -20,7 +20,8 @@ const K3_VER = 3; // dünya büyüdü (96 x 96): eski kayıt yeni dünyaya uymaz
 const B_HAVA = 0, B_TOPRAK = 1, B_KIL = 2, B_TAS = 3, B_CAKIL = 4, B_DEMIR = 5, B_ALTIN = 6, B_ZUMRUT = 7, B_ELMAS = 8, B_ANAKAYA = 9,
   B_CIMEN = 10, B_LAPIS = 11, B_AMETIST = 12, B_KIZILTAS = 13, B_OBSIDYEN = 14,
   B_ENDKARA = 15, B_KUMTASI = 16, B_SOVALYE = 17, B_DEMIRBLOK = 18, B_TNT = 19, // envanterden koyulan bloklar
-  B_SU = 20, B_FOSIL = 21, B_LAV = 22; // göl suyu, taşın içindeki fosil (fırçayla kazılır), lav (derinde, içine girilmez)
+  B_SU = 20, B_FOSIL = 21, B_LAV = 22, // göl suyu, taşın içindeki fosil (fırçayla kazılır), lav (derinde, içine girilmez)
+  B_CAM = 31; // cam / pencere (katı ama ardı görünür; kazi3d-yapi.js)
 // t2: oyunun (2B) blok türü — kırılınca aynı eşyayı versin diye. gem: cevher kristalinin rengi, glow: karanlıkta parlaması
 const K3_INFO = {
   [B_CIMEN]: { ad: 'Çimen', sert: 0.4, t2: 'GRASS' },
@@ -207,8 +208,8 @@ function k3BuildChunk(cx, cy, cz) {
       const nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2];
       if (nx < 0 || ny < 0 || nz < 0 || nx >= K3_SX || nz >= K3_SZ) continue;
       const nb = ny < K3_SY ? K3.V[k3Idx(nx, ny, nz)] : B_HAVA;
-      const liq = t === B_SU || t === B_LAV;
-      if (liq ? nb !== B_HAVA : (nb !== B_HAVA && nb !== B_SU && nb !== B_LAV)) continue; // suyun / lavın ardı görünür
+      const liq = t === B_SU || t === B_LAV, see = nb === B_HAVA || nb === B_SU || nb === B_LAV || nb === B_CAM; // ardı görünen komşu
+      if (liq ? nb !== B_HAVA : t === B_CAM ? (nb !== B_HAVA && nb !== B_SU && nb !== B_LAV) : !see) continue; // suyun / lavın / camın ardı görünür
       const mk = k3MatKey(t, F.n[1] > 0), A = per[mk] || (per[mk] = { p: [], c: [], u: [], n: [] });
       const P = [], AO = [], axes = F.n[0] ? [1, 2] : F.n[1] ? [0, 2] : [0, 1];
       for (const c of F.c) {
@@ -543,6 +544,7 @@ function k3Update(dt) {
   const P = K3.P;
   const k3x = typeof K3X !== 'undefined' ? K3X : null, mounted = !!(k3x && k3x.mount);
   if (k3x && k3x.radar) { if (pressed.has('Escape') || pressed.has('KeyR')) { k3x.radar = false; } return; } // F-16 radarı açıkken uçak bekler
+  if (typeof K3B !== 'undefined' && K3B.menu) { if (pressed.has('Escape') || pressed.has('KeyB')) K3B.menu = false; return; } // yapı menüsü açıkken oyun bekler
   if ((pressed.has('Escape') && !K3.bigMap) || pressed.has('KeyP')) { if (document.pointerLockElement) document.exitPointerLock(); state = 'paused'; k3Save(); save(); return; }
   if (pressed.has('Tab')) { toggleHud(); if (document.pointerLockElement) document.exitPointerLock(); }
   const open = fn => { if (document.pointerLockElement) document.exitPointerLock(); fn(); };
@@ -597,7 +599,7 @@ function k3Update(dt) {
   const tool = HOTBAR[hotbarSel] ? HOTBAR[hotbarSel].id : 'pick', digTool = tool === 'pick' || tool === 'axe' || tool === 'brush';
   const wantDig = K3.digHeld || (mouse.down && !overlay);
   const digging = wantDig && digTool && P.energy > 0 && !ray.miss && !ch && k3CanDig(ray, tool);
-  if (use && nearShop && !ch) sellAll();
+  if (use && nearShop && !ch && !(typeof K3B !== 'undefined' && K3B.sel)) sellAll(); /* yapı modunda satış yok */
   else if (ch && (wantDig || use)) { k3OpenChest(ch.c); K3.digHeld = false; mouse.down = false; }
   else if (wantDig && typeof k3xAttack === 'function' && k3xAttack(tool, ray)) { K3.dig = null; } // yaratığa vur / ok at / lazer
   else if (use) k3UseItem(ray); // sağ tık / E: seçili eşyayı kullan ya da koy (eski oyundaki gibi)
@@ -726,6 +728,7 @@ function k3Hud() {
   for (const f of (K3H.hud || [])) { try { f(); } catch (e) { console.warn(e); } } // eklentilerin ekran yazıları (araç, yağmur, olta...)
   try { drawHotbar(false); } catch (e) { /* envanter çizilemedi */ } // envanter (oyunun aynısı)
   if (typeof K3X !== 'undefined' && K3X.radar && typeof k3xRadarDraw === 'function') { k3xRadarDraw(); return; } // F-16 radarı tüm ekranı kaplar
+  if (typeof K3B !== 'undefined' && K3B.menu && typeof k3bMenuDraw === 'function') { k3bMenuDraw(); return; } // yapı menüsü
   k3MiniMap(); k3DestHud();
   if (K3.bigMap) { k3BigMap(); return; }
   if (phone) {
