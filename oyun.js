@@ -20406,7 +20406,7 @@ function drawAirport() {
   uiButton(x + 20, y + 430, 200, 34, 'ŞEHRE DÖN (ESC)', () => { overlay = 'city3d'; }, { bg: '#37474f' });
   uiButton(x + 230, y + 430, 280, 34, '✈ UÇAK YARIŞI', openPlaneRace, { bg: '#0277bd', border: '#ffd54f', font: 'bold 14px system-ui, sans-serif' });
   uiButton(x + 680, y + 60, 170, 30, '🛂 GÜMRÜK MEMURU OL', () => { custUI.on = false; custUI.last = ''; overlay = 'customs'; }, { bg: '#00838f', border: '#80deea', font: 'bold 12px system-ui, sans-serif' });
-  text(`Uçuşların: ${game.stats.flights || 0} · Gezilen başkent: ${visitedCapitalCount()}`, x + 860, y + 452, '12px system-ui, sans-serif', '#90a4ae', 'right');
+  text(`Uçuşların: ${game.stats.flights || 0} · Gezilen başkent: ${visitedCapitalCount()}`, x + 860, y + 472, '12px system-ui, sans-serif', '#90a4ae', 'right'); // F-16 düğmesinin altında (üstüne binmesin)
 }
 
 // ===================== İç hatlar: 81 il ve plaka koleksiyonu =====================
@@ -31974,7 +31974,7 @@ function hotbarCount(id) {
   if (id === 'egg') return `${EGG_KEYS.reduce((s, k) => s + game.inv[k], 0)}`;
   if (id === 'rod') return game.rod ? '' : 'yok';
   if (id === 'food') return `${game.inv.bread + game.inv.fish + game.inv.simit}`;
-  if (id === 'f16') return game.f16 ? `${game.f16Tnt}` : 'yok';
+  if (id === 'f16') return game.f16 ? `${game.f16Tnt || 0}` : 'yok';
   if (id === 'bombCar') return game.bombCar ? '' : 'yok';
   if (id === 'dimCompass' || id === 'weatherMachine') return game[id] ? '' : 'yok';
   if (id === 'drone') return game.drone ? (game.drone.job ? '📦' : '') : 'yok';
@@ -32573,6 +32573,7 @@ function drawBag() {
 // Çanta → ENVANTER & ZIRH: 9 kutuluk çubuğa eşya seç, sahip olduğun zırhlar arasında geçiş yap
 function hotbarOwned(id) { // sadece çantanda olan eşyalar listelenir
   if (id === 'pick') return true;
+  if (id === 'f16' || id === 'bow') return !!game[id]; // F-16'da TNT, yayda ok bitse de eşya sende
   const c = hotbarCount(id);
   if (c === '' ) return true;
   const n = Number(c);
