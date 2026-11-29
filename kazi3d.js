@@ -111,7 +111,7 @@ function k3Generate(seed) {
   const px = 22, pz = 70; K3.pond = { x: px, z: pz, rx: 10, rz: 7 };
   for (let z = pz - 8; z <= pz + 8; z++) for (let x = px - 11; x <= px + 11; x++) { const e = ((x - px) / 10) ** 2 + ((z - pz) / 7) ** 2; if (e > 1 || k3Edge(x, z)) continue; V[k3Idx(x, K3_TOP - 1, z)] = B_HAVA; for (let y = K3_TOP - 4; y <= K3_TOP - 2; y++) V[k3Idx(x, y, z)] = e < 0.75 || y < K3_TOP - 2 ? B_SU : B_TOPRAK; V[k3Idx(x, K3_TOP - 5, z)] = B_TOPRAK; }
   for (let i = 0; i < 70; i++) { const x = 1 + Math.floor(R() * (K3_SX - 2)), y = 10 + Math.floor(R() * 45), z = 1 + Math.floor(R() * (K3_SZ - 2)); if (V[k3Idx(x, y, z)] === B_TAS) V[k3Idx(x, y, z)] = B_FOSIL; } // fosiller
-  K3.start = { x: cx - 1.5, y: K3_TOP, z: cz + 1, yaw: -Math.PI / 2 }; // yüzeyde, girişe bakarak
+  K3.start = { x: cx - 1.5, y: K3_TOP, z: cz + 1.5, yaw: -Math.PI / 2 }; // yüzeyde, girişe bakarak (blok ortasında: aşağı bakınca tam altındaki kazılır)
   K3.room = { x: rx + 0.5, y: ry + 1, z: cz + 0.5 };
   K3.entry = { x: cx + 2, z: cz };
   // hazine sandıkları: mağaraların tabanında
@@ -356,9 +356,39 @@ function k3Init() {
     K3.ok = true;
   } catch (e) { console.warn('3B dünya açılamadı, 2B dünya kullanılıyor', e); K3.ok = false; }
 }
+// her sürümün dünya ölçüleri: dünya büyüse de eski kayıt yeni dünyaya taşınır (kazılanlar, lambalar, eşyalar, sandıklar korunur)
+const K3_DIMS = { 2: { sx: 48, sz: 48, sy: 100, top: 80 }, 3: { sx: 96, sz: 96, sy: 100, top: 80 } };
+function k3Dims() { return { sx: K3_SX, sz: K3_SZ, sy: K3_SY, top: K3_TOP }; }
+function k3Migrate(S) {
+  const from = S && (S.dims || K3_DIMS[S.v]); if (!from) return null; // tanınmayan çok eski kayıt
+  const to = k3Dims();
+  if (from.sx === to.sx && from.sz === to.sz && from.sy === to.sy && from.top === to.top) { S.v = K3_VER; S.dims = to; return S; }
+  // eski saha yeni sahanın ortasına oturur: maden girişi ve merdiven aynı yere denk gelir
+  const ox = (to.sx >> 1) - (from.sx >> 1), oz = (to.sz >> 1) - (from.sz >> 1), oy = to.top - from.top;
+  const inside = (x, y, z) => x > 0 && z > 0 && x < to.sx - 1 && z < to.sz - 1 && y > 0 && y < to.sy;
+  const remap = i => { const x = i % from.sx, r = Math.floor(i / from.sx), z = r % from.sz, y = Math.floor(r / from.sz), nx = x + ox, ny = y + oy, nz = z + oz; return inside(nx, ny, nz) ? (ny * to.sz + nz) * to.sx + nx : -1; };
+  S.dug = [...new Set((S.dug || []).map(remap).filter(i => i >= 0))];
+  S.placed = (S.placed || []).map(([i, t]) => [remap(i), t]).filter(p => p[0] >= 0);
+  S.lamps = (S.lamps || []).map(([x, y, z]) => [x + ox, y + oy, z + oz]);
+  S.opened = (S.opened || []).map(k => { const [x, y, z] = String(k).split(',').map(Number); return `${x + ox},${y + oy},${z + oz}`; });
+  for (const o of S.objs || []) {
+    o.x += ox; o.y += oy; o.z += oz;
+    if (o.k === 'chest' && o.key) { const nk = `k3_${o.x}_${o.y}_${o.z}`; if (game.chests && game.chests[o.key]) { game.chests[nk] = game.chests[o.key]; delete game.chests[o.key]; } o.key = nk; } // sandığın içindekiler de taşınır
+  }
+  S.tp = null; // ışınlanma taşı, taşınmış nesneler içinden yeniden bulunur
+  if (S.pos && S.pos.length === 4) { S.pos[0] += ox; S.pos[1] += oy; S.pos[2] += oz; }
+  S.v = K3_VER; S.dims = to; return S;
+}
+function k3MarkDug(i) { // kazılan blok bir kez kaydedilir
+  if (!K3.dugSet) K3.dugSet = new Set(game.k3.dug);
+  if (K3.dugSet.has(i)) return; K3.dugSet.add(i); game.k3.dug.push(i);
+}
 function k3LoadWorld() {
-  if (!game.k3 || game.k3.v !== K3_VER) game.k3 = { v: K3_VER, seed: 1 + Math.floor(Math.random() * 99999), dug: [], opened: [], lamps: [], best: 0 }; // eski sürümün kaydı uymaz: yeni dünya
+  if (game.k3 && game.k3.v !== K3_VER) { const old = game.k3.v; if (!k3Migrate(game.k3)) game.k3 = null; else setTimeout(() => showMsg(`3B dünyan yeni sürüme taşındı (v${old} → v${K3_VER}): kazdıkların, eşyaların ve sandıkların korundu.`), 1500); }
+  if (!game.k3) game.k3 = { v: K3_VER, dims: k3Dims(), seed: 1 + Math.floor(Math.random() * 99999), dug: [], opened: [], lamps: [], best: 0 };
+  if (!game.k3.dims) game.k3.dims = k3Dims(); // bundan sonraki büyümelerde taşınabilsin
   const S = game.k3;
+  S.dug = [...new Set(S.dug || [])]; K3.dugSet = new Set(S.dug); // aynı blok iki kez yazılmasın
   k3Generate(S.seed);
   for (const i of S.dug) if (i >= 0 && i < K3.V.length && K3.V[i] !== B_ANAKAYA) K3.V[i] = B_HAVA;
   for (const c of K3.chests) if (S.opened.includes(`${c.x},${c.y},${c.z}`)) c.open = true;
@@ -373,7 +403,7 @@ function k3LoadWorld() {
   k3LoadObjects(); // merdiven, kamp ateşi, çadır, ekin, ışınlanma taşı
   for (let cy = 0; cy * K3_CS < K3_SY; cy++) for (let cz = 0; cz * K3_CS < K3_SZ; cz++) for (let cx = 0; cx * K3_CS < K3_SX; cx++) K3.dirty.add(`${cx},${cy},${cz}`);
   const sy = Math.floor((K3_TOP - 1) / K3_CS); // önce yüzeyin tamamı (çimende delik görünmesin), sonra yakındakiler
-  for (let cz = 0; cz * K3_CS < K3_SZ; cz++) for (let cx = 0; cx * K3_CS < K3_SX; cx++) { K3.dirty.delete(`,,`); k3BuildChunk(cx, sy, cz); }
+  for (let cz = 0; cz * K3_CS < K3_SZ; cz++) for (let cx = 0; cx * K3_CS < K3_SX; cx++) { K3.dirty.delete(`${cx},${sy},${cz}`); k3BuildChunk(cx, sy, cz); }
   k3BuildDirty(50);
   K3.saveT = 0;
 }
@@ -458,8 +488,9 @@ function k3Ray(max = 4.2) { // bakılan blok (DDA)
   const dx = -Math.sin(P.yaw) * Math.cos(P.pitch), dy = Math.sin(P.pitch), dz = -Math.cos(P.yaw) * Math.cos(P.pitch);
   let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz);
   const sx = Math.sign(dx), sy = Math.sign(dy), sz = Math.sign(dz);
-  const tdx = Math.abs(1 / dx), tdy = Math.abs(1 / dy), tdz = Math.abs(1 / dz);
-  let tx = (sx > 0 ? x + 1 - ox : ox - x) * tdx, ty = (sy > 0 ? y + 1 - oy : oy - y) * tdy, tz = (sz > 0 ? z + 1 - oz : oz - z) * tdz;
+  const flat = v => Math.abs(v) < 1e-9; // bu eksende hiç ilerlemiyorsa o eksende adım atılmaz
+  const tdx = flat(dx) ? Infinity : Math.abs(1 / dx), tdy = flat(dy) ? Infinity : Math.abs(1 / dy), tdz = flat(dz) ? Infinity : Math.abs(1 / dz);
+  let tx = flat(dx) ? Infinity : (sx > 0 ? x + 1 - ox : ox - x) * tdx, ty = flat(dy) ? Infinity : (sy > 0 ? y + 1 - oy : oy - y) * tdy, tz = flat(dz) ? Infinity : (sz > 0 ? z + 1 - oz : oz - z) * tdz;
   let face = null, t = 0;
   while (t <= max) {
     if (x >= 0 && z >= 0 && x < K3_SX && z < K3_SZ && y >= 0 && y < K3_SY && k3Solid(x, y, z)) return { x, y, z, t, face, type: k3Get(x, y, z), dir: [dx, dy, dz], o: [ox, oy, oz] };
@@ -601,7 +632,7 @@ function k3Burst(ray, n, color) {
 function k3Break(ray) {
   const i = k3Idx(ray.x, ray.y, ray.z), t = ray.type, I = K3_INFO[t];
   if (!I || I.sert === Infinity || k3Edge(ray.x, ray.z)) { showMsg(k3Edge(ray.x, ray.z) ? 'Maden sahasının sınırı: buradan öteye kazılmaz.' : 'Ana kaya kırılmaz.'); K3.dig = null; return; }
-  K3.V[i] = B_HAVA; game.k3.dug.push(i); K3.dig = null; game.k3.placed = (game.k3.placed || []).filter(p => p[0] !== i);
+  K3.V[i] = B_HAVA; k3MarkDug(i); K3.dig = null; game.k3.placed = (game.k3.placed || []).filter(p => p[0] !== i);
   if (t === B_TNT) K3.tnts = K3.tnts.filter(q => !(q.x === ray.x && q.y === ray.y && q.z === ray.z)); // yanan TNT'yi sök
   k3Dirty(ray.x, ray.y, ray.z); k3BuildDirty(4);
   k3Burst(ray, 14);
@@ -941,7 +972,7 @@ function k3Explode(x, y, z) {
     const xx = x + dx, yy = y + dy, zz = z + dz; if (xx < 1 || zz < 1 || xx >= K3_SX - 1 || zz >= K3_SZ - 1 || yy < 1 || yy >= K3_SY) continue;
     const t = k3Get(xx, yy, zz); if (t === B_HAVA || t === B_ANAKAYA) continue;
     if (t === B_TNT) { const tn = K3.tnts.find(q => q.x === xx && q.y === yy && q.z === zz); if (tn) tn.t = Math.min(tn.t, 0.25); else K3.tnts.push({ x: xx, y: yy, z: zz, t: 0.25, beepT: 9 }); continue; } // zincirleme
-    const i = k3Idx(xx, yy, zz); K3.V[i] = B_HAVA; game.k3.dug.push(i); game.k3.placed = (game.k3.placed || []).filter(p => p[0] !== i); k3Dirty(xx, yy, zz);
+    const i = k3Idx(xx, yy, zz); K3.V[i] = B_HAVA; k3MarkDug(i); game.k3.placed = (game.k3.placed || []).filter(p => p[0] !== i); k3Dirty(xx, yy, zz);
     const I = K3_INFO[t]; if (I && (I.gem || t === B_OBSIDYEN || t === B_CAKIL)) k3Give(I.t2); // cevherler envantere
   }
   for (const o of [...game.k3.objs]) if (Math.hypot(o.x - x, o.y - y, o.z - z) < R) k3RemoveObj(o);

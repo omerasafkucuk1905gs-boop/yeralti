@@ -366,7 +366,7 @@ function k3xUse(slot, ray, ob) {
     if (ob.k === 'chest') { const key = ob.key; if (shift) { const ch = game.chests[key] || {}; if (Object.values(ch).some(v => v > 0)) { showMsg('Sandığın içi dolu, önce boşalt.'); return true; } delete game.chests[key]; return take('chest', 'Sandığı geri aldın.'); } if (!game.chests[key]) game.chests[key] = {}; openChest = key; overlay = 'chest'; if (document.pointerLockElement) document.exitPointerLock(); beep(440, 0.08, 'triangle', 0.05); return true; }
     if (ob.k === 'egg') { showMsg(`Yumurta çatlamak üzere... (${Math.max(1, Math.ceil(30 - (ob.g || 0)))} sn)`); return true; }
     if (ob.k === 'rocket') { k3xBoardRocket(ob); return true; }
-    if (ob.k === 'portal') { k3xEnterPortal(ob.key); return true; }
+    if (ob.k === 'portal') { showMsg(K3X_PORTAL_MSG); return true; } // boyutlar 3B olana kadar portal kapalı
   }
   // --- seçili eşya ---
   switch (slot) {
@@ -394,6 +394,7 @@ function k3xUse(slot, ray, ob) {
     case 'rocket': if (need((game.inv.rocket || 0) > 0, 'Roketin yok. Birleştirici: 2 Elmas + 2 Obsidyen + 2 Demir + 2 Kızıltaş.') || need(surface, 'Roket sadece yüzeye konabilir.') || !placeOn('Roketi düz yere koy.', 5)) return true; k3AddObj({ k: 'rocket', x: c.x, y: c.y, z: c.z }); game.inv.rocket--; showMsg('🚀 Roket hazır! Yanında E: bin ve uzay haritasını aç.'); return true;
     case 'cage': { if (need((game.inv.cage || 0) > 0, 'Kafesin yok. 3B şehirdeki Hayvanat Bahçesi\'nden al.')) return true; const s = K3X.sheep.find(o => Math.hypot(o.x - P.x, o.z - P.z) < 4); if (need(s, 'Bir hayvana yaklaş (yüzeydeki koyunlar).')) return true; if (catchAnimal('sheep', 'Koyun')) { K3.scene.remove(s.m); K3X.sheep = K3X.sheep.filter(o => o !== s); } return true; }
     case 'lighter': case 'lapis': {
+      showMsg(K3X_PORTAL_MSG); return true; // portal boyutları henüz 2B: 3B dünyada portal yakılmaz (hiçbir şey harcanmaz)
       if (ray.miss || (ray.type !== B_OBSIDYEN && ray.type !== B_ENDKARA)) { showMsg('Portal yakmak için bir Obsidyen (Çakmak: Cehennem) ya da Endin Karası (Lapis: End) bloğuna bak.'); return true; }
       const key = slot === 'lighter' ? 'nether' : 'end';
       if (slot === 'lighter' && need(game.lighter, 'Çakmak lazım (Birleştirici: 1 Çakıl + 1 Demir).')) return true;
@@ -412,7 +413,7 @@ function k3xRobotArm(ray) { // robot kol: baktığın bloğu kaldır / tuttuğun
   if (!game.robotArm) { showMsg('Robot Kolun yok.'); return; }
   if (K3X.armHold) { const c = k3Cell(ray); if (!c || k3BodyIn(c)) { showMsg('Bırakmak için bir yere bak.'); return; } k3SetBlock(c, K3X.armHold); K3X.armHold = null; beep(260, 0.06, 'square', 0.04); showMsg('Robot kol bloğu bıraktı.'); return; }
   if (ray.miss || ray.type === B_ANAKAYA || k3Edge(ray.x, ray.z)) { showMsg('Kaldırmak için bir bloğa bak.'); return; }
-  K3X.armHold = ray.type; k3SetBlock({ x: ray.x, y: ray.y, z: ray.z }, B_HAVA); game.k3.dug.push(k3Idx(ray.x, ray.y, ray.z)); showMsg(`Robot kol ${K3_INFO[ray.type] ? K3_INFO[ray.type].ad : 'bloğu'} kaldırdı. Koymak için tekrar kullan.`); beep(400, 0.08, 'square', 0.04, 200);
+  K3X.armHold = ray.type; k3SetBlock({ x: ray.x, y: ray.y, z: ray.z }, B_HAVA); k3MarkDug(k3Idx(ray.x, ray.y, ray.z)); showMsg(`Robot kol ${K3_INFO[ray.type] ? K3_INFO[ray.type].ad : 'bloğu'} kaldırdı. Koymak için tekrar kullan.`); beep(400, 0.08, 'square', 0.04, 200);
 }
 function k3xBoardRocket(ob) { // eski oyunun roketiyle uzaya: gezegenler eski oyundaki gibi
   try {
@@ -421,7 +422,8 @@ function k3xBoardRocket(ob) { // eski oyunun roketiyle uzaya: gezegenler eski oy
     showMsg('🚀 Rokete bindin! Haritadan bir gezegen seç ve fırlat.'); beep(400, 0.3, 'sawtooth', 0.05, 200);
   } catch (e) { console.warn(e); showMsg('Roket şu an kalkamadı.'); }
 }
-function k3xEnterPortal(key) { // eski oyunun portal boyutlarına (Cehennem, End)
+const K3X_PORTAL_MSG = '🌀 Bu boyut yakında 3B olacak! Şimdilik portal 3B dünyada kapalı (çakmak ve lapis harcanmadı).';
+function k3xEnterPortal(key) { // eski oyunun portal boyutlarına (Cehennem, End) — boyutlar 3B olunca tekrar açılacak
   try {
     const def = PORTALS[key], pr = game.portals[key] || (game.portals[key] = {});
     ensureWorld(def.to); if (!pr.a) pr.a = { c: VILLAGE_WIDTH + 6, r: SURFACE - 3 };

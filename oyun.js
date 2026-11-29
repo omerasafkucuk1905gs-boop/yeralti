@@ -32101,14 +32101,16 @@ function drawHotbar(withHelp = true) {
     ctx.strokeStyle = sel ? '#ffd54f' : 'rgba(255,255,255,0.25)';
     ctx.lineWidth = sel ? 3 : 1;
     ctx.stroke();
+    const cnt = hotbarCount(s.id), none = cnt === 'yok'; // eşya sende yoksa kutu soluk görünür ("yok" yazmaz)
+    if (none) ctx.globalAlpha = 0.3;
     if (phone) { // büyük kutuda simge de büyük
       ctx.save(); ctx.translate(x + size / 2, y0 + size / 2 - 3); ctx.scale(1.5, 1.5);
       hotbarIcon(s.id, 0, 0);
       ctx.restore();
     } else hotbarIcon(s.id, x + size / 2, y0 + size / 2 - 2);
+    ctx.globalAlpha = 1;
     if (!phone) text(`${i + 1}`, x + 4, y0 + 12, 'bold 10px system-ui, sans-serif', '#ccc');
-    const cnt = hotbarCount(s.id);
-    if (cnt) { // sayı kutunun içinde kalsın: dar kutuda 1000'den kısaltılır, sığana kadar küçülür
+    if (cnt && !none) { // sayı kutunun içinde kalsın: dar kutuda 1000'den kısaltılır, sığana kadar küçülür
       const cs = String(shortCount(cnt, size < 34 ? 1000 : 10000));
       let fs = phone ? 13 : Math.max(7, Math.min(11, Math.floor(size * 0.42)));
       ctx.font = `bold ${fs}px system-ui, sans-serif`;
