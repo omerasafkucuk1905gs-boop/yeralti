@@ -11,7 +11,8 @@ const K3_CS = 8; // parça (chunk) boyu
 const K3_VER = 2;
 // blok türleri
 const B_HAVA = 0, B_TOPRAK = 1, B_KIL = 2, B_TAS = 3, B_CAKIL = 4, B_DEMIR = 5, B_ALTIN = 6, B_ZUMRUT = 7, B_ELMAS = 8, B_ANAKAYA = 9,
-  B_CIMEN = 10, B_LAPIS = 11, B_AMETIST = 12, B_KIZILTAS = 13, B_OBSIDYEN = 14;
+  B_CIMEN = 10, B_LAPIS = 11, B_AMETIST = 12, B_KIZILTAS = 13, B_OBSIDYEN = 14,
+  B_ENDKARA = 15, B_KUMTASI = 16, B_SOVALYE = 17, B_DEMIRBLOK = 18, B_TNT = 19; // envanterden koyulan bloklar
 // t2: oyunun (2B) blok türü — kırılınca aynı eşyayı versin diye. gem: cevher kristalinin rengi, glow: karanlıkta parlaması
 const K3_INFO = {
   [B_CIMEN]: { ad: 'Çimen', sert: 0.4, t2: 'GRASS' },
@@ -27,6 +28,11 @@ const K3_INFO = {
   [B_KIZILTAS]: { ad: 'Kızıltaş', sert: 1.7, t2: 'REDSTONE', gem: '#ff4a3d', glow: '#a01010' },
   [B_ELMAS]: { ad: 'Elmas', sert: 1.9, t2: 'DIAMOND', gem: '#8ff3ff', glow: '#1f9fc0' },
   [B_OBSIDYEN]: { ad: 'Obsidyen', sert: 3.2, t2: 'OBSIDIAN' },
+  [B_ENDKARA]: { ad: 'Endin Karası', sert: 1.6, t2: 'ENDBLACK' },
+  [B_KUMTASI]: { ad: 'Kum Taşı', sert: 0.8, t2: 'SANDSTONE' },
+  [B_SOVALYE]: { ad: 'Şövalye Odunu', sert: 0.7, t2: 'KNIGHT_WOOD' },
+  [B_DEMIRBLOK]: { ad: 'Demir Blok', sert: 1.8, t2: 'IRON_BLOCK' },
+  [B_TNT]: { ad: 'TNT', sert: 0.3, t2: 'TNT' },
   [B_ANAKAYA]: { ad: 'Ana kaya (kırılmaz)', sert: Infinity },
 };
 
@@ -111,11 +117,12 @@ function k3Generate(seed) {
 }
 
 // ---------- dokular (gerçek fotoğraflardan) ----------
-const K3_PAINT = { cim: ['cim', null, 1], toprak: ['toprak', '#7a4e32', 1.7], kil: ['toprak', '#93543a', 1.5], tas: ['kaya', '#8a8580', 1.2], cakil: ['cakil', null, 1], anakaya: ['derin', '#34302d', 1.2], obsidyen: ['derin', '#2a1c3e', 1.5] };
+const K3_PAINT = { cim: ['cim', null, 1], toprak: ['toprak', '#7a4e32', 1.7], kil: ['toprak', '#93543a', 1.5], tas: ['kaya', '#8a8580', 1.2], cakil: ['cakil', null, 1], anakaya: ['derin', '#34302d', 1.2], obsidyen: ['derin', '#2a1c3e', 1.5],
+  endkara: ['derin', '#1d1d24', 1.3], kumtasi: ['kum', '#e0c27a', 1.3], sovalye: ['tahta', null, 1], demirblok: ['beton', '#c3c7cc', 1.4], tnt: ['tahta', '#c62828', 1.1] };
 function k3MatKey(t, top) {
   if (t === B_CIMEN) return top ? 'cim' : 'toprak';
   if (K3_INFO[t] && K3_INFO[t].gem) return 'ore' + t;
-  return { [B_TOPRAK]: 'toprak', [B_KIL]: 'kil', [B_TAS]: 'tas', [B_CAKIL]: 'cakil', [B_ANAKAYA]: 'anakaya', [B_OBSIDYEN]: 'obsidyen' }[t] || 'tas';
+  return { [B_TOPRAK]: 'toprak', [B_KIL]: 'kil', [B_TAS]: 'tas', [B_CAKIL]: 'cakil', [B_ANAKAYA]: 'anakaya', [B_OBSIDYEN]: 'obsidyen', [B_ENDKARA]: 'endkara', [B_KUMTASI]: 'kumtasi', [B_SOVALYE]: 'sovalye', [B_DEMIRBLOK]: 'demirblok', [B_TNT]: 'tnt' }[t] || 'tas';
 }
 function k3PaintTex(cv, key, emissive) {
   const g = cv.getContext('2d'), S = cv.width;
@@ -128,6 +135,7 @@ function k3PaintTex(cv, key, emissive) {
     g.fillStyle = tint || (pk === 'cim' ? '#4f8a2c' : '#8f8a84'); g.fillRect(0, 0, S, S);
     for (let i = 0; i < 2600; i++) { const r = 1 + Math.random() * 5; g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${0.04 + Math.random() * 0.08})`; g.beginPath(); g.arc(Math.random() * S, Math.random() * S, r, 0, 7); g.fill(); }
   }
+  if (key === 'tnt' && !emissive) { g.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = 0; x < S; x += 128) g.fillRect(x, 0, 6, S); g.fillStyle = '#f5f5f5'; g.fillRect(0, S * 0.36, S, S * 0.28); g.fillStyle = '#111'; g.font = 'bold 110px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('TNT', S / 2, S * 0.59); } // TNT: kırmızı, ortada beyaz şerit
   if (key === 'obsidyen' && !emissive) { g.fillStyle = 'rgba(160,110,255,0.12)'; for (let i = 0; i < 30; i++) { g.beginPath(); g.moveTo(Math.random() * S, Math.random() * S); g.lineTo(Math.random() * S, Math.random() * S); g.lineTo(Math.random() * S, Math.random() * S); g.fill(); } }
   if (!ore) return;
   const I = K3_INFO[ore];
@@ -193,7 +201,8 @@ function k3BuildChunk(cx, cy, cz) {
       const uv = p => F.n[0] ? [p[2] / 3, p[1] / 3] : F.n[1] ? [p[0] / 3, p[2] / 3] : [p[0] / 3, p[1] / 3]; // doku dünyaya göre: kesintisiz
       const sh = F.n[1] > 0 ? 1 : F.n[1] < 0 ? 0.7 : 0.86;
       const tri = AO[0] + AO[2] < AO[1] + AO[3] ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3];
-      for (const i of tri) { A.p.push(...P[i]); const k = AO[i] * sh; A.c.push(k, k, k); A.u.push(...uv(P[i])); A.n.push(...N); }
+      const LU = t === B_TNT ? F.c.map(c => F.n[0] ? [c[2], c[1]] : F.n[1] ? [c[0], c[2]] : [c[0], c[1]]) : null; // TNT: doku bloğa göre (yazı ortada)
+      for (const i of tri) { A.p.push(...P[i]); const k = AO[i] * sh; A.c.push(k, k, k); A.u.push(...(LU ? LU[i] : uv(P[i]))); A.n.push(...N); }
     }
   }
   const keys = Object.keys(per); if (!keys.length) return;
@@ -346,8 +355,12 @@ function k3LoadWorld() {
   if (S.pos && S.pos.length === 4 && !k3Collide(S.pos[0], S.pos[1], S.pos[2])) Object.assign(K3.P, { x: S.pos[0], y: S.pos[1], z: S.pos[2], yaw: S.pos[3] });
   if (!S.lamps.length) { const r = K3.room; S.lamps.push([r.x + 0.2, r.y + 2.4, r.z + 0.5], [K3.entry.x + 6.5, K3_TOP - 3.2, K3.entry.z + 1]); } // odada ve merdivende lamba
   for (const l of S.lamps) k3AddLamp(l[0], l[1], l[2], true);
+  for (const [i, t] of S.placed || []) if (i >= 0 && i < K3.V.length) K3.V[i] = t; // envanterden koyulan bloklar
+  k3LoadObjects(); // merdiven, kamp ateşi, çadır, ekin, ışınlanma taşı
   for (let cy = 0; cy * K3_CS < K3_SY; cy++) for (let cz = 0; cz * K3_CS < K3_SZ; cz++) for (let cx = 0; cx * K3_CS < K3_SX; cx++) K3.dirty.add(`${cx},${cy},${cz}`);
-  k3BuildDirty(60);
+  const sy = Math.floor((K3_TOP - 1) / K3_CS); // önce yüzeyin tamamı (çimende delik görünmesin), sonra yakındakiler
+  for (let cz = 0; cz * K3_CS < K3_SZ; cz++) for (let cx = 0; cx * K3_CS < K3_SX; cx++) { K3.dirty.delete(`,,`); k3BuildChunk(cx, sy, cz); }
+  k3BuildDirty(50);
   K3.saveT = 0;
 }
 function k3AddLamp(x, y, z, silent) {
@@ -366,6 +379,7 @@ function k3Input() {
   addEventListener('pointerdown', e => { // fare kilitliyken tıklama düğmelere gitmez: kazar
     if (!K3.on || e.pointerType === 'touch') return;
     if (locked()) { e.stopImmediatePropagation(); e.preventDefault(); if (e.button === 0) K3.digHeld = true; if (e.button === 2) K3.useTap = true; }
+    else if (e.button === 2 && e.target === cvs && !overlay && state === 'playing') { e.stopImmediatePropagation(); e.preventDefault(); K3.useTap = true; } // sağ tık: eşyayı kullan (eski dünyaya gitmesin)
   }, true);
   addEventListener('pointerup', e => { if (e.pointerType !== 'touch') K3.digHeld = false; }, true);
   cvs.addEventListener('pointerdown', e => { // düğmeye basılmadıysa fareyi oyuna kilitle (bilgisayarda)
@@ -404,15 +418,15 @@ function k3Collide(x, y, z) {
   for (let yy = Math.floor(y); yy <= Math.floor(y + K3_H - 0.01); yy++) for (let zz = Math.floor(z - K3_RAD); zz <= Math.floor(z + K3_RAD); zz++) for (let xx = Math.floor(x - K3_RAD); xx <= Math.floor(x + K3_RAD); xx++) if (k3Solid(xx, yy, zz)) return true;
   return false;
 }
-function k3Move(dx, dz, dt) {
+function k3Move(dx, dz, dt, climb) {
   const P = K3.P;
   for (const [ax, v] of [['x', dx], ['z', dz]]) {
     if (!v) continue;
     const nx = ax === 'x' ? P.x + v : P.x, nz = ax === 'z' ? P.z + v : P.z;
     if (!k3Collide(nx, P.y, nz)) { P.x = nx; P.z = nz; }
-    else if (P.ground && !k3Collide(nx, P.y + 1.02, nz) && !k3Collide(P.x, P.y + 1.02, P.z)) { P.x = nx; P.z = nz; P.y += 1.02; } // tek basamağa kendiliğinden çık
+    else if ((P.ground || climb !== undefined) && !k3Collide(nx, P.y + 1.02, nz) && !k3Collide(P.x, P.y + 1.02, P.z)) { P.x = nx; P.z = nz; P.y += 1.02; } // tek basamağa kendiliğinden çık
   }
-  P.vy -= 24 * dt; if (P.vy < -30) P.vy = -30;
+  if (climb !== undefined) P.vy = climb; else { P.vy -= 24 * dt; if (P.vy < -30) P.vy = -30; }
   const ny = P.y + P.vy * dt;
   if (!k3Collide(P.x, ny, P.z)) { P.y = ny; P.ground = false; }
   else {
@@ -471,14 +485,16 @@ function k3Give(t2name) {
 function k3Update(dt) {
   K3.on = true;
   const P = K3.P;
-  if (pressed.has('Escape') || pressed.has('KeyP')) { if (document.pointerLockElement) document.exitPointerLock(); state = 'paused'; k3Save(); save(); return; }
+  if ((pressed.has('Escape') && !K3.bigMap) || pressed.has('KeyP')) { if (document.pointerLockElement) document.exitPointerLock(); state = 'paused'; k3Save(); save(); return; }
   if (pressed.has('Tab')) { toggleHud(); if (document.pointerLockElement) document.exitPointerLock(); }
   const open = fn => { if (document.pointerLockElement) document.exitPointerLock(); fn(); };
   // oyunun ortak tuşları (eski dünyadaki gibi)
   if (pressed.has('KeyK')) return open(() => toggleOverlay('market'));
   if (pressed.has('KeyC')) return open(() => toggleOverlay('bag'));
   if (pressed.has('Keyİ')) return open(openPhone);
-  if (pressed.has('KeyM')) return open(() => toggleOverlay('map'));
+  if (pressed.has('KeyM')) { K3.bigMap = !K3.bigMap; K3.mapFind = false; message = null; if (document.pointerLockElement) document.exitPointerLock(); beep(600, 0.05, 'triangle', 0.04); }
+  if (K3.bigMap) { if (pressed.has('Escape')) K3.bigMap = false; return; } // büyük harita açıkken yürünmez
+  if (K3.dest) { const D = K3.dest; if (Math.hypot(P.x - D.x, P.z - D.z) < 2.5 && Math.abs(P.y - D.y) < 2.5) { showMsg(`📍 ${D.name}: geldin!`); happySound(); K3.dest = null; } }
   if (pressed.has('KeyJ')) return open(() => toggleOverlay('achievements'));
   if (pressed.has('KeyX')) return open(() => toggleOverlay('skills'));
   if (pressed.has('KeyY')) return open(() => toggleOverlay('pets'));
@@ -487,6 +503,8 @@ function k3Update(dt) {
   if (pressed.has('KeyÖ')) toggleMusic();
   if (pressed.has('KeyG')) sellAll(); // her yerde sat (eskisi gibi)
   if (pressed.has('KeyH')) { try { drinkPotion(); } catch (e) { /* iksir yok */ } }
+  if (pressed.has('KeyĞ')) k3Teleport(); // ışınlanma taşına git
+  if (pressed.has('KeyQ')) { const i = HOTBAR.findIndex(h => h.id === 'ladder'); if (i >= 0) { hotbarSel = i; showMsg('Merdiven seçildi: duvara bakıp sağ tık / E.'); } }
   for (let n = 1; n <= HOTBAR_SIZE; n++) if (digitPressed(n)) hotbarSel = n - 1; // envanter: 1-9
   // yürü
   const k = keys, run = k.has('ShiftLeft') || k.has('ShiftRight');
@@ -496,7 +514,8 @@ function k3Update(dt) {
   const sp = (run ? 6.2 : 4.1) * dt, sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   if ((k.has('Space') || K3.jumpTap) && P.ground) { P.vy = 7.6; P.ground = false; }
   K3.jumpTap = false;
-  k3Move((-sy * fw + cy * st) * sp, (-cy * fw - sy * st) * sp, dt);
+  let climb; if (k3OnLadder()) { const up = k.has('KeyW') || k.has('ArrowUp') || k.has('Space') || K3.joy.y < -0.3, dn = k.has('KeyS') || k.has('ArrowDown') || K3.joy.y > 0.3; climb = up ? 3.6 : dn ? -3.6 : 0; } // merdivende tırman
+  k3Move((-sy * fw + cy * st) * sp, (-cy * fw - sy * st) * sp, dt, climb);
   if (P.y < -3) k3Respawn('Ana kayanın altına düştün!');
   P.bob += len && P.ground ? dt * (run ? 12 : 8.5) : 0;
   const nearShop = K3.shop && Math.hypot(P.x - K3.shop.x, P.z - K3.shop.z) < 3.2 && Math.abs(P.y - K3_TOP) < 1.5; // tezgâhın yanında
@@ -505,13 +524,17 @@ function k3Update(dt) {
   const ray = k3Ray(), ch = k3ChestHit(ray);
   K3.target = ray.miss ? null : ray; K3.chestT = ch;
   const use = pressed.has('KeyE') || K3.useTap;
-  const digging = (K3.digHeld || (mouse.down && !overlay)) && P.energy > 0;
+  const tool = HOTBAR[hotbarSel] ? HOTBAR[hotbarSel].id : 'pick', digTool = tool === 'pick' || tool === 'axe' || tool === 'brush';
+  const wantDig = K3.digHeld || (mouse.down && !overlay);
+  const digging = wantDig && digTool && P.energy > 0 && !ray.miss && !ch && k3CanDig(ray, tool);
   if (use && nearShop && !ch) sellAll();
-  else if (ch && (K3.digHeld || mouse.down || use)) { k3OpenChest(ch.c); K3.digHeld = false; mouse.down = false; }
-  else if (digging && !ray.miss) {
+  else if (ch && (wantDig || use)) { k3OpenChest(ch.c); K3.digHeld = false; mouse.down = false; }
+  else if (use) k3UseItem(ray); // sağ tık / E: seçili eşyayı kullan ya da koy (eski oyundaki gibi)
+  else if (wantDig && !digTool) { if (message.t <= 0) showMsg(`Elinde ${HOTBAR[hotbarSel].name} var. Kazmak için 1'e bas (Kazma). Bu eşyayı kullanmak: sağ tık / E.`); K3.digHeld = false; mouse.down = false; }
+  else if (digging) {
     const key = `${ray.x},${ray.y},${ray.z}`, I = K3_INFO[ray.type] || { sert: 1 };
     if (!K3.dig || K3.dig.key !== key) K3.dig = { key, p: 0, tick: 0 };
-    let power = 1; try { power = 0.8 + (curPick().power || 1) * 0.35; } catch (e) { /* varsayılan */ }
+    let power = 1; try { power = 0.8 + (curPick().power || 1) * 0.35; } catch (e) { /* varsayılan */ } if (tool === 'axe') power *= 0.6; // baltayla yavaş
     K3.dig.p += dt * power / I.sert * (P.energy > 5 ? 1 : 0.4);
     K3.dig.tick -= dt; if (K3.dig.tick <= 0) { K3.dig.tick = 0.22; const soft = ray.type === B_TOPRAK || ray.type === B_KIL || ray.type === B_CIMEN || ray.type === B_CAKIL; beep(soft ? 110 + Math.random() * 30 : 260 + Math.random() * 80, 0.045, soft ? 'triangle' : 'square', 0.035); k3Burst(ray, 3); }
     P.energy = Math.max(0, P.energy - dt * 6);
@@ -531,11 +554,12 @@ function k3Update(dt) {
   K3.parts = K3.parts.filter(p => p.t > 0);
   for (const f of K3.float) f.t -= dt; K3.float = K3.float.filter(f => f.t > 0);
   if (K3.hurt > 0) K3.hurt -= dt;
+  k3ItemsTick(dt); // TNT, kamp ateşi, ekinler
   for (const c of K3.chests) if (c.anim !== undefined && c.anim < 1) { c.anim = Math.min(1, c.anim + dt * 2.2); c.m.userData.lid.rotation.x = -1.9 * c.anim; }
   // oyunun genel sistemleri (saat, faturalar, fiyatlar, yazılar...) işlemeye devam eder
   for (const fn of ['updateBills', 'updateTown', 'updateDay', 'updatePrices', 'updateFloat', 'updateSeason']) { try { if (typeof window[fn] === 'function') window[fn](dt); } catch (e) { /* bu sistem 3B dünyada çalışmıyor */ } }
   K3.saveT += dt; if (K3.saveT > 20) { K3.saveT = 0; k3Save(); save(); }
-  k3BuildDirty(3);
+  k3BuildDirty(5);
 }
 function k3Burst(ray, n, color) {
   const I = K3_INFO[ray.type] || {}, col = color || (ray.type === B_TOPRAK ? '#b07a52' : ray.type === B_KIL ? '#c07650' : ray.type === B_CIMEN ? (Math.random() < 0.5 ? '#6fbf3f' : '#b07a52') : I.gem && Math.random() < 0.5 ? I.gem : '#b8b2aa');
@@ -545,7 +569,8 @@ function k3Burst(ray, n, color) {
 function k3Break(ray) {
   const i = k3Idx(ray.x, ray.y, ray.z), t = ray.type, I = K3_INFO[t];
   if (!I || I.sert === Infinity || k3Edge(ray.x, ray.z)) { showMsg(k3Edge(ray.x, ray.z) ? 'Maden sahasının sınırı: buradan öteye kazılmaz.' : 'Ana kaya kırılmaz.'); K3.dig = null; return; }
-  K3.V[i] = B_HAVA; game.k3.dug.push(i); K3.dig = null;
+  K3.V[i] = B_HAVA; game.k3.dug.push(i); K3.dig = null; game.k3.placed = (game.k3.placed || []).filter(p => p[0] !== i);
+  if (t === B_TNT) K3.tnts = K3.tnts.filter(q => !(q.x === ray.x && q.y === ray.y && q.z === ray.z)); // yanan TNT'yi sök
   k3Dirty(ray.x, ray.y, ray.z); k3BuildDirty(4);
   k3Burst(ray, 14);
   if (I.t2) k3Give(I.t2); // oyunun envanterine
@@ -581,7 +606,9 @@ function k3Render() {
   G.sun.intensity = sf * (1 - nf) * 1.0; G.skyHemi.intensity = sf * (0.55 - nf * 0.4); G.sunDisc.visible = sf > 0.05 && nf < 0.6;
   G.head.intensity = (0.85 + Math.sin(performance.now() / 90) * 0.025) * Math.max(1 - sf * (1 - nf), 0.15);
   const bob = Math.sin(P.bob) * 0.045, eyeY = P.y + K3_EYE + bob;
-  G.cam.position.set(P.x, eyeY, P.z); G.cam.rotation.order = 'YXZ'; G.cam.rotation.set(P.pitch, P.yaw, 0);
+  const fov = K3.zoom ? 22 : 72; if (G.cam.fov !== fov) { G.cam.fov = fov; G.cam.updateProjectionMatrix(); }
+  const sk = K3.shake > 0 ? K3.shake * 0.25 : 0;
+  G.cam.position.set(P.x + (Math.random() - 0.5) * sk, eyeY + (Math.random() - 0.5) * sk, P.z + (Math.random() - 0.5) * sk); G.cam.rotation.order = 'YXZ'; G.cam.rotation.set(P.pitch, P.yaw, 0);
   G.head.position.set(P.x - Math.sin(P.yaw) * 0.4, eyeY + 0.25, P.z - Math.cos(P.yaw) * 0.4);
   const T = G.target;
   if (T && !G.chestT) { G.sel.visible = true; G.sel.position.set(T.x + 0.5, T.y + 0.5, T.z + 0.5); const p = G.dig && G.dig.key === `${T.x},${T.y},${T.z}` ? G.dig.p : 0; G.sel.material.color.setRGB(1, 0.95 - p * 0.6, 0.8 - p * 0.7); G.sel.material.opacity = 0.35 + p * 0.5; }
@@ -598,6 +625,7 @@ function k3Render() {
 function k3Hud() {
   const P = K3.P, depth = Math.max(0, Math.round(K3_TOP - P.y)), phone = isPhone(), locked = document.pointerLockElement === canvas;
   if (K3.hurt > 0) { const g = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.3, VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.8); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(200,0,0,${K3.hurt * 0.7})`); ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+  if (K3.flash > 0) { ctx.fillStyle = `rgba(255,240,200,${K3.flash * 2.4})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); } // patlama parlaması
   const bar = (y, v, c1, ic) => { ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(14, y, 190, 20, 10); ctx.fill(); ctx.fillStyle = c1; roundRect(36, y + 5, 160 * Math.max(0, Math.min(1, v)), 10, 5); ctx.fill(); text(ic, 18, y + 15, '13px system-ui, sans-serif', '#fff'); };
   const mh = typeof maxHp === 'function' ? maxHp() : 100;
   bar(14, game.hp / mh, '#e53935', '❤'); bar(40, P.energy / 100, '#29b6f6', '⚡');
@@ -620,6 +648,8 @@ function k3Hud() {
     btn('🏙 ŞEHRE GİT', () => { try { enterCity(); } catch (e) { showMsg('Şehir şu an açılamadı.'); } }, '#81c784');
   } else { try { drawHudMenu(game.billDue > 0); } catch (e) { /* menü çizilemedi */ } }
   try { drawHotbar(false); } catch (e) { /* envanter çizilemedi */ } // envanter (oyunun aynısı)
+  k3MiniMap(); k3DestHud();
+  if (K3.bigMap) { k3BigMap(); return; }
   if (phone) {
     const pad = k3Pads(), circ = (p, l, a) => { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.stroke(); text(l, p.x, p.y + 7, `bold ${Math.round(p.r * 0.55)}px system-ui, sans-serif`, '#fff', 'center'); };
     circ(pad.joy, '', 0.3); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.arc(pad.joy.x + K3.joy.x * pad.joy.r, pad.joy.y + K3.joy.y * pad.joy.r, 26, 0, 7); ctx.fill();
@@ -627,6 +657,280 @@ function k3Hud() {
   } else if (!locked && !overlay) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; roundRect(VIEW_W / 2 - 260, VIEW_H - 118, 520, 46, 10); ctx.fill();
     text('🖱 Oynamak için ekrana tıkla', VIEW_W / 2, VIEW_H - 98, 'bold 15px system-ui, sans-serif', '#ffe082', 'center');
-    text('WASD yürü · Fare bak · Sol tık kaz · Boşluk zıpla · 1-9 envanter · L lamba · E kullan · G sat · ESC menü', VIEW_W / 2, VIEW_H - 80, '12px system-ui, sans-serif', '#fff', 'center');
+    text('WASD yürü · Fare bak · Sol tık kaz · Boşluk zıpla · Sağ tık/E eşyayı kullan · 1-9 envanter · M harita · L lamba · G sat · ESC', VIEW_W / 2, VIEW_H - 80, '12px system-ui, sans-serif', '#fff', 'center');
   }
+}
+
+// ---------- harita (şehirdeki gibi): mini harita, büyük harita, YER ARA ----------
+function k3MapCanvas() { // bulunduğun katın kuşbakışı görüntüsü (1 piksel = 1 blok)
+  const P = K3.P, ly = Math.floor(P.y + 0.1), surf = ly >= K3_TOP, now = performance.now();
+  if (K3.mapCv && K3.mapLy === ly && now - K3.mapT < 400) return K3.mapCv;
+  const cv = K3.mapCv || (K3.mapCv = document.createElement('canvas')); cv.width = K3_SX; cv.height = K3_SZ;
+  const g = cv.getContext('2d'), id = g.createImageData(K3_SX, K3_SZ), d = id.data;
+  for (let z = 0; z < K3_SZ; z++) for (let x = 0; x < K3_SX; x++) {
+    let c;
+    if (surf) { const t = k3Get(x, K3_TOP - 1, z); c = k3Edge(x, z) ? [122, 92, 62] : t === B_HAVA ? [58, 38, 24] : [78, 142, 62]; } // yüzey: çimen, kazılan çukurlar
+    else {
+      const a = k3Get(x, ly, z), b = k3Get(x, ly + 1, z);
+      if (a === B_HAVA || b === B_HAVA) c = [214, 198, 170]; // tünel / mağara
+      else c = a === B_ANAKAYA ? [38, 34, 32] : a === B_TOPRAK || a === B_KIL || a === B_CIMEN ? [104, 68, 44] : [88, 86, 84];
+    }
+    const i = (z * K3_SX + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+  }
+  g.putImageData(id, 0, 0); K3.mapLy = ly; K3.mapT = now;
+  return cv;
+}
+function k3DrawMap(x, y, w, h, cells, follow) {
+  const P = K3.P, cv = k3MapCanvas(), s = w / cells, surf = Math.floor(P.y + 0.1) >= K3_TOP;
+  const cx = follow ? P.x : K3_SX / 2, cz = follow ? P.z : K3_SZ / 2, ox = x + w / 2 - cx * s, oy = y + h / 2 - cz * s;
+  const at = (wx, wz) => [ox + wx * s, oy + wz * s];
+  ctx.save(); roundRect(x, y, w, h, 16); ctx.fillStyle = surf ? '#3e7a34' : '#1c120b'; ctx.fill(); ctx.clip();
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, ox, oy, K3_SX * s, K3_SZ * s); ctx.imageSmoothingEnabled = true;
+  const dot = (wx, wz, r, col, edge) => { const [px, py] = at(wx, wz); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.stroke(); } };
+  const box = (wx, wz, ww, hh, col) => { const [px, py] = at(wx, wz); ctx.fillStyle = col; ctx.fillRect(px, py, ww * s, hh * s); };
+  if (surf) { box(K3.entry.x, K3.entry.z, 1, 2, '#5d3a1a'); box(K3.shop.x - 1.3, K3.shop.z - 0.55, 2.6, 1.1, '#e53935'); } // maden girişi, MADEN ALIRIM
+  for (const L of K3.lamps) if (Math.abs(L.position.y - P.y) < 4) dot(L.position.x, L.position.z, Math.max(2, s * 0.35), '#ffe082');
+  for (const c of K3.chests) if (!c.open && Math.abs(c.y - P.y) < 3 && Math.hypot(c.x - P.x, c.z - P.z) < 14) dot(c.x + 0.5, c.z + 0.5, Math.max(2.5, s * 0.45), '#ffca28', '#5d3a1a'); // yakındaki sandıklar
+  if (K3.dest) { const [px, py] = at(K3.dest.x, K3.dest.z); ctx.fillStyle = '#29b6f6'; ctx.beginPath(); ctx.arc(px, py - 7, 5, Math.PI, 0); ctx.lineTo(px, py); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  { const [px, py] = at(P.x, P.z), r = Math.max(7, Math.min(12, s * 1.6)); ctx.save(); ctx.translate(px, py); ctx.rotate(-P.yaw); // sen: baktığın yöne dönen ok
+    ctx.fillStyle = '#e53935'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.7, r * 0.75); ctx.lineTo(0, r * 0.35); ctx.lineTo(-r * 0.7, r * 0.75); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+  ctx.restore();
+  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; roundRect(x, y, w, h, 16); ctx.stroke();
+  text('K', x + w / 2, y + 16, 'bold 13px system-ui, sans-serif', '#fff', 'center');
+  text(surf ? 'Yüzey' : `${Math.max(0, Math.round(K3_TOP - P.y))} m kat`, x + w - 10, y + h - 8, 'bold 11px system-ui, sans-serif', 'rgba(255,255,255,0.85)', 'right');
+}
+function k3MiniMap() {
+  if (isPhone() && K3.bigMap) return;
+  const x = 14, y = 68, w = isPhone() ? 150 : 170;
+  k3DrawMap(x, y, w, w, K3_SX + 2, false); // harita sabit: bütün maden sahası, sadece senin okun hareket eder
+  uiButton(x, y + w + 8, w / 2 - 3, 32, '🔍 YER ARA', () => { K3.bigMap = true; K3.mapFind = true; message = null; if (document.pointerLockElement) document.exitPointerLock(); }, { bg: 'rgba(0,0,0,0.65)', border: '#4fc3f7', font: 'bold 12px system-ui, sans-serif' });
+  uiButton(x + w / 2 + 3, y + w + 8, w / 2 - 3, 32, '⤢ BÜYÜK (M)', () => { K3.bigMap = true; K3.mapFind = false; message = null; if (document.pointerLockElement) document.exitPointerLock(); }, { bg: 'rgba(0,0,0,0.65)', border: '#4fc3f7', font: 'bold 12px system-ui, sans-serif' });
+}
+function k3Places() { // YER ARA listesi
+  const P = K3.P, r = K3.room, list = [
+    { name: '⛏ Maden girişi', x: K3.entry.x - 1, y: K3_TOP, z: K3.entry.z + 1 },
+    { name: '💰 MADEN ALIRIM tezgâhı', x: K3.shop.x, y: K3_TOP, z: K3.shop.z + 1.4 },
+    { name: '🏠 Maden odası (12 m)', x: r.x, y: r.y, z: r.z },
+  ];
+  let best = null; for (const c of K3.chests) { if (c.open) continue; const d = Math.hypot(c.x - P.x, c.y - P.y, c.z - P.z); if (!best || d < best.d) best = { d, c }; }
+  if (best) list.push({ name: `🎁 En yakın sandık (${best.c.d} m derinde)`, x: best.c.x + 0.5, y: best.c.y, z: best.c.z + 0.5 });
+  if (K3.lamps.length) { const L = K3.lamps[K3.lamps.length - 1].position; list.push({ name: '💡 Son astığın lamba', x: L.x, y: Math.floor(L.y) - 1, z: L.z }); }
+  return list;
+}
+function k3BigMap() {
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const S = Math.min(VIEW_H - 90, 420), x = 30, y = (VIEW_H - S) / 2;
+  k3DrawMap(x, y, S, S, K3_SX + 4, false);
+  const lx = x + S + 30, lw = VIEW_W - lx - 30;
+  text(K3.mapFind ? '🔍 NEREYE GİTMEK İSTİYORSUN?' : 'MADEN SAHASI HARİTASI', lx, y + 22, 'bold 18px system-ui, sans-serif', '#ffe082');
+  text('Seçtiğin yere ekranın üstündeki mavi ok götürür.', lx, y + 46, '13px system-ui, sans-serif', '#cfd8dc');
+  k3Places().forEach((p, i) => uiButton(lx, y + 62 + i * 44, lw, 36, p.name, () => { K3.dest = p; K3.bigMap = false; showMsg(`📍 Hedef: ${p.name.replace(/^\S+\s/, '')}. Mavi oku takip et.`); beep(880, 0.06, 'triangle', 0.05); }, { bg: '#263238', border: '#4fc3f7', font: 'bold 14px system-ui, sans-serif' }));
+  if (K3.dest) uiButton(lx, y + 62 + k3Places().length * 44, lw, 32, '✕ Hedefi kaldır', () => { K3.dest = null; }, { bg: '#4e342e', font: 'bold 13px system-ui, sans-serif' });
+  const lg = [['#4e8e3e', 'Çimen (yüzey)'], ['#d6c6aa', 'Tünel / mağara'], ['#68442c', 'Toprak'], ['#585654', 'Kaya'], ['#ffca28', 'Sandık'], ['#ffe082', 'Lamba']];
+  lg.forEach(([c, n], i) => { const yy = y + S - 18 - (lg.length - 1 - i) * 20; ctx.fillStyle = c; ctx.fillRect(lx, yy - 11, 14, 14); text(n, lx + 22, yy, '13px system-ui, sans-serif', '#fff'); });
+  uiButton(VIEW_W - 150, 20, 130, 34, '✕ KAPAT (M)', () => { K3.bigMap = false; }, { bg: '#c62828', font: 'bold 13px system-ui, sans-serif' });
+}
+function k3DestHud() { // hedefe giden ok ve mesafe
+  const D = K3.dest; if (!D) return;
+  const P = K3.P, dx = D.x - P.x, dz = D.z - P.z, dist = Math.round(Math.hypot(dx, dz)), dy = Math.round(D.y - P.y);
+  const f = [-Math.sin(P.yaw), -Math.cos(P.yaw)], r = [Math.cos(P.yaw), -Math.sin(P.yaw)], rel = Math.atan2(dx * r[0] + dz * r[1], dx * f[0] + dz * f[1]);
+  const cx = VIEW_W / 2, cy = 78;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rel); ctx.fillStyle = '#29b6f6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(12, 10); ctx.lineTo(0, 4); ctx.lineTo(-12, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  const t = `${D.name.replace(/^\S+\s/, '')} · ${dist} m${Math.abs(dy) >= 2 ? (dy < 0 ? ` · ⬇ ${-dy} m aşağıda` : ` · ⬆ ${dy} m yukarıda`) : ''}`;
+  ctx.font = 'bold 13px system-ui, sans-serif'; const w = ctx.measureText(t).width + 20;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; roundRect(cx - w / 2, cy + 18, w, 24, 12); ctx.fill(); text(t, cx, cy + 35, 'bold 13px system-ui, sans-serif', '#b3e5fc', 'center');
+}
+// ---------- ENVANTER EŞYALARI (eski oyundaki gibi: sol tık kazar, sağ tık / E seçili eşyayı kullanır ya da koyar) ----------
+const K3_BLOCK_OF = { obsidian: B_OBSIDYEN, endBlack: B_ENDKARA, sandstone: B_KUMTASI, knightWood: B_SOVALYE, ironBlock: B_DEMIRBLOK };
+function k3Cell(ray) { // bakılan yüzün önündeki boş hücre (eşya buraya koyulur)
+  if (ray.miss || !ray.face) return null;
+  const x = ray.x + ray.face[0], y = ray.y + ray.face[1], z = ray.z + ray.face[2];
+  if (x < 1 || z < 1 || x >= K3_SX - 1 || z >= K3_SZ - 1 || y < 1 || y >= K3_SY - 1 || k3Get(x, y, z) !== B_HAVA) return null;
+  return { x, y, z, f: ray.face };
+}
+function k3BodyIn(c) { const P = K3.P; return c.x + 1 > P.x - K3_RAD && c.x < P.x + K3_RAD && c.z + 1 > P.z - K3_RAD && c.z < P.z + K3_RAD && c.y + 1 > P.y && c.y < P.y + K3_H; }
+function k3ObjAt(x, y, z) { return (game.k3.objs || []).find(o => o.x === x && o.y === y && o.z === z); }
+function k3SetBlock(c, t) {
+  const i = k3Idx(c.x, c.y, c.z), S = game.k3; K3.V[i] = t;
+  S.placed = (S.placed || []).filter(p => p[0] !== i); if (t !== B_HAVA) S.placed.push([i, t]);
+  k3Dirty(c.x, c.y, c.z); k3BuildDirty(4);
+}
+// --- nesneler: merdiven, kamp ateşi, çadır, ekin, ışınlanma taşı ---
+function k3ObjModel(o) {
+  const g = new THREE.Group(), M = (c, extra) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.8 }, extra || {}));
+  if (o.k === 'ladder') {
+    const wood = M('#9c6b3c'), side = o.fx !== 0; // duvara yaslı: yanları duvara paralel
+    for (const s of [-0.32, 0.32]) { const r = new THREE.Mesh(new THREE.BoxGeometry(side ? 0.07 : 0.07, 1, side ? 0.07 : 0.07), wood); r.position.set(side ? 0 : s, 0.5, side ? s : 0); g.add(r); }
+    for (let k = 0; k < 4; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(side ? 0.05 : 0.66, 0.05, side ? 0.66 : 0.05), wood); r.position.set(0, 0.12 + k * 0.25, 0); g.add(r); }
+    g.position.set(o.x + 0.5 - o.fx * 0.44, o.y, o.z + 0.5 - o.fz * 0.44);
+  } else if (o.k === 'fire') {
+    const log = M('#5d4037'); for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 6), log); l.rotation.z = Math.PI / 2; l.rotation.y = k * Math.PI / 3; l.position.y = 0.07; g.add(l); }
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M('#ff9100', { emissive: '#ff6d00', emissiveIntensity: 2.2 })); fl.position.y = 0.38; g.add(fl); g.userData.flame = fl;
+    const L = new THREE.PointLight('#ff9c40', 1.1, 11, 1.5); L.position.y = 0.6; g.add(L); g.userData.light = L;
+    g.position.set(o.x + 0.5, o.y, o.z + 0.5);
+  } else if (o.k === 'tent') {
+    const sh = new THREE.Shape(); sh.moveTo(-0.7, 0); sh.lineTo(0.7, 0); sh.lineTo(0, 1.1); sh.closePath();
+    const t = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: false }), M('#43a047', { side: THREE.DoubleSide })); t.position.z = -0.7; g.add(t);
+    g.position.set(o.x + 0.5, o.y, o.z + 0.5);
+  } else if (o.k === 'crop') {
+    const st = new THREE.Group(); for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.8, 4), M('#7cb342')); b.position.set((k % 3 - 1) * 0.18, 0.4, (Math.floor(k / 3) - 0.5) * 0.2); b.rotation.z = (k - 2) * 0.12; st.add(b); }
+    g.add(st); g.userData.stalks = st; g.position.set(o.x + 0.5, o.y, o.z + 0.5);
+  } else if (o.k === 'tp') {
+    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), M('#18ffff', { emissive: '#00bcd4', emissiveIntensity: 1.2, metalness: 0.3, roughness: 0.2 })); s.position.y = 0.5; g.add(s); g.userData.gem = s;
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.15, 10), M('#78909c')); b.position.y = 0.08; g.add(b);
+    g.position.set(o.x + 0.5, o.y, o.z + 0.5);
+  }
+  return g;
+}
+function k3AddObj(o, silent) {
+  const m = k3ObjModel(o); K3.scene.add(m); K3.objMesh.set(o, m);
+  if (!silent) game.k3.objs.push(o);
+}
+function k3RemoveObj(o) { const m = K3.objMesh.get(o); if (m) K3.scene.remove(m); K3.objMesh.delete(o); game.k3.objs = game.k3.objs.filter(x => x !== o); if (game.k3.tp === o) game.k3.tp = null; }
+function k3LoadObjects() {
+  K3.objMesh = new Map(); K3.tnts = [];
+  if (!game.k3.objs) game.k3.objs = [];
+  for (const o of game.k3.objs) k3AddObj(o, true);
+  if (game.k3.tp && !game.k3.objs.includes(game.k3.tp)) game.k3.tp = game.k3.objs.find(o => o.k === 'tp') || null;
+}
+function k3ObjLook(ray) { // bakılan nesne
+  let best = null; const [ox, oy, oz] = ray.o, [dx, dy, dz] = ray.dir, max = ray.miss ? 4 : ray.t + 0.7;
+  for (const o of game.k3.objs) {
+    const cx = o.x + 0.5 - (o.fx || 0) * 0.44, cy = o.y + 0.45, cz = o.z + 0.5 - (o.fz || 0) * 0.44;
+    const t = (cx - ox) * dx + (cy - oy) * dy + (cz - oz) * dz; if (t < 0 || t > max) continue;
+    const px = ox + dx * t - cx, py = oy + dy * t - cy, pz = oz + dz * t - cz;
+    if (px * px + py * py + pz * pz < 0.3 && (!best || t < best.t)) best = { o, t };
+  }
+  return best && best.o;
+}
+function k3OnLadder() {
+  const P = K3.P, x = Math.floor(P.x), z = Math.floor(P.z), y0 = Math.floor(P.y + 0.05), y1 = Math.floor(P.y + 1);
+  return (game.k3.objs || []).some(o => o.k === 'ladder' && o.x === x && o.z === z && (o.y === y0 || o.y === y1));
+}
+function k3CanDig(ray, tool) { // eski oyunun kazma kuralları
+  const I = K3_INFO[ray.type]; if (!I || I.sert === Infinity) return true; // ana kaya: k3Break uyarır
+  if (tool === 'brush') { if (message.t <= 0) showMsg('Fırça sadece fosilleri kazır. Kazmak için Kazma\'yı seç (1).'); return false; }
+  const t2 = I.t2 ? T[I.t2] : undefined, need = t2 !== undefined && typeof minPickFor === 'function' ? minPickFor(t2) : undefined;
+  if (need !== undefined && game.pick < need) { if (message.t <= 0) showMsg(`${I.ad} çok sert! Kırmak için en az ${PICKAXES[need].name} gerek.`); return false; }
+  return true;
+}
+function k3UseItem(ray) {
+  const P = K3.P, slot = HOTBAR[hotbarSel] ? HOTBAR[hotbarSel].id : null, name = HOTBAR[hotbarSel] ? HOTBAR[hotbarSel].name : '';
+  const panel = fn => { if (document.pointerLockElement) document.exitPointerLock(); fn(); };
+  // önce bakılan nesne: ekini biç, merdiveni / ateşi / çadırı / ışınlanma taşını geri al
+  const ob = k3ObjLook(ray);
+  if (ob && !(ob.k === 'ladder' && slot === 'ladder')) {
+    if (ob.k === 'crop') {
+      const stage = Math.min(3, Math.floor((ob.g || 0) / CROP_STAGE_TIME));
+      if (stage < 3) { showMsg(`Buğday büyüyor (${stage + 1}/4). Yaklaşık ${Math.ceil(3 * CROP_STAGE_TIME - (ob.g || 0))} sn kaldı.`); return; }
+      const w = 1 + Math.floor(Math.random() * 3), sd = 1 + Math.floor(Math.random() * 2);
+      game.inv.wheat = (game.inv.wheat || 0) + w; game.inv.seed = (game.inv.seed || 0) + sd; game.stats.harvests = (game.stats.harvests || 0) + 1;
+      K3.float.push({ text: `+${w} Buğday · +${sd} Tohum`, t: 1.6, col: '#fbc02d' }); happySound(); k3RemoveObj(ob); return;
+    }
+    const back = { ladder: () => { game.ladders++; return 'Merdiveni geri aldın.'; }, fire: () => { game.inv.campfire++; return 'Kamp ateşini söndürdün ve geri aldın.'; }, tent: () => { game.inv.tent++; return 'Çadırı topladın.'; }, tp: () => { game.inv.tpStone++; return 'Işınlanma taşını geri aldın.'; } }[ob.k];
+    if (back) { showMsg(back()); k3RemoveObj(ob); beep(300, 0.08, 'triangle', 0.04); return; }
+  }
+  const c = k3Cell(ray), onTop = c && c.f[1] === 1, base = !ray.miss ? ray.type : null;
+  const needCell = (msg, through) => { if (!c) { showMsg(msg || 'Koymak için yakındaki bir bloğa bak.'); return true; } if (!through && k3BodyIn(c)) { showMsg('Buraya koyamazsın, sen duruyorsun.'); return true; } if (k3ObjAt(c.x, c.y, c.z)) { showMsg('Orada zaten bir şey var.'); return true; } return false; };
+  switch (slot) {
+    case 'potion': return drinkPotion();
+    case 'bhPotion': return drinkBhPotion();
+    case 'food': return eatFood();
+    case 'oxygen': return useOxygenTank(false);
+    case 'dimCompass': return panel(openDimCompass);
+    case 'weatherMachine': return panel(openWeatherControl);
+    case 'drone': return panel(openDronePanel);
+    case 'timeMachine': return panel(openPocketTimeMachine);
+    case 'spyglass': K3.zoom = !K3.zoom; beep(K3.zoom ? 900 : 600, 0.05, 'triangle', 0.04); return;
+    case 'firework':
+      if ((game.inv.firework || 0) <= 0) { showMsg('Havai fişeğin yok. Birleştirici: 1 Elmas + 1 Zümrüt = 6 fişek.'); return; }
+      game.inv.firework--; P.vy = 16; P.ground = false; beep(300, 0.4, 'sawtooth', 0.05, 900);
+      for (let i = 0; i < 30; i++) K3.parts.push({ x: P.x, y: P.y + 0.2, z: P.z, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 3, vz: (Math.random() - 0.5) * 4, t: 0.8, col: ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff'][i % 4] });
+      return;
+    case 'ladder':
+      if (game.ladders <= 0) { showMsg('Merdivenin kalmadı! Tabletten ya da Markette al.'); return; }
+      if (needCell('Merdiveni asmak için bir duvara bak.', true)) return; // merdivenin içinden geçilir: durduğun yere de asılır
+      if (c.f[1] !== 0) { showMsg('Merdiveni yere değil, bir duvara as (duvara bak).'); return; }
+      { let n = 0; // duvar boyunca yukarı doğru kendiliğinden uzar (yukarısı boşsa, merdiven bittiyse durur)
+        for (let yy = c.y; yy < c.y + 12 && game.ladders > 0; yy++) {
+          if (yy > c.y && (k3Get(c.x, yy, c.z) !== B_HAVA || !k3Solid(c.x - c.f[0], yy, c.z - c.f[2]) || k3ObjAt(c.x, yy, c.z))) break;
+          k3AddObj({ k: 'ladder', x: c.x, y: yy, z: c.z, fx: c.f[0], fz: c.f[2] }); game.ladders--; n++;
+        }
+        beep(420, 0.05, 'square', 0.03); if (n > 1) showMsg(`${n} basamak merdiven kondu.`); }
+      if (message.t <= 0) showMsg('Merdivene girip W ya da Boşluk ile tırman, S ile in.');
+      return;
+    case 'tnt':
+      if ((game.inv.tnt || 0) <= 0) { showMsg('TNT\'n yok. Birleştirici: 3 Çakıl + 1 Demir = 2 TNT, ya da Market.'); return; }
+      if (needCell()) return;
+      k3SetBlock(c, B_TNT); game.inv.tnt--; K3.tnts.push({ x: c.x, y: c.y, z: c.z, t: TNT_FUSE, beepT: 0 });
+      showMsg('TNT ateşlendi! Hemen uzaklaş!'); beep(400, 0.3, 'sawtooth', 0.04, -200); return;
+    case 'campfire': case 'tent': {
+      if ((game.inv[slot] || 0) <= 0) { showMsg(`${ITEM_NAMES[slot]} yok. Birleştirici'de yap.`); return; }
+      if (needCell('Sağlam bir zeminin üstüne kur (yere bak).')) return;
+      if (!onTop) { showMsg('Sağlam bir zeminin üstüne kur (yere bak).'); return; }
+      k3AddObj({ k: slot === 'campfire' ? 'fire' : 'tent', x: c.x, y: c.y, z: c.z }); game.inv[slot]--;
+      showMsg(slot === 'campfire' ? 'Kamp ateşi yandı! Yanında can dolar.' : 'Çadır kuruldu!'); beep(slot === 'campfire' ? 200 : 350, 0.2, 'triangle', 0.05, 200); return;
+    }
+    case 'seed':
+      if ((game.inv.seed || 0) <= 0) { showMsg('Tohumun yok. Çimen kaz ya da Market\'ten al.'); return; }
+      if (needCell('Tohumu toprağın ya da çimenin üstüne ek (yere bak).')) return;
+      if (!onTop || (base !== B_CIMEN && base !== B_TOPRAK)) { showMsg('Tohumu toprağın ya da çimenin üstüne ek.'); return; }
+      k3AddObj({ k: 'crop', x: c.x, y: c.y, z: c.z, g: 0 }); game.inv.seed--; beep(500, 0.06, 'triangle', 0.03); return;
+    case 'tpStone':
+      if ((game.inv.tpStone || 0) <= 0) { showMsg('Işınlanma taşın yok.'); return; }
+      if (needCell('Işınlanma taşını yere koy (yere bak).')) return;
+      if (!onTop) { showMsg('Işınlanma taşını yere koy (yere bak).'); return; }
+      if (game.k3.tp) { game.inv.tpStone++; k3RemoveObj(game.k3.tp); } // tek taş: eskisi geri gelir
+      { const o = { k: 'tp', x: c.x, y: c.y, z: c.z }; k3AddObj(o); game.k3.tp = o; }
+      game.inv.tpStone--; showMsg('Işınlanma taşı kondu! Her yerden Ğ ile buraya ışınlanırsın.'); beep(900, 0.15, 'sine', 0.05, 300); return;
+    case 'obsidian': case 'endBlack': case 'sandstone': case 'knightWood': case 'ironBlock':
+      if ((game.inv[slot] || 0) <= 0) { showMsg(`${ITEM_NAMES[slot] || name} kalmadı.`); return; }
+      if (needCell()) return;
+      k3SetBlock(c, K3_BLOCK_OF[slot]); game.inv[slot]--; beep(260, 0.06, 'square', 0.04); return;
+    case 'pick': case 'axe': case 'brush': showMsg('Kazmak için sol tıkla (telefonda ⛏). Sağ tık / E başka eşyaları kullanır.'); return;
+    case 'bow': case 'blaster': case 'shield': showMsg('Madende vurulacak bir yaratık yok.'); return;
+    case 'bed': showMsg('Uyumak için 3B şehirde evine git, yatağında UYU.'); return;
+    case null: case 'empty': case undefined: showMsg('Bu kutu boş. Çanta (C) → ENVANTER ile eşya koy.'); return;
+    default: showMsg(`${name} yeraltında kullanılmaz. Şehre ya da başka yere götür.`);
+  }
+}
+function k3Explode(x, y, z) {
+  const P = K3.P, R = 2.6;
+  k3SetBlock({ x, y, z }, B_HAVA);
+  for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) for (let dz = -3; dz <= 3; dz++) {
+    if (dx * dx + dy * dy + dz * dz > R * R) continue;
+    const xx = x + dx, yy = y + dy, zz = z + dz; if (xx < 1 || zz < 1 || xx >= K3_SX - 1 || zz >= K3_SZ - 1 || yy < 1 || yy >= K3_SY) continue;
+    const t = k3Get(xx, yy, zz); if (t === B_HAVA || t === B_ANAKAYA) continue;
+    if (t === B_TNT) { const tn = K3.tnts.find(q => q.x === xx && q.y === yy && q.z === zz); if (tn) tn.t = Math.min(tn.t, 0.25); else K3.tnts.push({ x: xx, y: yy, z: zz, t: 0.25, beepT: 9 }); continue; } // zincirleme
+    const i = k3Idx(xx, yy, zz); K3.V[i] = B_HAVA; game.k3.dug.push(i); game.k3.placed = (game.k3.placed || []).filter(p => p[0] !== i); k3Dirty(xx, yy, zz);
+    const I = K3_INFO[t]; if (I && (I.gem || t === B_OBSIDYEN || t === B_CAKIL)) k3Give(I.t2); // cevherler envantere
+  }
+  for (const o of [...game.k3.objs]) if (Math.hypot(o.x - x, o.y - y, o.z - z) < R) k3RemoveObj(o);
+  k3BuildDirty(8);
+  for (let i = 0; i < 60; i++) K3.parts.push({ x: x + 0.5, y: y + 0.5, z: z + 0.5, vx: (Math.random() - 0.5) * 12, vy: Math.random() * 9, vz: (Math.random() - 0.5) * 12, t: 0.6 + Math.random() * 0.8, col: ['#ff6d00', '#ffd740', '#8d6e63', '#9e9e9e'][i % 4] });
+  const d = Math.hypot(P.x - x - 0.5, P.y + 0.8 - y - 0.5, P.z - z - 0.5);
+  if (d < 4.5) { game.hp = Math.max(0, game.hp - Math.round((4.5 - d) * 18)); K3.hurt = 0.8; P.vy = 6; }
+  K3.shake = 0.5; K3.flash = 0.25;
+  beep(70, 0.6, 'sawtooth', 0.12, -40); setTimeout(() => beep(50, 0.4, 'square', 0.08, -20), 60);
+}
+function k3ItemsTick(dt) {
+  const P = K3.P;
+  for (const tn of K3.tnts) { tn.t -= dt; tn.beepT -= dt; if (tn.beepT <= 0) { tn.beepT = 0.5; beep(900, 0.04, 'square', 0.03); } }
+  const boom = K3.tnts.filter(tn => tn.t <= 0); K3.tnts = K3.tnts.filter(tn => tn.t > 0);
+  for (const tn of boom) if (k3Get(tn.x, tn.y, tn.z) === B_TNT) k3Explode(tn.x, tn.y, tn.z); // kazılıp söküldüyse patlamaz
+  let nearFire = false;
+  for (const o of game.k3.objs) {
+    const m = K3.objMesh.get(o); if (!m) continue;
+    if (o.k === 'fire') { const f = m.userData.flame, s = 1 + Math.sin(performance.now() / 70 + o.x) * 0.15; f.scale.set(s, 1 + Math.sin(performance.now() / 50) * 0.2, s); m.userData.light.intensity = 1 + Math.random() * 0.25; if (Math.hypot(o.x + 0.5 - P.x, o.z + 0.5 - P.z) < 3 && Math.abs(o.y - P.y) < 2) nearFire = true; }
+    if (o.k === 'crop') { o.g = (o.g || 0) + dt; const st = Math.min(3, Math.floor(o.g / CROP_STAGE_TIME)), sc = 0.3 + st * 0.25; m.userData.stalks.scale.set(1, sc, 1); if (st === 3 && !o.ripe) { o.ripe = true; m.userData.stalks.children.forEach(b => b.material.color.set('#fbc02d')); } }
+    if (o.k === 'tp') m.userData.gem.rotation.y += dt * 1.5;
+  }
+  if (nearFire && typeof maxHp === 'function') game.hp = Math.min(maxHp(), game.hp + dt * 4); // ateşin yanında can dolar
+  if (K3.shake > 0) K3.shake -= dt; if (K3.flash > 0) K3.flash -= dt;
+}
+function k3Teleport() {
+  const o = game.k3.tp; if (!o) { showMsg('Önce bir Işınlanma Taşı koy (envanterden seç, yere sağ tıkla).'); return; }
+  Object.assign(K3.P, { x: o.x + 0.5, y: o.y, z: o.z + 1.5, vy: 0 }); if (k3Collide(K3.P.x, K3.P.y, K3.P.z)) { K3.P.z = o.z + 0.5; K3.P.x = o.x + 1.5; }
+  showMsg('✨ Işınlandın!'); beep(1200, 0.2, 'sine', 0.05, -600);
 }
