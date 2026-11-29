@@ -70,6 +70,7 @@
       <p>Derinlere kaz · Şehre çık · Yola düş</p>
       <button id="oyna" type="button">▶ OYNA</button>
       <div class="ipucu">Enter veya boşluk tuşuyla da başlar</div>
+      <div id="bilgi" style="max-width:560px;text-align:center;font-size:14px;color:#ffe0b2;min-height:40px;text-shadow:0 2px 8px #000;transition:opacity .6s">💡 Biliyor muydun? Türkiye dünyadaki bor rezervlerinin yaklaşık %73'üne sahiptir.</div>
     </div>
     <div class="kaynak">Fotoğraflar (Wikimedia Commons):
       <a href="https://commons.wikimedia.org/wiki/File:Postojna_cave_2008-02-01_interior_04.jpg" target="_blank" rel="noopener">Postojna Mağarası – Szilas (CC0)</a> ·
@@ -87,6 +88,8 @@
         try { if (typeof ensureAudio === 'function') ensureAudio(); } catch (e) { } // ses bu tıklamayla açılabilir
         const kutu = document.querySelector('body > input'); if (kutu) kutu.focus(); // isim kutusu açıksa hemen yazılabilsin
       }
+      const bilgiler = ['💡 Biliyor muydun? Türkiye dünyadaki bor rezervlerinin yaklaşık %73\'üne sahiptir.', '💡 Sarkıtlar binlerce yılda, damla damla büyür.', '💡 Elmas, karbonun yerin derinliklerindeki büyük basınçla sıkışmasıyla oluşur.', '💡 Kapadokya\'daki Derinkuyu yeraltı şehri 8 katlıdır.', '💡 Yerin altına indikçe sıcaklık artar: her 100 metrede yaklaşık 3 derece.', '💡 Kehribar, milyonlarca yıllık ağaç reçinesidir.', '💡 Eskiden madenciler, havayı kontrol etmek için madene kanarya götürürdü.'], bilgiEl = document.getElementById('bilgi'); let bi = 0;
+      const bilgiDon = setInterval(() => { if (bitti) { clearInterval(bilgiDon); return; } bilgiEl.style.opacity = 0; setTimeout(() => { bi = (bi + 1) % bilgiler.length; bilgiEl.textContent = bilgiler[bi]; bilgiEl.style.opacity = 1; }, 600); }, 4500);
       document.getElementById('oyna').addEventListener('click', basla);
       // giriş açıkken tuşlar oyuna gitmesin; Enter / boşluk oyunu başlatır
       addEventListener('keydown', e => { if (bitti) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'Enter' || e.key === ' ') basla(); }, true); // arkadaki isim kutusuna da harf gitmesin
@@ -124,6 +127,6 @@
   <script src="lib/three.min.js"></script><!-- 3B şehrin gerçekçi görüntüsü (WebGL) -->
   <script src="doku/dokular.js"></script><!-- gerçek fotoğraf dokuları (gömülü) -->
   <script src="oyun.js"></script>
-  <script src="kazi3d.js"></script><script src="kazi3d-esya.js"></script><script src="kazi3d-ekstra.js"></script><script src="kazi3d-ekstra2.js"></script><script src="kazi3d-yapi.js"></script><script src="kazi3d-akis.js"></script><script src="kazi3d-alet.js"></script><script src="kazi3d-yasam.js"></script><!-- eşyalar, araçlar, göl, yaratıklar --><!-- YERALTI 2: birinci şahıs 3B maden -->
+  <script src="kazi3d.js"></script><script src="kazi3d-esya.js"></script><script src="kazi3d-ekstra.js"></script><script src="kazi3d-ekstra2.js"></script><script src="kazi3d-yapi.js"></script><script src="kazi3d-akis.js"></script><script src="kazi3d-alet.js"></script><script src="kazi3d-yasam.js"></script><script src="kazi3d-bilim.js"></script><script src="kazi3d-gorev.js"></script><script src="kazi3d-ayar.js"></script><!-- eşyalar, araçlar, göl, yaratıklar --><!-- YERALTI 2: birinci şahıs 3B maden -->
 </body>
 </html>

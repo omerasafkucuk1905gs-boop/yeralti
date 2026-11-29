@@ -32,7 +32,7 @@ function k3pInvInit() { if (game && game.inv) for (const k of K3P_SELL.concat(['
 if (typeof invCount === 'function') { const old = invCount; invCount = function () { k3pInvInit(); return old() + K3P_SELL.reduce((s, k) => s + (game.inv[k] || 0), 0) + (game.inv.amber || 0); }; }
 if (typeof invValue === 'function') { const old = invValue; invValue = function () { k3pInvInit(); return old(); }; }
 function k3pAdd(key, n, txt) { k3pInvInit(); game.inv[key] = (game.inv[key] || 0) + n; K3.float.push({ text: `+${n} ${txt || ITEM_NAMES[key] || key}`, t: 1.6, col: (ORE_BY_KEY[key] || {}).color || '#ffe082' }); }
-[['sikke', 'Antik Sikke', 25, '#d4af37'], ['comlek', 'Çömlek Parçası', 15, '#bf6b3a'], ['yuzuk', 'Yüzük', 45, '#ffd54f'], ['kolye', 'Kolye', 120, '#e1bee7'], ['celik', 'Çelik', 40, '#b0bec5'], ['kromcelik', 'Krom Çeliği', 60, '#90a4ae'], ['kesikElmas', 'Kesilmiş Elmas', 80, '#b3f5ff']].forEach(a => k3pSellItem(...a));
+[['sikke', 'Antik Sikke', 25, '#d4af37'], ['comlek', 'Çömlek Parçası', 15, '#bf6b3a'], ['yuzuk', 'Yüzük', 45, '#ffd54f'], ['kolye', 'Kolye', 120, '#e1bee7'], ['celik', 'Çelik', 40, '#b0bec5'], ['kromcelik', 'Krom Çeliği', 60, '#90a4ae'], ['kesikElmas', 'Kesilmiş Elmas', 80, '#b3f5ff'], ['fosil', 'Fosil', 12, '#efe6d6'], ['komur', 'Kömür', 3, '#424242']].forEach(a => k3pSellItem(...a));
 
 // ===== YENİ BLOKLAR: iskele (10), buz (26), kehribar (84) =====
 K3_INFO[B_ISKELE] = { ad: 'İskele (tek vuruşta kırılır)', sert: 0.06 };
@@ -115,6 +115,7 @@ if (typeof k3Break === 'function') {
     if (I.gem && I.t2 && Math.random() < 0.08 * (T2.usta || 0)) { k3Give(I.t2); K3.float.push({ text: '⭐ Usta şansı: +1', t: 1.6, col: '#ffd54f' }); }
     // 86) antik sikke ve çömlek (toprakta)
     if ((t === B_TOPRAK || t === B_KIL) && d > 2 && d < 26 && Math.random() < 0.015) { const s = Math.random() < 0.4; k3pAdd(s ? 'sikke' : 'comlek', 1); showMsg(s ? '💰 Antik bir sikke buldun! Müzeye verebilir ya da satabilirsin.' : '🏺 Eski bir çömlek parçası buldun! Binlerce yıl önce yapılmış olabilir.'); happySound(); }
+    if (t === B_FOSIL) { k3pAdd('fosil', 1); if (!S.fosilSaid) { S.fosilSaid = 1; setTimeout(() => showMsg('🦴 Fosil çantana girdi! Müzeye ya da dinozor iskeletine (B → Bilim) verebilirsin.'), 600); } }
     // 84) kehribar ilk kez
     if (t === B_KEHRIBAR && !(S.seenOres || []).includes('amber')) { (S.seenOres || (S.seenOres = [])).push('amber'); setTimeout(() => showMsg('🍂 Kehribar! Milyonlarca yıllık ağaç reçinesi: içinde eski bir yaprak var!'), 300); happySound(); }
     // 2) kırılan blok küçük bir küp olarak düşer, sana uçar
@@ -307,7 +308,7 @@ K3B.onPlace.neon = o => { o.c = K3P.neonC = ((K3P.neonC || 0) + 1) % K3P_NEON.le
 K3B.onPlace.fosfor = o => { o.a = Math.atan2(o.fx || 0, o.fz || 0); o.r = 0; };
 K3B.onPlace.zil = o => { o.a = Math.atan2(o.fx || 0, o.fz || 0); };
 // 95) müze: her nadir buluştan bir tane bağışla
-const K3P_MUSEUM = [['fossil', 'Fosil'], ['sikke', 'Antik Sikke'], ['comlek', 'Çömlek Parçası'], ['amber', 'Kehribar'], ['meteor', 'Meteor Taşı'], ['oltu', 'Oltu Taşı'], ['amethyst', 'Ametist'], ['diamond', 'Elmas'], ['luletasi', 'Lületaşı'], ['bor', 'Bor']];
+const K3P_MUSEUM = [['fosil', 'Fosil'], ['sikke', 'Antik Sikke'], ['comlek', 'Çömlek Parçası'], ['amber', 'Kehribar'], ['meteor', 'Meteor Taşı'], ['oltu', 'Oltu Taşı'], ['amethyst', 'Ametist'], ['diamond', 'Elmas'], ['luletasi', 'Lületaşı'], ['bor', 'Bor']];
 function k3pMuseum(o) {
   const S = game.k3, done = S.muze || (S.muze = []), give = K3P_MUSEUM.filter(([k]) => !done.includes(k) && (game.inv[k] || 0) > 0);
   if (!give.length) { showMsg(`🏛 Müzede ${done.length}/${K3P_MUSEUM.length} buluş var. Yeni buluş getir: ${K3P_MUSEUM.filter(([k]) => !done.includes(k)).map(a => a[1]).slice(0, 4).join(', ')}...`); return; }
@@ -521,7 +522,7 @@ function k3pToolModel(id) {
 }
 // ===== EKRAN: durum yazıları, sandık etiketi (67), mount yazıları =====
 K3H.hud.push(() => {
-  if (typeof K3B !== 'undefined' && K3B.hudY) { let y = K3B.hudY; for (const [t, c] of K3P.lines) { ctx.font = 'bold 12px system-ui, sans-serif'; const w = ctx.measureText(t).width + 16; ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(14, y, w, 22, 11); ctx.fill(); text(t, 22, y + 15, 'bold 12px system-ui, sans-serif', c); y += 26; } }
+  if (typeof K3B !== 'undefined' && K3B.hudY) { let y = K3B.hudY; const max = Math.max(3, Math.floor((VIEW_H - 60 - y) / 26)), lines = K3P.lines.length > max ? K3P.lines.slice(0, max - 1).concat([[`… +${K3P.lines.length - max + 1} bilgi daha`, '#b0bec5']]) : K3P.lines; for (const [t, c] of lines) { ctx.font = 'bold 12px system-ui, sans-serif'; const w = ctx.measureText(t).width + 16; ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(14, y, w, 22, 11); ctx.fill(); text(t, 22, y + 15, 'bold 12px system-ui, sans-serif', c); y += 26; } }
   // 67) bakılan sandığın / dolabın içinde ne var
   K3P.lookT = (K3P.lookT || 0) - 1 / 60; if (K3P.lookT <= 0) { K3P.lookT = 0.2; const ob = K3.target || K3.P ? k3ObjLook(k3Ray()) : null; K3P.lookOb = ob && (ob.k === 'chest' || ob.k === 'dolap' || ob.k === 'kasa') ? ob : null; }
   const ob = K3P.lookOb; if (ob) { const ch = game.chests[ob.key] || {}, items = Object.entries(ch).filter(([, v]) => v > 0), t = ob.k === 'kasa' ? '🔐 Şifreli kasa' : `${ob.label ? `🏷 ${ob.label} · ` : ''}📦 ${items.length ? items.slice(0, 4).map(([k, v]) => `${v} ${k3ItemName(k)}`).join(', ') + (items.length > 4 ? '...' : '') : 'boş'}  (Ctrl+E: etiket)`; text(fitText(t, 'bold 13px system-ui, sans-serif', VIEW_W - 80), VIEW_W / 2, VIEW_H / 2 + 52, 'bold 13px system-ui, sans-serif', '#ffe082', 'center'); }
@@ -543,8 +544,8 @@ if (typeof k3BigMap === 'function') {
 function k3pBookPanel() {
   const { x, y } = k3ePanelBox('📚 MADENCİNİN KİTABI'), tabs = K3P.book;
   if (!tabs.some(t => t[0] === K3P.bookTab)) K3P.bookTab = tabs[0][0];
-  tabs.forEach(([id, l], i) => uiButton(x + 24 + i * 100, y + 48, 94, 28, l, () => { K3P.bookTab = id; }, { bg: K3P.bookTab === id ? '#455a64' : '#1b2631', border: '#4fc3f7', font: 'bold 11px system-ui, sans-serif' }));
-  tabs.find(t => t[0] === K3P.bookTab)[2](x, y + 74);
+  const bw = Math.min(94, Math.floor((592 - (tabs.length - 1) * 4) / tabs.length)); tabs.forEach(([id, l], i) => uiButton(x + 24 + i * (bw + 4), y + 48, bw, 28, fitText(l, 'bold 11px system-ui, sans-serif', bw - 6), () => { K3P.bookTab = id; }, { bg: K3P.bookTab === id ? '#455a64' : '#1b2631', border: '#4fc3f7', font: 'bold 11px system-ui, sans-serif' }));
+  tabs.find(t => t[0] === K3P.bookTab)[2](x, y + 84);
 }
 function k3pGem(cx, cy, r, col, spin) { // dönen kristal (3B gibi)
   const a = spin, k = Math.abs(Math.cos(a)); ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1;

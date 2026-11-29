@@ -546,7 +546,7 @@ function k3yCartAnim(o, m, now) { // 110) yük vagonu rayda gidip gelir
 K3H.hud.push(() => {
   const M = typeof K3X !== 'undefined' && K3X.mount, P = K3.P;
   if (M && K3Y_MOUNT_TXT[M.type]) { const t = K3Y_MOUNT_TXT[M.type]; ctx.font = 'bold 14px system-ui, sans-serif'; const w = ctx.measureText(t).width + 24; ctx.fillStyle = 'rgba(0,0,0,0.75)'; roundRect(VIEW_W / 2 - w / 2, VIEW_H - 196, w, 28, 14); ctx.fill(); text(t, VIEW_W / 2, VIEW_H - 177, 'bold 14px system-ui, sans-serif', '#ffe082', 'center'); }
-  const j = (game.k3.junc || []).find(q => Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z) < 3.5); if (j) text(`📍 ${j.name}`, VIEW_W / 2, 84, 'bold 15px system-ui, sans-serif', '#b3e5fc', 'center');
+  const j = (game.k3.junc || []).find(q => Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z) < 3.5); if (j) { const t = `📍 ${j.name}`; ctx.font = 'bold 13px system-ui, sans-serif'; const w = ctx.measureText(t).width + 20; ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(VIEW_W - 14 - w, 222, w, 24, 12); ctx.fill(); text(t, VIEW_W - 24, 239, 'bold 13px system-ui, sans-serif', '#b3e5fc', 'right'); }
   if (K3Y.bus > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, K3Y.bus * 2)})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); text('🚌 ...', VIEW_W / 2, VIEW_H / 2, 'bold 28px system-ui, sans-serif', '#fff', 'center'); }
 });
 // ===== KİTAP: 🐾 Hayvanlar (150, 151, 154) =====
