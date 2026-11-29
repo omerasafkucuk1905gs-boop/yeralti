@@ -6,13 +6,15 @@
 // WebGL açılamazsa eski 2B dünya kullanılır (oyun bozulmaz).
 // =====================================================================================
 const K3 = { ok: null, on: false };
-const K3_SX = 48, K3_SZ = 48, K3_SY = 100, K3_TOP = 80; // dünya boyu (m); K3_TOP: yüzey (çimenin üstü), derinlik 0
+const K3H = { render: [], update: [] }; // eklentiler (kazi3d-esya.js: eşyalar, araçlar, yaratıklar) buraya bağlanır
+const K3_SX = 96, K3_SZ = 96, K3_SY = 100, K3_TOP = 80; // dünya boyu (m); K3_TOP: yüzey (çimenin üstü), derinlik 0
 const K3_CS = 8; // parça (chunk) boyu
-const K3_VER = 2;
+const K3_VER = 3; // dünya büyüdü (96 x 96): eski kayıt yeni dünyaya uymaz
 // blok türleri
 const B_HAVA = 0, B_TOPRAK = 1, B_KIL = 2, B_TAS = 3, B_CAKIL = 4, B_DEMIR = 5, B_ALTIN = 6, B_ZUMRUT = 7, B_ELMAS = 8, B_ANAKAYA = 9,
   B_CIMEN = 10, B_LAPIS = 11, B_AMETIST = 12, B_KIZILTAS = 13, B_OBSIDYEN = 14,
-  B_ENDKARA = 15, B_KUMTASI = 16, B_SOVALYE = 17, B_DEMIRBLOK = 18, B_TNT = 19; // envanterden koyulan bloklar
+  B_ENDKARA = 15, B_KUMTASI = 16, B_SOVALYE = 17, B_DEMIRBLOK = 18, B_TNT = 19, // envanterden koyulan bloklar
+  B_SU = 20, B_FOSIL = 21; // göl suyu, taşın içindeki fosil (fırçayla kazılır)
 // t2: oyunun (2B) blok türü — kırılınca aynı eşyayı versin diye. gem: cevher kristalinin rengi, glow: karanlıkta parlaması
 const K3_INFO = {
   [B_CIMEN]: { ad: 'Çimen', sert: 0.4, t2: 'GRASS' },
@@ -33,11 +35,13 @@ const K3_INFO = {
   [B_SOVALYE]: { ad: 'Şövalye Odunu', sert: 0.7, t2: 'KNIGHT_WOOD' },
   [B_DEMIRBLOK]: { ad: 'Demir Blok', sert: 1.8, t2: 'IRON_BLOCK' },
   [B_TNT]: { ad: 'TNT', sert: 0.3, t2: 'TNT' },
+  [B_FOSIL]: { ad: 'Fosil (fırçayla kazılır)', sert: 1.0, t2: 'FOSSIL' },
   [B_ANAKAYA]: { ad: 'Ana kaya (kırılmaz)', sert: Infinity },
 };
 
 function k3Active() { // 3B dünya şu an oyunun dünyası mı?
   if (K3.ok === false || !world) return false;
+  if (dim !== 'over') return false; // başka boyutlar (gezegenler, portallar, pusula) eski oyundaki gibi
   if (overlay === 'city3d' || (typeof CITY_OVERLAYS !== 'undefined' && CITY_OVERLAYS.has(overlay)) || overlay === 'match') return false;
   if ((typeof metroRide !== 'undefined' && metroRide) || (typeof fastRide !== 'undefined' && fastRide)) return false;
   if (phoneUI && phoneUI.back === 'city3d' && overlay === 'phone') return false;
@@ -55,7 +59,8 @@ function k3Noise(x, y, z, s) {
 }
 const k3Idx = (x, y, z) => (y * K3_SZ + z) * K3_SX + x;
 function k3Get(x, y, z) { if (x < 0 || z < 0 || x >= K3_SX || z >= K3_SZ || y < 0) return B_ANAKAYA; if (y >= K3_SY) return B_HAVA; return K3.V[k3Idx(x, y, z)]; }
-const k3Solid = (x, y, z) => k3Get(x, y, z) !== B_HAVA;
+const k3Solid = (x, y, z) => { const t = k3Get(x, y, z); return t !== B_HAVA && t !== B_SU; }; // su içinden geçilir
+function k3InWater(dy = 0.3) { const P = K3.P; return k3Get(Math.floor(P.x), Math.floor(P.y + dy), Math.floor(P.z)) === B_SU; }
 const k3Edge = (x, z) => x === 0 || z === 0 || x === K3_SX - 1 || z === K3_SZ - 1; // maden sahasının sınırı
 
 // ---------- dünya üretimi ----------
@@ -102,12 +107,16 @@ function k3Generate(seed) {
   }
   const rx = cx + 2 + STEPS + 3, ry = K3_TOP - 1 - STEPS; // oda: tabanı ry
   for (let z = cz - 2; z <= cz + 3; z++) for (let x = rx - 2; x <= rx + 3; x++) { solid(x, ry, z); for (let y = ry + 1; y <= ry + 3; y++) air(x, y, z); }
+  // göl (olta, sörf, denizaltı için): yüzeyin bir köşesinde, 3 m derin
+  const px = 22, pz = 70; K3.pond = { x: px, z: pz, rx: 10, rz: 7 };
+  for (let z = pz - 8; z <= pz + 8; z++) for (let x = px - 11; x <= px + 11; x++) { const e = ((x - px) / 10) ** 2 + ((z - pz) / 7) ** 2; if (e > 1 || k3Edge(x, z)) continue; V[k3Idx(x, K3_TOP - 1, z)] = B_HAVA; for (let y = K3_TOP - 4; y <= K3_TOP - 2; y++) V[k3Idx(x, y, z)] = e < 0.75 || y < K3_TOP - 2 ? B_SU : B_TOPRAK; V[k3Idx(x, K3_TOP - 5, z)] = B_TOPRAK; }
+  for (let i = 0; i < 70; i++) { const x = 1 + Math.floor(R() * (K3_SX - 2)), y = 10 + Math.floor(R() * 45), z = 1 + Math.floor(R() * (K3_SZ - 2)); if (V[k3Idx(x, y, z)] === B_TAS) V[k3Idx(x, y, z)] = B_FOSIL; } // fosiller
   K3.start = { x: cx - 1.5, y: K3_TOP, z: cz + 1, yaw: -Math.PI / 2 }; // yüzeyde, girişe bakarak
   K3.room = { x: rx + 0.5, y: ry + 1, z: cz + 0.5 };
   K3.entry = { x: cx + 2, z: cz };
   // hazine sandıkları: mağaraların tabanında
   K3.chests = [];
-  for (let tries = 0; tries < 8000 && K3.chests.length < 18; tries++) {
+  for (let tries = 0; tries < 16000 && K3.chests.length < 36; tries++) {
     const x = 2 + Math.floor(R() * (K3_SX - 4)), y = 4 + Math.floor(R() * (K3_TOP - 16)), z = 2 + Math.floor(R() * (K3_SZ - 4));
     if (k3Get(x, y, z) !== B_HAVA || k3Get(x, y + 1, z) !== B_HAVA || !k3Solid(x, y - 1, z)) continue;
     if (K3.chests.some(c => Math.abs(c.x - x) + Math.abs(c.y - y) + Math.abs(c.z - z) < 9)) continue;
@@ -118,16 +127,18 @@ function k3Generate(seed) {
 
 // ---------- dokular (gerçek fotoğraflardan) ----------
 const K3_PAINT = { cim: ['cim', null, 1], toprak: ['toprak', '#7a4e32', 1.7], kil: ['toprak', '#93543a', 1.5], tas: ['kaya', '#8a8580', 1.2], cakil: ['cakil', null, 1], anakaya: ['derin', '#34302d', 1.2], obsidyen: ['derin', '#2a1c3e', 1.5],
-  endkara: ['derin', '#1d1d24', 1.3], kumtasi: ['kum', '#e0c27a', 1.3], sovalye: ['tahta', null, 1], demirblok: ['beton', '#c3c7cc', 1.4], tnt: ['tahta', '#c62828', 1.1] };
+  endkara: ['derin', '#1d1d24', 1.3], kumtasi: ['kum', '#e0c27a', 1.3], sovalye: ['tahta', null, 1], demirblok: ['beton', '#c3c7cc', 1.4], tnt: ['tahta', '#c62828', 1.1], fosil: ['kaya', '#8f8a84', 1.2] };
 function k3MatKey(t, top) {
   if (t === B_CIMEN) return top ? 'cim' : 'toprak';
+  if (t === B_SU) return 'su';
   if (K3_INFO[t] && K3_INFO[t].gem) return 'ore' + t;
-  return { [B_TOPRAK]: 'toprak', [B_KIL]: 'kil', [B_TAS]: 'tas', [B_CAKIL]: 'cakil', [B_ANAKAYA]: 'anakaya', [B_OBSIDYEN]: 'obsidyen', [B_ENDKARA]: 'endkara', [B_KUMTASI]: 'kumtasi', [B_SOVALYE]: 'sovalye', [B_DEMIRBLOK]: 'demirblok', [B_TNT]: 'tnt' }[t] || 'tas';
+  return { [B_TOPRAK]: 'toprak', [B_KIL]: 'kil', [B_TAS]: 'tas', [B_CAKIL]: 'cakil', [B_ANAKAYA]: 'anakaya', [B_OBSIDYEN]: 'obsidyen', [B_ENDKARA]: 'endkara', [B_KUMTASI]: 'kumtasi', [B_SOVALYE]: 'sovalye', [B_DEMIRBLOK]: 'demirblok', [B_TNT]: 'tnt', [B_FOSIL]: 'fosil' }[t] || 'tas';
 }
 function k3PaintTex(cv, key, emissive) {
   const g = cv.getContext('2d'), S = cv.width;
   const ore = key.startsWith('ore') ? +key.slice(3) : 0;
-  const [pk, tint, con] = K3_PAINT[ore ? 'tas' : key] || K3_PAINT.tas;
+  let [pk, tint, con] = K3_PAINT[ore ? 'tas' : key] || K3_PAINT.tas;
+  if (key === 'cim' && typeof isWinter === 'function' && isWinter()) pk = 'kar'; // kışın yüzey karlı
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   if (emissive) { g.fillStyle = '#000'; g.fillRect(0, 0, S, S); }
   else if (typeof PHOTO_GL !== 'undefined' && PHOTO_GL[pk] && typeof photoTex === 'function') { const pc = photoTex(pk, tint, con); for (let y = 0; y < S; y += 256) for (let x = 0; x < S; x += 256) g.drawImage(pc, x, y, 256, 256); } // gerçek fotoğraf
@@ -135,6 +146,7 @@ function k3PaintTex(cv, key, emissive) {
     g.fillStyle = tint || (pk === 'cim' ? '#4f8a2c' : '#8f8a84'); g.fillRect(0, 0, S, S);
     for (let i = 0; i < 2600; i++) { const r = 1 + Math.random() * 5; g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${0.04 + Math.random() * 0.08})`; g.beginPath(); g.arc(Math.random() * S, Math.random() * S, r, 0, 7); g.fill(); }
   }
+  if (key === 'fosil' && !emissive) { g.fillStyle = '#efe6d6'; g.strokeStyle = 'rgba(60,40,20,0.5)'; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const x = (i % 4) * 128 + 30, y = Math.floor(i / 4) * 256 + 90; g.fillRect(x, y, 70, 16); for (const [dx, dy] of [[0, 0], [0, 16], [70, 0], [70, 16]]) { g.beginPath(); g.arc(x + dx, y + dy, 11, 0, 7); g.fill(); g.stroke(); } } } // taşın içinde kemik
   if (key === 'tnt' && !emissive) { g.fillStyle = 'rgba(0,0,0,0.25)'; for (let x = 0; x < S; x += 128) g.fillRect(x, 0, 6, S); g.fillStyle = '#f5f5f5'; g.fillRect(0, S * 0.36, S, S * 0.28); g.fillStyle = '#111'; g.font = 'bold 110px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('TNT', S / 2, S * 0.59); } // TNT: kırmızı, ortada beyaz şerit
   if (key === 'obsidyen' && !emissive) { g.fillStyle = 'rgba(160,110,255,0.12)'; for (let i = 0; i < 30; i++) { g.beginPath(); g.moveTo(Math.random() * S, Math.random() * S); g.lineTo(Math.random() * S, Math.random() * S); g.lineTo(Math.random() * S, Math.random() * S); g.fill(); } }
   if (!ore) return;
@@ -158,6 +170,7 @@ function k3MakeMaterials() {
     const ore = key.startsWith('ore');
     K3.mats[key] = new THREE.MeshStandardMaterial({ map: mk(false), vertexColors: true, roughness: ore ? 0.55 : key === 'obsidyen' ? 0.25 : 0.97, metalness: key === 'obsidyen' ? 0.3 : 0, emissive: ore ? '#ffffff' : '#000000', emissiveMap: ore ? mk(true) : null, emissiveIntensity: ore ? 0.55 : 0 });
   }
+  K3.mats.su = new THREE.MeshStandardMaterial({ color: '#06233b', transparent: true, opacity: 0.86, roughness: 0.55, metalness: 0, vertexColors: true, depthWrite: false }); // koyu: yüzeyin güçlü ışığında doğal göl mavisi görünür // göl suyu
   if (typeof onPhotosReady === 'function') onPhotosReady(() => { for (const [tx, cv, key, em] of K3.texList) { k3PaintTex(cv, key, em); tx.needsUpdate = true; } });
 }
 
@@ -185,11 +198,12 @@ function k3BuildChunk(cx, cy, cz) {
     for (const F of K3_FACES) {
       const nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2];
       if (nx < 0 || ny < 0 || nz < 0 || nx >= K3_SX || nz >= K3_SZ) continue;
-      if (ny < K3_SY && K3.V[k3Idx(nx, ny, nz)] !== B_HAVA) continue;
+      const nb = ny < K3_SY ? K3.V[k3Idx(nx, ny, nz)] : B_HAVA;
+      if (t === B_SU ? nb !== B_HAVA : (nb !== B_HAVA && nb !== B_SU)) continue; // suyun ardı görünür
       const mk = k3MatKey(t, F.n[1] > 0), A = per[mk] || (per[mk] = { p: [], c: [], u: [], n: [] });
       const P = [], AO = [], axes = F.n[0] ? [1, 2] : F.n[1] ? [0, 2] : [0, 1];
       for (const c of F.c) {
-        const vx = x + c[0], vy = y + c[1], vz = z + c[2], j = k3Jit(vx, vy, vz);
+        const vx = x + c[0], vy = y + c[1], vz = z + c[2], j = t === B_SU ? [0, -0.15, 0] : k3Jit(vx, vy, vz);
         P.push([vx + j[0], vy + j[1], vz + j[2]]);
         const t1 = [0, 0, 0], t2 = [0, 0, 0]; t1[axes[0]] = c[axes[0]] * 2 - 1; t2[axes[1]] = c[axes[1]] * 2 - 1;
         const s1 = k3Solid(nx + t1[0], ny + t1[1], nz + t1[2]) ? 1 : 0, s2 = k3Solid(nx + t2[0], ny + t2[1], nz + t2[2]) ? 1 : 0, cr = k3Solid(nx + t1[0] + t2[0], ny + t1[1] + t2[1], nz + t1[2] + t2[2]) ? 1 : 0;
@@ -287,7 +301,7 @@ function k3Surface() { // yüzey: çevredeki çayır, çit, ağaçlar, maden gir
   if (typeof PHOTO_GL !== 'undefined' && PHOTO_GL.kabuk) { const bt = new THREE.CanvasTexture(photoTex('kabuk', null)); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.encoding = THREE.sRGBEncoding; bark.map = bt; bark.color.set('#ffffff'); }
   let s = 4242; const R = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   for (let i = 0; i < 46; i++) { // ağaçlar (sahanın dışında)
-    const a = R() * Math.PI * 2, d = 34 + R() * 70, x = K3_SX / 2 + Math.cos(a) * d, z = K3_SZ / 2 + Math.sin(a) * d, sc = 0.8 + R() * 0.7;
+    const a = R() * Math.PI * 2, d = 72 + R() * 90, x = K3_SX / 2 + Math.cos(a) * d, z = K3_SZ / 2 + Math.sin(a) * d, sc = 0.8 + R() * 0.7;
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * sc, 0.32 * sc, 3.2 * sc, 8), bark); tr.position.set(x, top + 1.6 * sc, z); S.add(tr);
     for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry((1.5 + R()) * sc, 1), leaf); c.position.set(x + (R() - 0.5) * 1.4 * sc, top + (3.3 + k * 0.7) * sc, z + (R() - 0.5) * 1.4 * sc); S.add(c); }
   }
@@ -426,7 +440,7 @@ function k3Move(dx, dz, dt, climb) {
     if (!k3Collide(nx, P.y, nz)) { P.x = nx; P.z = nz; }
     else if ((P.ground || climb !== undefined) && !k3Collide(nx, P.y + 1.02, nz) && !k3Collide(P.x, P.y + 1.02, P.z)) { P.x = nx; P.z = nz; P.y += 1.02; } // tek basamağa kendiliğinden çık
   }
-  if (climb !== undefined) P.vy = climb; else { P.vy -= 24 * dt; if (P.vy < -30) P.vy = -30; }
+  if (climb !== undefined) P.vy = climb; else if (K3.swim) { P.vy = Math.max(-2.5, P.vy - 6 * dt); } else { P.vy -= 24 * dt; if (P.vy < -30) P.vy = -30; }
   const ny = P.y + P.vy * dt;
   if (!k3Collide(P.x, ny, P.z)) { P.y = ny; P.ground = false; }
   else {
@@ -512,10 +526,14 @@ function k3Update(dt) {
   if (K3.joy.x || K3.joy.y) { fw = -K3.joy.y; st = K3.joy.x; }
   const len = Math.hypot(fw, st); if (len > 1) { fw /= len; st /= len; }
   const sp = (run ? 6.2 : 4.1) * dt, sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
-  if ((k.has('Space') || K3.jumpTap) && P.ground) { P.vy = 7.6; P.ground = false; }
+  K3.swim = k3InWater(); // gölde yüz
+  if ((k.has('Space') || K3.jumpTap) && (P.ground || K3.swim)) { P.vy = K3.swim ? 3.2 : 7.6; P.ground = false; }
   K3.jumpTap = false;
+  if (typeof k3xMountMove === 'function' && k3xMountMove(dt, k, fw, st, run)) { /* araçla gidiliyor */ } else {
   let climb; if (k3OnLadder()) { const up = k.has('KeyW') || k.has('ArrowUp') || k.has('Space') || K3.joy.y < -0.3, dn = k.has('KeyS') || k.has('ArrowDown') || K3.joy.y > 0.3; climb = up ? 3.6 : dn ? -3.6 : 0; } // merdivende tırman
-  k3Move((-sy * fw + cy * st) * sp, (-cy * fw - sy * st) * sp, dt, climb);
+  const ws = K3.swim ? 0.6 : 1;
+  k3Move((-sy * fw + cy * st) * sp * ws, (-cy * fw - sy * st) * sp * ws, dt, climb);
+  }
   if (P.y < -3) k3Respawn('Ana kayanın altına düştün!');
   P.bob += len && P.ground ? dt * (run ? 12 : 8.5) : 0;
   const nearShop = K3.shop && Math.hypot(P.x - K3.shop.x, P.z - K3.shop.z) < 3.2 && Math.abs(P.y - K3_TOP) < 1.5; // tezgâhın yanında
@@ -529,6 +547,7 @@ function k3Update(dt) {
   const digging = wantDig && digTool && P.energy > 0 && !ray.miss && !ch && k3CanDig(ray, tool);
   if (use && nearShop && !ch) sellAll();
   else if (ch && (wantDig || use)) { k3OpenChest(ch.c); K3.digHeld = false; mouse.down = false; }
+  else if (wantDig && typeof k3xAttack === 'function' && k3xAttack(tool, ray)) { K3.dig = null; } // yaratığa vur / ok at / lazer
   else if (use) k3UseItem(ray); // sağ tık / E: seçili eşyayı kullan ya da koy (eski oyundaki gibi)
   else if (wantDig && !digTool) { if (message.t <= 0) showMsg(`Elinde ${HOTBAR[hotbarSel].name} var. Kazmak için 1'e bas (Kazma). Bu eşyayı kullanmak: sağ tık / E.`); K3.digHeld = false; mouse.down = false; }
   else if (digging) {
@@ -559,6 +578,7 @@ function k3Update(dt) {
   // oyunun genel sistemleri (saat, faturalar, fiyatlar, yazılar...) işlemeye devam eder
   for (const fn of ['updateBills', 'updateTown', 'updateDay', 'updatePrices', 'updateFloat', 'updateSeason']) { try { if (typeof window[fn] === 'function') window[fn](dt); } catch (e) { /* bu sistem 3B dünyada çalışmıyor */ } }
   K3.saveT += dt; if (K3.saveT > 20) { K3.saveT = 0; k3Save(); save(); }
+  for (const f of K3H.update) { try { f(dt); } catch (e) { console.warn(e); } }
   k3BuildDirty(5);
 }
 function k3Burst(ray, n, color) {
@@ -620,6 +640,7 @@ function k3Render() {
   const sw = Math.sin(P.swing) * 0.5;
   G.shovel.position.set(0.55 + Math.cos(P.bob) * 0.015, -0.95 + Math.abs(Math.sin(P.bob)) * 0.02 + sw * 0.1, -0.9 - sw * 0.15);
   G.shovel.rotation.set(-0.72 + sw * 0.6, -0.55, 0.42);
+  for (const f of K3H.render) { try { f(G); } catch (e) { console.warn(e); } } // eklentiler: eldeki eşya, araçlar, yaratıklar
   G.R.clear(); G.R.render(G.scene, G.cam); G.R.clearDepth(); G.R.render(G.hand, G.handCam);
 }
 function k3Hud() {
@@ -647,6 +668,7 @@ function k3Hud() {
     if (depth > 2) btn('⬆ YÜZEYE ÇIK', () => { k3ToSurface(); beep(520, 0.1, 'triangle', 0.05); }, '#81d4fa');
     btn('🏙 ŞEHRE GİT', () => { try { enterCity(); } catch (e) { showMsg('Şehir şu an açılamadı.'); } }, '#81c784');
   } else { try { drawHudMenu(game.billDue > 0); } catch (e) { /* menü çizilemedi */ } }
+  for (const f of (K3H.hud || [])) { try { f(); } catch (e) { console.warn(e); } } // eklentilerin ekran yazıları (araç, yağmur, olta...)
   try { drawHotbar(false); } catch (e) { /* envanter çizilemedi */ } // envanter (oyunun aynısı)
   k3MiniMap(); k3DestHud();
   if (K3.bigMap) { k3BigMap(); return; }
@@ -780,7 +802,7 @@ function k3ObjModel(o) {
     const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), M('#18ffff', { emissive: '#00bcd4', emissiveIntensity: 1.2, metalness: 0.3, roughness: 0.2 })); s.position.y = 0.5; g.add(s); g.userData.gem = s;
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.15, 10), M('#78909c')); b.position.y = 0.08; g.add(b);
     g.position.set(o.x + 0.5, o.y, o.z + 0.5);
-  }
+  } else if (typeof k3xObjModel === 'function') { const m = k3xObjModel(o); if (m) return m; }
   return g;
 }
 function k3AddObj(o, silent) {
@@ -794,7 +816,8 @@ function k3LoadObjects() {
   for (const o of game.k3.objs) k3AddObj(o, true);
   if (game.k3.tp && !game.k3.objs.includes(game.k3.tp)) game.k3.tp = game.k3.objs.find(o => o.k === 'tp') || null;
 }
-function k3ObjLook(ray) { // bakılan nesne
+function k3ObjLook(ray) { // bakılan nesne: önce baktığın hücre (alçak nesneler de: yatak, ray, sandık), sonra ışının yakınındaki
+  { const c = k3Cell(ray); if (c) { const o = k3ObjAt(c.x, c.y, c.z); if (o) return o; } }
   let best = null; const [ox, oy, oz] = ray.o, [dx, dy, dz] = ray.dir, max = ray.miss ? 4 : ray.t + 0.7;
   for (const o of game.k3.objs) {
     const cx = o.x + 0.5 - (o.fx || 0) * 0.44, cy = o.y + 0.45, cz = o.z + 0.5 - (o.fz || 0) * 0.44;
@@ -820,6 +843,7 @@ function k3UseItem(ray) {
   const panel = fn => { if (document.pointerLockElement) document.exitPointerLock(); fn(); };
   // önce bakılan nesne: ekini biç, merdiveni / ateşi / çadırı / ışınlanma taşını geri al
   const ob = k3ObjLook(ray);
+  if (typeof k3xUse === 'function' && k3xUse(slot, ray, ob)) return; // araçlar, olta, sandık, yatak, ray, robot, portal...
   if (ob && !(ob.k === 'ladder' && slot === 'ladder')) {
     if (ob.k === 'crop') {
       const stage = Math.min(3, Math.floor((ob.g || 0) / CROP_STAGE_TIME));
