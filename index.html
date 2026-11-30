@@ -7086,7 +7086,7 @@ function drawEnding() {
     uiButton(cx - 140, 380, 280, 36, '🔁 FİNALİ BAŞTAN İZLE', startEnding, { bg: '#37474f', font: 'bold 13px system-ui, sans-serif' });
     uiButton(cx - 140, 424, 280, 36, '🆕 YENİ OYUN', () => { if (window.confirm('Yeni oyun başlasın mı? (Bu oyunun her şeyi silinir)')) { finishEnding(); newGame(); save(); location.reload(); } }, { bg: '#1565c0', font: 'bold 13px system-ui, sans-serif' });
   }
-  if (E.phase !== 'end') uiButton(VIEW_W - 110, VIEW_H - 40, 96, 28, 'ATLA ▶', endingNext, { bg: 'rgba(255,255,255,0.12)', font: 'bold 12px system-ui, sans-serif' });
+  if (E.phase !== 'end' && !E.noSkip) uiButton(VIEW_W - 110, VIEW_H - 40, 96, 28, 'ATLA ▶', endingNext, { bg: 'rgba(255,255,255,0.12)', font: 'bold 12px system-ui, sans-serif' });
 }
 
 // ===================== Ayarlar: ses, müzik, zorluk, tuşlar =====================
@@ -38330,8 +38330,8 @@ function k3hWin() {
   showMsg('🏆 END BEKÇİSİ YENİLDİ! Yaptın!'); happySound(); try { gainXp(500); } catch (e) { /* XP yok */ }
   setTimeout(() => {
     k3hBossClear(); k3ToSurface(); try { k3Save(); save(); } catch (e) { /* kayıt */ }
-    const H = k3hHasanAt();
-    k3hStart([{ txt: 'Yaptın {isim}! END Bekçisi\'ni yendin. Seni ilk gördüğüm günü hatırlıyorum... Şimdi bu maceradaki bütün anılarına birlikte bakalım.', shots: () => [{ pos: [H.x - 3.2, K3_TOP + 2, H.z + 2.6], look: [H.x, K3_TOP + 1.4, H.z], pos2: [H.x - 2.4, K3_TOP + 1.8, H.z + 2] }] }], () => k3hSlidesStart());
+    if (typeof k3snStart === 'function') { k3snStart(true); return; } // bitiş sahnesi (Yeraltı 3'e geçiş) → albüm → son konuşma → marş → devam / yeni oyun
+    k3hSlidesStart();
   }, 3000);
 }
 // albümdeki bütün fotoğraflar art arda, sonra son konuşma ve İstiklal Marşı (oyunun finali)
@@ -38487,6 +38487,268 @@ if (typeof drawPhoneApp === 'function') {
   };
 }
 </script>
+<script data-dosya="kazi3d-son.js">
+// ===================== kazi3d-son.js =====================
+// =====================================================================================
+// YERALTI 2 — BİTİŞ SAHNESİ (Yeraltı 3'e geçiş)
+// END Bekçisi yenilince kendiliğinden başlar. GEÇİLEMEZ (Geç düğmesi yok, ESC kapatmaz).
+// Yazılar harf harf; Boşluk: yazıyı tamamla · yazı bitince Boşluk / tıkla: sonraki sahne.
+// Sinema şeritleri, yavaş kamera; askerler 3B, yüzleri miğferli, silahsız (bayrak taşırlar). Kan, yara, ölüm yok.
+// Sonra (ilk bitirişte): albüm fotoğrafları → son konuşma → İstiklal Marşı → DEVAM ET / YENİ OYUN.
+// Menüde "🎬 SONU İZLE" (sonu bir kez görenlerde) · rozet: "🏆 End'in Sonu" · kayıt: game.sonGoruldu = true
+// =====================================================================================
+const K3SN = { on: false, i: 0, t: 0, chars: 0, space: false, click: false, phase: 'talk', chain: false, built: false, confirm: false };
+const K3SN_M = { x: 3000, y: 200, z: 0 }; // karlı dağın zirvesi (sahnenin uzak bir köşesi)
+K3H.hud = K3H.hud || [];
+function k3snName() { try { return (profile && profile.name) || 'Madenci'; } catch (e) { return 'Madenci'; } }
+function k3snSeen() { return !!(typeof game !== 'undefined' && game && (game.sonGoruldu || (typeof k3hTrophyGet === 'function' && k3hTrophyGet().n))); }
+
+// ===== SESLER: gök gürültüsü, davul, borazan, telsiz cızırtısı, rüzgâr =====
+function k3snNoise(dur, vol, freq) {
+  try { if (typeof audio === 'undefined' || !audio) return; const n = Math.floor(audio.sampleRate * dur), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = audio.createBufferSource(); s.buffer = b; const f = audio.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 800; const g = audio.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(audio.destination); s.start(); } catch (e) { /* ses yok */ }
+}
+function k3snWind(on) {
+  try { if (typeof audio === 'undefined' || !audio) return; if (!K3SN.wind) { const b = audio.createBuffer(1, audio.sampleRate * 3, audio.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * 0.985 + (Math.random() * 2 - 1) * 0.015; d[i] = l * 8; } const s = audio.createBufferSource(); s.buffer = b; s.loop = true; const g = audio.createGain(); g.gain.value = 0; s.connect(g); g.connect(audio.destination); s.start(); K3SN.wind = g; } K3SN.windTarget = on ? 0.06 : 0; } catch (e) { /* ses yok */ }
+}
+function k3snThunder() { k3snNoise(1.6, 0.12, 180); beep(45, 1.2, 'sine', 0.05, -10); }
+function k3snDrum() { beep(70, 0.22, 'sine', 0.07, -20); k3snNoise(0.12, 0.05, 300); }
+function k3snHorn() { beep(392, 0.45, 'sawtooth', 0.025); setTimeout(() => beep(523, 0.7, 'sawtooth', 0.025), 450); }
+function k3snStatic(t) { k3snNoise(t || 0.3, 0.05, 4000); }
+
+// ===== 3B SAHNE: End'in sonu ve karlı dağ =====
+function k3snBuild() {
+  const S = new THREE.Scene(), M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.8 }, o || {})), B = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  S.background = new THREE.Color('#2a0e4a'); S.fog = new THREE.Fog('#2a0e4a', 40, 220);
+  const hemi = new THREE.HemisphereLight('#d1b3ff', '#1a1024', 0.9); S.add(hemi); const sun = new THREE.DirectionalLight('#ffffff', 0.9); sun.position.set(30, 60, 20); S.add(sun); K3SN.hemi = hemi; K3SN.sunL = sun;
+  // End: koyu mor taş zemin, obsidyen sütunlar, parlayan kristaller, kayalar (Kerem'in saklandığı)
+  const g = new THREE.Mesh(new THREE.CircleGeometry(140, 48), M('#2b2238', { roughness: 0.95 })); g.rotation.x = -Math.PI / 2; S.add(g);
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = 34 + (k % 3) * 6, h = 8 + (k * 7) % 12; const p = B(2.2, h, 2.2, M('#1a1124', { roughness: 0.3, metalness: 0.3 })); p.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); S.add(p); const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.7), M('#e040fb', { emissive: '#aa00ff', emissiveIntensity: 1.5 })); c.position.set(p.position.x, h + 1, p.position.z); S.add(c); }
+  for (const [x, z, s] of [[-13, 7, 2.4], [-15, 5, 1.8], [-12, 9.5, 1.5], [-16.5, 8, 2]]) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), M('#4a3b5c', { flatShading: true })); r.position.set(x, s * 0.6, z); S.add(r); }
+  const st = []; for (let i = 0; i < 600; i++) { const a = Math.random() * 6.28, v = 0.15 + Math.random() * 1.2; st.push(Math.cos(a) * Math.cos(v) * 300, Math.sin(v) * 300, Math.sin(a) * Math.cos(v) * 300); } const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(st, 3)); K3SN.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, fog: false })); S.add(K3SN.stars);
+  // karakterler
+  const player = typeof k3cDress === 'function' ? k3cDress(k3pAvatar()) : k3pAvatar(); S.add(player); K3SN.player = player;
+  const kerem = k3pAvatar(); kerem.traverse(m => { if (m.isMesh && m.material.color && m.material.color.getHexString() === 'ef6c00') { m.material = m.material.clone(); m.material.color.set('#1e88e5'); } }); kerem.userData.head.rotation.z = 0.25; // kaskı yamuk
+  const pick = new THREE.Group(); pick.add(B(0.05, 1, 0.05, M('#8a5a2e')), k3snAt(B(0.8, 0.08, 0.08, M('#b0bec5', { metalness: 0.8 })), 0, 0.45, 0)); pick.position.set(0, 1.15, 0.2); pick.rotation.z = 0.6; kerem.add(pick); S.add(kerem); K3SN.kerem = kerem;
+  // komutan: büyük miğfer, sorguç, kırmızı pelerin, altın süsler (silahsız)
+  const cmd = new THREE.Group(), steel = M('#455a64', { metalness: 0.6, roughness: 0.35 }), gold = M('#ffca28', { metalness: 0.8, roughness: 0.3 });
+  const legs = []; for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(s * 0.14, 0.9, 0); l.add(k3snAt(B(0.22, 0.88, 0.24, M('#263238')), 0, -0.44, 0)); cmd.add(l); legs.push(l); }
+  cmd.add(k3snAt(B(0.62, 0.74, 0.34, steel), 0, 1.28, 0), k3snAt(B(0.64, 0.08, 0.36, gold), 0, 1.0, 0));
+  const arms = []; for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 0.42, 1.6, 0); a.add(k3snAt(B(0.18, 0.66, 0.2, steel), 0, -0.3, 0)); cmd.add(a); arms.push(a); }
+  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), steel); helm.position.y = 1.92; helm.scale.set(1, 1.1, 1.05); cmd.add(helm);
+  const visor = B(0.42, 0.1, 0.06, M('#111111')); visor.position.set(0, 1.9, -0.28); cmd.add(visor);
+  const crest = B(0.08, 0.3, 0.55, M('#c62828')); crest.position.set(0, 2.25, 0.02); cmd.add(crest);
+  const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.4), M('#c62828', { side: THREE.DoubleSide })); cape.position.set(0, 1.0, 0.22); cape.rotation.x = 0.12; cmd.add(cape);
+  cmd.scale.setScalar(1.12); cmd.userData = { legs, arms, cape }; S.add(cmd); K3SN.cmd = cmd;
+  // askerler: 3B, miğferli (yüzleri görünmez), silahsız; parçalar tek tek değil toplu çizilir
+  const N = 96; K3SN.N = N; const mk = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, N); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); S.add(m); return m; };
+  K3SN.parts = { body: mk(new THREE.BoxGeometry(0.5, 0.7, 0.3), M('#556b2f')), legL: mk(new THREE.BoxGeometry(0.18, 0.8, 0.2).translate(0, -0.4, 0), M('#3e4a2a')), legR: mk(new THREE.BoxGeometry(0.18, 0.8, 0.2).translate(0, -0.4, 0), M('#3e4a2a')), armL: mk(new THREE.BoxGeometry(0.15, 0.6, 0.16).translate(0, -0.28, 0), M('#556b2f')), armR: mk(new THREE.BoxGeometry(0.15, 0.6, 0.16).translate(0, -0.28, 0), M('#556b2f')), helm: mk(new THREE.SphereGeometry(0.24, 12, 8), M('#37474f', { metalness: 0.5, roughness: 0.4 })), visor: mk(new THREE.BoxGeometry(0.34, 0.09, 0.05), M('#0d0d0d')) };
+  K3SN.sold = []; for (let k = 0; k < N; k++) K3SN.sold.push({ x: 0, z: 0, y: 0, yaw: 0, ph: Math.random() * 6, walk: 0, hold: null, vis: false });
+  K3SN.flags = []; for (let k = 0; k < 10; k++) { const fg = new THREE.Group(); fg.add(k3snAt(B(0.05, 3, 0.05, M('#9e9e9e')), 0, 1.5, 0)); const cl = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7, 6, 1), M(['#c62828', '#1565c0', '#2e7d32'][k % 3], { side: THREE.DoubleSide })); cl.position.set(0.58, 2.6, 0); fg.add(cl); fg.userData.cloth = cl; S.add(fg); K3SN.flags.push(fg); }
+  // karlı dağ: zirvede düz kar, aşağıda bulutlar
+  const Mt = K3SN_M, mtn = new THREE.Mesh(new THREE.ConeGeometry(110, Mt.y, 28, 6), M('#78909c', { flatShading: true })); mtn.position.set(Mt.x - 8, Mt.y / 2 - 6, Mt.z); // tepesi zirvenin altında S.add(mtn);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(9, 12, 6, 20), M('#f5f7fa', { roughness: 1 })); top.position.set(Mt.x, Mt.y - 3, Mt.z); S.add(top);
+  const snowcap = new THREE.Mesh(new THREE.ConeGeometry(30, 40, 20), M('#eceff1', { flatShading: true })); snowcap.position.set(Mt.x - 8, Mt.y - 26, Mt.z); S.add(snowcap);
+  const cc = document.createElement('canvas'); cc.width = 128; cc.height = 64; const cg = cc.getContext('2d'); for (let i = 0; i < 10; i++) { const x = 20 + Math.random() * 88, y = 24 + Math.random() * 18, r = 14 + Math.random() * 18, gr = cg.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cg.fillStyle = gr; cg.fillRect(0, 0, 128, 64); }
+  const ct = new THREE.CanvasTexture(cc); K3SN.clouds = []; for (let i = 0; i < 70; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false })); s.position.set(Mt.x - 160 + Math.random() * 320, Mt.y - 40 - Math.random() * 70, Mt.z - 160 + Math.random() * 320); s.scale.set(50 + Math.random() * 40, 22 + Math.random() * 14, 1); S.add(s); K3SN.clouds.push(s); }
+  const sp = new Float32Array(400 * 3); for (let i = 0; i < 400; i++) { sp[i * 3] = Mt.x + (Math.random() - 0.5) * 40; sp[i * 3 + 1] = Mt.y + Math.random() * 14; sp[i * 3 + 2] = Mt.z + (Math.random() - 0.5) * 40; } const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.BufferAttribute(sp, 3)); K3SN.snow = new THREE.Points(sg2, new THREE.PointsMaterial({ color: '#ffffff', size: 0.12, transparent: true, opacity: 0.9 })); S.add(K3SN.snow);
+  K3SN.scene = S; K3SN.cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 1500); K3SN.built = true;
+}
+function k3snAt(m, x, y, z) { m.position.set(x, y, z); return m; }
+function k3snPose(o, x, y, z, yaw) { o.position.set(x, y, z); o.rotation.y = yaw; }
+function k3snSoldiers(fn) { const Q = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), P = K3SN.parts, t = performance.now() / 1000;
+  K3SN.sold.forEach((s, k) => { if (fn) fn(s, k); const sw = s.walk ? Math.sin(t * 7 + s.ph) * 0.6 * s.walk : 0, put = (m, dx, dy, rx) => { e.set(rx || 0, s.yaw, 0); q.setFromEuler(e); v.set(dx, dy, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw); Q.compose(new THREE.Vector3(s.x + v.x, s.y + dy, s.z + v.z), q, s.vis ? one : new THREE.Vector3(0, 0, 0)); m.setMatrixAt(k, Q); };
+    put(P.body, 0, 1.25); put(P.legL, -0.12, 0.9, sw); put(P.legR, 0.12, 0.9, -sw); put(P.armL, -0.34, 1.55, s.hold ? -1.2 : -sw * 0.7); put(P.armR, 0.34, 1.55, s.hold ? -1.2 : sw * 0.7); put(P.helm, 0, 1.85); e.set(0, s.yaw, 0); q.setFromEuler(e); v.set(0, 0, -0.22).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw); Q.compose(new THREE.Vector3(s.x + v.x, s.y + 1.83, s.z + v.z), q, s.vis ? one : new THREE.Vector3(0, 0, 0)); P.visor.setMatrixAt(k, Q); });
+  for (const k in P) P[k].instanceMatrix.needsUpdate = true;
+}
+
+// ===== SAHNELER =====
+const K3SN_FACE = { hasan: 'hasan', cmd: 'cmd', kerem: 'kerem', me: 'me' };
+const K3SN_SCENES = [
+  { who: 'hasan', name: 'MADENCİ HASAN (telsiz)', txt: '{isim}! Başardın, End\'in sonuna ulaştın! Bütün Yeraltı seninle gurur duyuyor!', stage: 'end', start: () => { k3snStatic(0.4); K3SN.thT = 2; },
+    cam: t => { const a = 0.6 + t * 0.05; return { pos: [Math.cos(a) * 9, 3.2, Math.sin(a) * 9], look: [0, 1.4, 0] }; } },
+  { who: 'hasan', name: 'MADENCİ HASAN (telsiz cızırdar)', txt: '{isim}... bu ses ne? Bir ordu geliyor! Savaş başladı! Çabuk oradan ç... cızzzt!', stage: 'end', shake: true, army: 'march', start: () => { k3snStatic(0.3); k3snHorn(); K3SN.drumT = 0; }, endFx: () => k3snStatic(1.2),
+    cam: t => ({ pos: [3, 2.2 + t * 0.05, 7 - t * 0.1], look: [-8, 2, -40] }) },
+  { who: 'cmd', name: 'KOMUTAN', txt: 'Demek End\'in sonuna ulaşan madenci sensin. Yeraltı\'nın sırrını bilen tek kişi... Bizimle geleceksin!', stage: 'end', army: 'ring', cmdStep: 1,
+    cam: t => ({ pos: [2.5 - t * 0.05, 2.3, -1.5 + t * 0.05], look: [0, 1.9, -4.5] }) },
+  { who: 'kerem', name: 'KAZMACI KEREM', txt: 'Dur! Onu bırakın! {isim}, ben Kazmacı Kerem! Seni yıllardır arıyordum, sana söylemem gereken çok önemli bir şey var!', stage: 'end', army: 'ring', keremRun: true,
+    cam: t => ({ pos: [-4 + t * 0.06, 2.4, 6], look: [-9, 1.4, 5] }) },
+  { who: 'cmd', name: 'KOMUTAN', txt: 'Bir madenci daha mı? İkisini de alın!', stage: 'end', army: 'ring', keremHeld: true,
+    cam: t => ({ pos: [-1, 3.2, 8 - t * 0.08], look: [-2, 1.4, 0] }) },
+  { who: 'kerem', name: 'KAZMACI KEREM', txt: '{isim}, korkma! Bir yolunu bulacağız!', stage: 'end', army: 'ring', keremHeld: true,
+    cam: t => ({ pos: [-5.5, 2, 4.5], look: [-3.2, 1.5, 1.5] }) },
+  { who: null, name: '', txt: 'Ekran kararır... Askerler ikisini yüksek, karlı bir dağın tepesine götürür. Rüzgâr uğulduyor, aşağıda bulutlar var.', stage: 'mount', fadeIn: 2, start: () => k3snWind(true),
+    cam: t => { const M = K3SN_M, a = 2.2 + t * 0.04; return { pos: [M.x + Math.cos(a) * 60, M.y + 25 - t * 0.4, M.z + Math.sin(a) * 60], look: [M.x, M.y, M.z] }; } },
+  { who: 'cmd', name: 'KOMUTAN', txt: 'Son kez soruyorum, {isim}: Yeraltı\'nın en derin sırrı nerede?', stage: 'mount',
+    cam: t => { const M = K3SN_M, u = Math.min(1, t / 7); return { pos: [M.x + 10 + u * 6, M.y + 3 - u * 1, M.z + 3], look: [M.x + 8 + u * 50, M.y + 1 - u * 60, M.z + u * 10] }; } }, // uçurumun aşağısı: sadece bulutlar
+  { who: 'me', name: '{İSİM}', txt: 'Söylemeyeceğim! Yeraltı\'nın sırrı Yeraltı\'da kalacak!', stage: 'mount',
+    cam: t => { const M = K3SN_M; return { pos: [M.x + 3.5, M.y + 1.8, M.z + 2.5 + t * 0.04], look: [M.x + 7, M.y + 1.5, M.z] }; } },
+  { who: 'kerem', name: 'KAZMACI KEREM (yerden bağırır)', txt: '{isim}! Unutma: gerçek hazine kazmanın ucunda değil, kalbinde! Seni bulacağım!', stage: 'mount',
+    cam: t => { const M = K3SN_M; return { pos: [M.x - 0.5, M.y + 1.4, M.z + 4.5 - t * 0.05], look: [M.x - 3, M.y + 0.8, M.z + 2] }; } },
+  { who: 'cmd', name: 'KOMUTAN', txt: 'O zaman... hoşça kal, madenci.', stage: 'mount', cmdRaise: true,
+    cam: t => { const M = K3SN_M; return { pos: [M.x + 3, M.y + 2.2, M.z - 3 + t * 0.05], look: [M.x + 5.5, M.y + 1.8, M.z] }; } },
+  { who: 'kerem', name: 'KAZMACI KEREM (uzaktan)', txt: '{isim}!!!', stage: 'fall', start: () => { k3snNoise(3, 0.08, 600); },
+    cam: t => { const M = K3SN_M, d = Math.min(55, t * t * 0.9); return { pos: [M.x + 8.5 + t * 0.5, M.y + 1.5 - d, M.z + 0.5], look: [M.x + 5, M.y + 2, M.z] }; } }, // gözünden: gökyüzü uzaklaşır, bulutlara düşüş (yavaş çekim)
+  { who: null, name: '', txt: '', stage: 'black' },
+];
+function k3snStart(chain) {
+  if (K3SN.on) return; if (!K3SN.built) k3snBuild();
+  if (typeof K3X !== 'undefined' && K3X.mount) try { k3xDismount(); } catch (e) { /* yok */ }
+  if (document.pointerLockElement) document.exitPointerLock();
+  K3.bigMap = false; if (typeof K3B !== 'undefined') K3B.menu = false; overlay = null;
+  Object.assign(K3SN, { on: true, i: -1, chain: !!chain, phase: 'talk', confirm: false, space: false, click: false });
+  // başlangıç dizilişi
+  K3SN.player.visible = true; k3snPose(K3SN.player, 0, 0, 0, 0); k3snPose(K3SN.cmd, 0, 0, -28, 0); k3snPose(K3SN.kerem, -14, 0, 6, -Math.PI / 2); K3SN.kerem.visible = false; K3SN.cmd.visible = false;
+  K3SN.sold.forEach((s, k) => { const a = (k / K3SN.N) * Math.PI * 1.2 + Math.PI * 1.15, r = 70 + (k % 4) * 3; Object.assign(s, { x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0, sx: Math.cos(a) * r, sz: Math.sin(a) * r, vis: false, walk: 0, hold: null, ring: (k / K3SN.N) * Math.PI * 2 }); });
+  k3snNext();
+}
+function k3snNext() {
+  const S = K3SN; S.i++; S.t = 0; S.chars = 0;
+  if (S.i >= K3SN_SCENES.length) { k3snAfter(); return; }
+  const sc = K3SN_SCENES[S.i]; S.fade = sc.fadeIn ? 1 : (sc.stage !== (K3SN_SCENES[S.i - 1] || {}).stage ? 1 : 0); S.fadeSpd = sc.fadeIn ? 1 / sc.fadeIn : 1.2;
+  if (sc.stage === 'black') { k3snWind(false); S.phase = 'black'; }
+  if (sc.start) try { sc.start(); } catch (e) { /* ses */ }
+  beep(500, 0.04, 'triangle', 0.02);
+}
+function k3snText(s) { return String(s || '').replace(/\{isim\}/g, k3snName()).replace(/\{İSİM\}/g, k3snName().toLocaleUpperCase('tr')); }
+function k3snTick(dt) {
+  const S = K3SN; dt = Math.min(0.1, dt || 0.016); S.t += dt; S.fade = Math.max(0, (S.fade || 0) - dt * (S.fadeSpd || 1.2));
+  const adv = S.space || S.click; S.space = S.click = false; if (typeof message !== 'undefined' && message) message.t = 0;
+  if (K3SN.wind) K3SN.wind.gain.value += ((K3SN.windTarget || 0) - K3SN.wind.gain.value) * 0.05;
+  if (S.phase === 'black') { if (S.t > 11.5 && adv) { game.sonGoruldu = true; if (typeof k3sBadge === 'function') k3sBadge('endsonu', '🏆 End\'in Sonu'); try { save(); } catch (e) { /* kayıt */ } k3snAfter(); } return; }
+  if (S.phase === 'final') return;
+  const sc = K3SN_SCENES[S.i]; if (!sc) return; const full = k3snText(sc.txt);
+  if (S.chars < full.length) { S.chars = Math.min(full.length, S.chars + dt * 30); if (adv) S.chars = full.length; if (S.chars >= full.length && sc.endFx) sc.endFx(); }
+  else if (adv) { k3snNext(); return; }
+  // sahne olayları
+  if (sc.stage === 'end') { S.thT = (S.thT || 4) - dt; if (S.thT <= 0) { S.thT = 5 + Math.random() * 5; S.flash = 0.25; k3snThunder(); } }
+  if (sc.army === 'march') { S.drumT = (S.drumT || 0) - dt; if (S.drumT <= 0) { S.drumT = 0.55; k3snDrum(); } }
+  k3snAnimate(sc, dt);
+}
+function k3snAnimate(sc, dt) {
+  const S = K3SN, t = S.t, M = K3SN_M, pl = S.player, cm = S.cmd, kr = S.kerem, now = performance.now() / 1000;
+  if (sc.stage === 'end') {
+    k3snPose(pl, 0, 0, 0, 0);
+    if (sc.army) { cm.visible = true; S.sold.forEach(s => { s.vis = true; }); }
+    if (sc.army === 'march') { const u = Math.min(1, t / 9); S.sold.forEach(s => { s.x = s.sx * (1 - u * 0.45); s.z = s.sz * (1 - u * 0.45); s.yaw = Math.atan2(s.x, s.z); s.walk = 1; }); k3snPose(cm, 0, 0, -38 + u * 10, Math.PI); }
+    if (sc.army === 'ring') { S.sold.forEach((s, k) => { const r = 7 + (k % 3) * 1.6, a = s.ring, tx = Math.cos(a) * r, tz = Math.sin(a) * r; s.x += (tx - s.x) * Math.min(1, dt * 1.2); s.z += (tz - s.z) * Math.min(1, dt * 1.2); s.yaw = Math.atan2(s.x, s.z); s.walk = Math.hypot(tx - s.x, tz - s.z) > 0.3 ? 1 : 0; }); cm.position.z += (-4.5 - cm.position.z) * Math.min(1, dt * 1.5); cm.rotation.y = Math.PI; }
+    if (sc.keremRun) { kr.visible = true; const u = Math.min(1, t / 3); k3snPose(kr, -14 + u * 10.5, 0, 6 - u * 2.5, -Math.PI / 2 + 0.4); }
+    if (sc.keremHeld) { kr.visible = true; k3snPose(kr, -3.5, 0, 3.5, -0.785); const h = [S.sold[0], S.sold[1]]; h.forEach((s, k) => { s.x = -3.5 + (k ? 0.65 : -0.65); s.z = 3.5 + (k ? 0.65 : -0.65); s.yaw = -0.785; s.hold = 1; s.walk = 0; }); }
+    pl.userData.legL.rotation.x = pl.userData.legR.rotation.x = 0;
+  } else if (sc.stage === 'mount' || sc.stage === 'fall') {
+    S.sold.forEach((s, k) => { s.vis = k < 4; s.walk = 0; s.hold = k < 2 ? 1 : null; }); // zirvede: Kerem'in başında iki asker + iki nöbetçi
+    const sp = [[M.x - 3.8, M.z + 1.4], [M.x - 2.2, M.z + 2.8], [M.x - 5, M.z - 2], [M.x + 1, M.z - 4]]; sp.forEach(([x, z], k) => { Object.assign(S.sold[k], { x, z, y: M.y, yaw: k < 2 ? -0.6 : Math.PI / 2 }); });
+    kr.visible = true; k3snPose(kr, M.x - 3, M.y - 0.45, M.z + 2, -1.2); kr.userData.legL.rotation.x = kr.userData.legR.rotation.x = -1.5; // yere oturtulmuş
+    if (sc.stage === 'mount') k3snPose(pl, M.x + 7, M.y, M.z, Math.PI / 2); // uçurumun kenarı, arkası boşluğa
+    cm.visible = true; const step = sc.cmdRaise ? Math.min(1, t / 2) : 0; k3snPose(cm, M.x + 3.2 + step * 1.6, M.y, M.z, -Math.PI / 2);
+    cm.userData.arms[1].rotation.x = sc.cmdRaise ? -Math.min(1.5, t * 0.8) : 0; // yavaşça elini kaldırır
+    if (sc.stage === 'fall') { pl.visible = false; cm.userData.arms[1].rotation.x = -1.5; }
+    else pl.visible = true;
+  }
+  if (cm.userData.cape) cm.userData.cape.rotation.x = 0.12 + Math.sin(now * 2) * 0.06;
+  S.flags.forEach((f, k) => { const s = S.sold[8 + k * 7]; f.visible = sc.stage === 'end' && !!sc.army && !!s; if (s) { f.position.set(s.x + 0.3, 0, s.z); f.rotation.y = s.yaw; } f.userData.cloth.rotation.y = Math.sin(now * 3 + k) * 0.3; });
+  k3snSoldiers();
+}
+function k3snAfter() { // sinemadan sonra: (ilk bitirişte) albüm → son konuşma → İstiklal Marşı → düğmeler
+  k3snWind(false);
+  if (K3SN.chain) { K3SN.on = false; K3SN.waitEnding = true; if (typeof k3hSlidesStart === 'function') k3hSlidesStart(); else if (typeof startEnding === 'function') startEnding(); else k3snFinal(); return; }
+  k3snFinal();
+}
+function k3snFinal() { Object.assign(K3SN, { on: true, phase: 'final', confirm: false, waitEnding: false, t: 0 }); if (document.pointerLockElement) document.exitPointerLock(); overlay = null; }
+function k3snContinue() { K3SN.on = false; K3SN.phase = 'talk'; k3ToSurface(); K3.P.pitch = 0; const E = K3.entry; K3.dest = null; showMsg('⛏ Yeraltı 2 dünyasındasın: her şey kayıtlı, kazmaya devam! (Yeraltı 3 yakında...)'); try { k3Save(); save(); } catch (e) { /* kayıt */ } void E; }
+function k3snNewGame() { k3snBackup(); K3SN.on = false; try { newGame(); save(); } catch (e) { console.warn(e); } location.reload(); }
+function k3snBackup() { // eski kayıt silinmeden önce yedeklenir
+  try { const cur = localStorage.getItem(SAVE_KEY); if (cur) { try { localStorage.setItem(SAVE_KEY + '-yedek', cur); localStorage.setItem(SAVE_KEY + '-yedek-tarih', new Date().toISOString()); } catch (e) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cur], { type: 'application/json' })); a.download = `yeralti2-yedek-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove(); } } } catch (e) { console.warn('yedek alınamadı', e); }
+}
+// eski final (son konuşma, İstiklal Marşı, jenerik) bitince düğmeler; bu zincirde ATLA yok
+if (typeof startEnding === 'function') { const old = startEnding; startEnding = function () { old(); if (K3SN.waitEnding && typeof ending !== 'undefined' && ending) ending.noSkip = true; }; }
+setInterval(() => { try { if (K3SN.waitEnding && typeof ending !== 'undefined' && ending && ending.phase === 'end') { ending = null; try { stopAnthem(); } catch (e) { /* yok */ } game.endingSeen = true; k3snFinal(); } } catch (e) { /* yok */ } }, 200); // eski final bitince: DEVAM ET / YENİ OYUN
+
+// ===== GİRİŞ: sahne açıkken tuşlar sahneye gider (ESC kapatmaz); son ekranda düğmeler tıklanır =====
+addEventListener('keydown', e => {
+  const lock = K3SN.on || (K3SN.waitEnding && typeof overlay !== 'undefined' && overlay === 'ending');
+  if (!lock) return; if (e.code === 'F11' || e.code === 'F12') return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) K3SN.space = true;
+}, true);
+addEventListener('pointerdown', e => { if (!K3SN.on || K3SN.phase === 'final') return; e.stopImmediatePropagation(); e.preventDefault(); K3SN.click = true; }, true);
+if (typeof k3Update === 'function') { const old = k3Update; k3Update = function (dt) { if (K3SN.on) { K3.on = true; k3snTick(dt); return; } return old(dt); }; }
+if (typeof k3Hud === 'function') { const old = k3Hud; k3Hud = function () { if (K3SN.on) { k3snDraw(); return; } return old(); }; }
+if (typeof k3Render === 'function') {
+  const old = k3Render;
+  k3Render = function () {
+    if (!K3SN.on) return old();
+    K3.scene.visible = false; try { old(); } finally { K3.scene.visible = true; } // boyut, tuval ayarı; dünya çizilmez
+    const G = K3, S = K3SN, sc = K3SN_SCENES[S.i]; if (!S.built) return;
+    const cam = S.cam; if (cam.aspect !== G.cam.aspect) { cam.aspect = G.cam.aspect; cam.updateProjectionMatrix(); }
+    const stage = sc ? sc.stage : 'end', sky = stage === 'end' ? '#2a0e4a' : '#9fb3c8';
+    S.scene.background.set(S.flash > 0 ? '#c9b6ff' : sky); S.scene.fog.color.set(sky); S.scene.fog.near = stage === 'end' ? 40 : 60; S.scene.fog.far = stage === 'end' ? 220 : 600; if (S.flash > 0) S.flash -= 1 / 60;
+    S.stars.visible = stage === 'end'; S.snow.visible = stage !== 'end' && stage !== 'black'; S.hemi.color.set(stage === 'end' ? '#d1b3ff' : '#ffffff'); S.hemi.intensity = stage === 'end' ? 0.9 : 1.1;
+    if (sc && sc.cam && S.phase === 'talk') { const c = sc.cam(S.t); let jx = 0, jy = 0; if (sc.shake) { jx = (Math.random() - 0.5) * 0.12; jy = (Math.random() - 0.5) * 0.12; } cam.position.set(c.pos[0] + jx, c.pos[1] + jy, c.pos[2]); cam.lookAt(c.look[0], c.look[1], c.look[2]); }
+    if (S.snow.visible) { const p = S.snow.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i) + 0.08; if (x > K3SN_M.x + 20) x -= 40; p.setX(i, x); p.setY(i, p.getY(i) - 0.02 < K3SN_M.y - 2 ? K3SN_M.y + 14 : p.getY(i) - 0.02); } p.needsUpdate = true; }
+    if (S.phase === 'black' || S.phase === 'final') return;
+    G.R.clear(); G.R.render(S.scene, cam);
+  };
+}
+
+// ===== ÇİZİM: sinema şeritleri, yazı kutusu, yüzler, kararma, YERALTI 3 =====
+function k3snFace(who, x, y, r) {
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#263238'; ctx.fill(); ctx.clip();
+  if (who === 'cmd') { ctx.fillStyle = '#546e7a'; ctx.beginPath(); ctx.arc(x, y + 4, r * 0.75, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.fillRect(x - r * 0.5, y, r, r * 0.16); ctx.fillStyle = '#c62828'; ctx.fillRect(x - r * 0.1, y - r * 0.95, r * 0.2, r * 0.6); ctx.fillStyle = '#ffca28'; ctx.fillRect(x - r * 0.75, y + r * 0.3, r * 1.5, r * 0.08); } // miğfer: yüz görünmez
+  else { const helm = who === 'hasan' ? '#eceff1' : who === 'kerem' ? '#fdd835' : (typeof K3C_HELMS !== 'undefined' && game.k3 && game.k3.look ? K3C_HELMS[game.k3.look.helm] : '#fdd835');
+    ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(x, y + 6, r * 0.62, 0, 7); ctx.fill();
+    ctx.save(); if (who === 'kerem') { ctx.translate(x, y); ctx.rotate(0.3); ctx.translate(-x, -y); } ctx.fillStyle = helm; ctx.beginPath(); ctx.arc(x, y - 4, r * 0.66, Math.PI, 0); ctx.fill(); ctx.fillRect(x - r * 0.75, y - 6, r * 1.5, 6); ctx.restore();
+    ctx.fillStyle = '#3e2723'; ctx.beginPath(); ctx.arc(x - r * 0.22, y + 6, 3, 0, 7); ctx.arc(x + r * 0.22, y + 6, 3, 0, 7); ctx.fill();
+    if (who === 'hasan') { ctx.fillStyle = '#fafafa'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.55, r * 0.5, r * 0.32, 0, 0, Math.PI); ctx.fill(); }
+    else { ctx.strokeStyle = '#6d4c41'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y + r * 0.3, r * 0.22, 0.2, Math.PI - 0.2); ctx.stroke(); } }
+  ctx.restore();
+  if (who === 'hasan') { ctx.fillStyle = 'rgba(255,255,255,0.18)'; for (let k = 0; k < 6; k++) ctx.fillRect(x - r, y - r + Math.random() * r * 2, r * 2, 1.5); } // telsiz cızırtısı
+}
+function k3snDraw() {
+  const S = K3SN, W = VIEW_W, H = VIEW_H, bar = 54, now = performance.now() / 1000;
+  if (S.phase === 'final') { k3snFinalDraw(); return; }
+  if (S.phase === 'black') { // 2 sn sessizlik, sonra yazılar yavaşça belirir
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const lines = ['Kazmacı Kerem esir düştü...', `${typeof trNin === 'function' ? trNin(k3snName()) : k3snName() + '\'in'} başına ne geldi?`, 'Savaş daha yeni başlıyor...'];
+    lines.forEach((l, k) => { const a = Math.max(0, Math.min(1, (S.t - 2 - k * 2.4) / 1.2)); text(l, W / 2, 170 + k * 46, 'italic 26px Georgia, serif', `rgba(236,239,241,${a})`, 'center'); });
+    const ta = Math.max(0, Math.min(1, (S.t - 9.5) / 1.5)); if (ta > 0) { ctx.save(); ctx.globalAlpha = ta; ctx.shadowColor = '#ff6d00'; ctx.shadowBlur = 25; text('YERALTI 3 — YAKINDA ⛏️⚔️', W / 2, 380, 'bold 52px system-ui, sans-serif', '#ffb300', 'center'); ctx.restore(); }
+    if (S.t > 11.5) text('Boşluk / tıkla', W / 2, H - 30, '13px system-ui, sans-serif', `rgba(255,255,255,${0.5 + Math.sin(now * 4) * 0.3})`, 'center');
+    return;
+  }
+  const sc = K3SN_SCENES[S.i]; if (!sc) return;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar); // sinema şeritleri
+  const full = k3snText(sc.txt), font = 'bold 21px system-ui, sans-serif', bx = 30, bw = W - 60, bh = 128, by = H - bar - bh - 10, tx = sc.who ? bx + 118 : bx + 24, lines = wrapText(full, font, bw - (tx - bx) - 24);
+  ctx.fillStyle = 'rgba(10,8,14,0.88)'; roundRect(bx, by, bw, bh, 16); ctx.fill(); ctx.strokeStyle = sc.who === 'cmd' ? '#ef5350' : sc.who === 'kerem' ? '#64b5f6' : sc.who === 'me' ? '#81c784' : '#ffb74d'; ctx.lineWidth = 3; ctx.stroke();
+  if (sc.who) { k3snFace(sc.who, bx + 58, by + bh / 2, 42); text(k3snText(sc.name), tx, by + 28, 'bold 16px system-ui, sans-serif', ctx.strokeStyle); }
+  let left = Math.floor(S.chars); lines.forEach((ln, k) => { const part = ln.slice(0, Math.max(0, left)); left -= ln.length + 1; if (part) text(part, tx, by + (sc.who ? 58 : 44) + k * 27, sc.who ? font : 'italic 20px Georgia, serif', '#ffffff'); });
+  const done = S.chars >= full.length; text(done ? '▶ Boşluk / tıkla' : 'Boşluk: yazıyı tamamla', bx + bw - 16, by + bh - 12, '12px system-ui, sans-serif', done ? `rgba(255,224,130,${0.6 + Math.sin(now * 5) * 0.4})` : 'rgba(255,255,255,0.45)', 'right');
+  if (sc.stage === 'fall') { const a = Math.min(0.5, S.t * 0.08); ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(0, bar, W, H - bar * 2); } // bulutların içine
+  if (S.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, S.fade)})`; ctx.fillRect(0, 0, W, H); }
+}
+function k3snFinalDraw() {
+  const W = VIEW_W, H = VIEW_H, S = K3SN; ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.35; text('YERALTI 3 — YAKINDA ⛏️⚔️', W / 2, 120, 'bold 40px system-ui, sans-serif', '#ffb300', 'center'); ctx.restore();
+  if (!S.confirm) {
+    uiButton(W / 2 - 160, 200, 320, 64, '▶ DEVAM ET', k3snContinue, { bg: '#2e7d32', font: 'bold 22px system-ui, sans-serif' });
+    text('Yeraltı 2 dünyasında, madenin girişinde kaldığın yerden devam edersin.', W / 2, 290, '14px system-ui, sans-serif', '#b0bec5', 'center');
+    uiButton(W / 2 - 160, 320, 320, 56, '🆕 YENİ OYUN', () => { S.confirm = true; }, { bg: '#1565c0', font: 'bold 20px system-ui, sans-serif' });
+  } else {
+    ctx.fillStyle = '#1b2631'; roundRect(W / 2 - 230, 180, 460, 200, 16); ctx.fill(); ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; ctx.stroke();
+    text('Emin misin? Yeni bir dünya başlar.', W / 2, 228, 'bold 22px system-ui, sans-serif', '#ffe082', 'center');
+    text('Eski kaydın silinmeden önce yedeklenir.', W / 2, 258, '14px system-ui, sans-serif', '#cfd8dc', 'center');
+    uiButton(W / 2 - 210, 290, 200, 54, '✔ EVET, YENİ OYUN', k3snNewGame, { bg: '#c62828', font: 'bold 16px system-ui, sans-serif' });
+    uiButton(W / 2 + 10, 290, 200, 54, '✕ VAZGEÇ', () => { S.confirm = false; }, { bg: '#455a64', font: 'bold 16px system-ui, sans-serif' });
+  }
+}
+
+// ===== BAĞLANTILAR: END Bekçisi yenilince başlar · menüde "🎬 SONU İZLE" · rozet =====
+if (typeof K3S_BADGES !== 'undefined' && !K3S_BADGES.some(b => b[0] === 'endsonu')) K3S_BADGES.push(['endsonu', '🏆 End\'in Sonu', 'oyunun sonunu gör']);
+K3H.hud.push(() => {
+  if (K3SN.on || !k3snSeen() || (typeof hudOpen !== 'undefined' && hudOpen)) return;
+  const by = 50 + 36 * (K3_TOP - K3.P.y > 2 ? 5 : 4); uiButton(VIEW_W - 130, by, 120, 30, '🎬 SONU İZLE', () => k3snStart(false), { bg: 'rgba(0,0,0,0.6)', border: '#ce93d8', font: 'bold 12px system-ui, sans-serif' });
+});
+</script>
+
 
 
 <!-- eşyalar, araçlar, göl, yaratıklar --><!-- YERALTI 2: birinci şahıs 3B maden -->
