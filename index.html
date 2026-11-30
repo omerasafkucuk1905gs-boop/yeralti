@@ -22910,7 +22910,7 @@ function glRender() {
 }
 
 // ===================== KOD GÖRÜNTÜLEYİCİ (markette 5678990): oyunun bütün kodu, kopyala / yenile =====================
-// Her açılışta oyun.js'in EN YENİ hâli yüklenir (güncelleme gelince kendiliğinden yenilenir); açıkken dakikada bir kontrol edilir.
+// Her açılışta oyunun (index.html) EN YENİ hâli yüklenir (güncelleme gelince kendiliğinden yenilenir); açıkken dakikada bir kontrol edilir.
 let codeView = null;
 function codeViewBox() {
   let ta = document.getElementById('kodGoster');
@@ -22925,9 +22925,11 @@ function codeViewBox() {
 function loadCodeView() {
   codeView = codeView || {}; codeView.status = '⏳ En yeni kod yükleniyor...';
   const done = t => { const changed = codeView.text && codeView.text !== t; codeView.text = t; codeView.at = new Date(); codeView.status = changed ? '🆕 Güncelleme geldi, kod yenilendi!' : '✅ En yeni kod yüklendi'; const ta = codeViewBox(); if (ta.value !== t) ta.value = t; };
-  const xhr = () => { try { const x = new XMLHttpRequest(); x.open('GET', 'oyun.js?v=' + Date.now(), true); x.onload = () => (x.responseText ? done(x.responseText) : fail()); x.onerror = fail; x.send(); } catch (e) { fail(); } };
-  const fail = () => { codeView.status = '❌ Kod yüklenemedi (oyunu siteden ya da bir sunucudan açınca çalışır).'; };
-  if (window.fetch) fetch('oyun.js?v=' + Date.now(), { cache: 'no-store' }).then(r => (r.ok ? r.text() : Promise.reject())).then(done).catch(xhr); else xhr();
+  // bütün kod tek dosyada (index.html): her <script data-dosya> bloğu; 3B kütüphanesi ve doku verisi çok büyük olduğu için yazılmaz
+  const pick = html => { const d = new DOMParser().parseFromString(html, 'text/html'), list = [...d.querySelectorAll('script[data-dosya]')]; if (!list.length) return ''; return list.map(s => { const f = s.getAttribute('data-dosya'); return /three\.min|dokular/.test(f) ? `// ===================== ${f} (çok büyük: burada gösterilmiyor) =====================` : s.textContent.trim(); }).join('\n\n'); };
+  const fromPage = () => { const t = pick(document.documentElement.outerHTML); if (t) done(t); else fail(); }; // sitede değilse: oyunun içindeki kod
+  const fail = () => { codeView.status = '❌ Kod yüklenemedi.'; };
+  if (window.fetch) fetch('index.html?v=' + Date.now(), { cache: 'no-store' }).then(r => (r.ok ? r.text() : Promise.reject())).then(h => { const t = pick(h); if (t) done(t); else fromPage(); }).catch(fromPage); else fromPage();
 }
 function openCodeView() { overlay = 'codeview'; loadCodeView(); showMsg('💻 Kod 5678990: oyunun bütün kodu açıldı.'); }
 function closeCodeView() { const ta = document.getElementById('kodGoster'); if (ta) ta.style.display = 'none'; overlay = null; }
@@ -22941,7 +22943,7 @@ function drawCodeView() {
   dimScreen();
   const w = 900, h = 500, x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2;
   ctx.fillStyle = '#0b1622'; roundRect(x, y, w, h, 14); ctx.fill(); ctx.strokeStyle = '#4fc3f7'; ctx.lineWidth = 3; ctx.stroke();
-  text('💻 OYUNUN KODU (oyun.js)', x + 20, y + 34, 'bold 20px system-ui, sans-serif', '#4fc3f7');
+  text('💻 OYUNUN KODU (index.html)', x + 20, y + 34, 'bold 20px system-ui, sans-serif', '#4fc3f7');
   closeButton(x + w - 44, y + 12, closeCodeView);
   const C = codeView || {};
   text(C.status || '', x + 20, y + 58, '12px system-ui, sans-serif', '#b3e5fc');
