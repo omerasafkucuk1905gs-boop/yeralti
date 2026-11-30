@@ -28348,7 +28348,11 @@ function redeemCode() {
     return;
   }
   if (code === GS_CODE) { gsWeeksCode(); return; } // 333: lig 10 hafta ilerler, Galatasaray 30 puan
-  if (code === ENDING_CODE) { startEnding(); return; }                   // 1923: finali izle
+  if (code === ENDING_CODE) { // 1923: finali izle — 3B dünyadaysan dağ sahneli bitiş sinematiğiyle başlar
+    overlay = null;
+    if (typeof k3snStart === 'function' && typeof k3Active === 'function' && k3Active()) k3snStart(true); else startEnding();
+    return;
+  }
   if (code === '2121') { toggleHolidayCode(); return; }                  // bayramları dene: 23 Nisan → Ramazan → Nevruz
   if (code === '1938') { toggleAnmaCode(); return; }                     // 10 Kasım anma anını dene
   if (code === '7777') { if (dim !== 'over') { showMsg('Doğal olaylar Dünya\'da olur.'); return; } startNature(); return; } // hemen bir doğal olay
