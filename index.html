@@ -38378,6 +38378,105 @@ K3H.hud.push(() => {
   if (typeof hudOpen !== 'undefined' && !hudOpen) { const by = 50 + 36 * (K3_TOP - K3.P.y > 2 ? 4 : 3); uiButton(VIEW_W - 130, by, 120, 30, '📖 HİKÂYE', () => k3hStart(), { bg: 'rgba(0,0,0,0.6)', border: '#ffb74d', font: 'bold 12px system-ui, sans-serif' }); }
 });
 </script>
+<script data-dosya="kazi3d-yapayzeka.js">
+// ===================== kazi3d-yapayzeka.js =====================
+// =====================================================================================
+// YERALTI 2 — TELEFONDA "🤖 YAPAY ZEKÂ" UYGULAMASI
+// Sadece oyunla ilgili sorulara cevap verir (internete bağlanmaz, her şey oyunun kendi bilgisinden).
+// Cevaplar o anki oyuna göre: "elmas nerede?" → en yakın elmasın uzaklığı ve yönü, "kazma nasıl hızlanır?" → kazman,
+// aşınması, yükseltmeler... Oyun dışı sorulara: "Ben sadece YERALTI 2 hakkında cevap verebilirim."
+// =====================================================================================
+const K3AI = { busy: 0 };
+if (typeof PHONE_APPS !== 'undefined' && !PHONE_APPS.some(a => a.id === 'ai')) PHONE_APPS.push({ id: 'ai', icon: '🤖', name: 'Yapay Zekâ', color: '#5e35b1' });
+function k3aiFold(s) { return String(s).toLocaleLowerCase('tr').replace(/[çğıöşüâî]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i' }[c])).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function k3aiOn3D() { return typeof K3 !== 'undefined' && K3.V && K3.P && game.k3; }
+function k3aiDir(dx, dy, dz) { // yön tarifi (kuzey: -z, doğu: +x)
+  const h = Math.hypot(dx, dz), parts = [];
+  if (h >= 1.5) { const a = Math.atan2(dx, -dz) * 180 / Math.PI, names = ['kuzeyde', 'kuzeydoğuda', 'doğuda', 'güneydoğuda', 'güneyde', 'güneybatıda', 'batıda', 'kuzeybatıda']; parts.push(`${Math.round(h)} m ${names[Math.round(((a + 360) % 360) / 45) % 8]}`); }
+  if (Math.abs(dy) >= 2) parts.push(dy < 0 ? `${Math.round(-dy)} m aşağıda` : `${Math.round(dy)} m yukarıda`);
+  return parts.length ? parts.join(', ') : 'hemen yanında';
+}
+function k3aiFindBlock(types, maxR) { // en yakın blok (oyuncunun çevresinde)
+  const P = K3.P, x0 = Math.floor(P.x), y0 = Math.floor(P.y + 1), z0 = Math.floor(P.z); let best = null;
+  for (let y = Math.max(1, y0 - maxR); y <= Math.min(K3_SY - 2, y0 + maxR); y++) for (let z = Math.max(1, z0 - maxR); z <= Math.min(K3_SZ - 2, z0 + maxR); z++) for (let x = Math.max(1, x0 - maxR); x <= Math.min(K3_SX - 2, x0 + maxR); x++) {
+    if (!types.has(K3.V[k3Idx(x, y, z)])) continue; const d = (x - P.x) ** 2 + (y - P.y) ** 2 + (z - P.z) ** 2; if (!best || d < best.d) best = { x, y, z, d };
+  }
+  return best;
+}
+function k3aiOre(name) { // cevher sorusu: derinlik bilgisi + en yakını
+  const ents = Object.entries(K3_INFO).filter(([, I]) => I.gem || I.ad === 'Obsidyen' || I.ad === 'Kömür'), hit = ents.find(([, I]) => k3aiFold(I.ad) === name);
+  if (!hit) return null; const [t, I] = hit, tt = +t;
+  const depthInfo = { Demir: '4 m', Zümrüt: '10 m', Altın: '16 m', Lapis: '28 m', Ametist: '34 m', Kızıltaş: '42 m', Elmas: '50 m', Obsidyen: '60 m', Mermer: '6–30 m', Lületaşı: '14–36 m', Krom: '18–50 m', Bor: '24–56 m', 'Oltu Taşı': '34–62 m', 'Meteor Taşı': '60–74 m', Geod: '30–65 m', Kehribar: '6–28 m (toprakta)', Kömür: '6–36 m' }[I.ad];
+  let s = `${I.ad} ${depthInfo ? depthInfo + ' derinlikten itibaren' : 'derinlerde'} çıkar.`;
+  if (k3aiOn3D()) { const b = k3aiFindBlock(new Set([tt]), 28), P = K3.P; s += b ? ` 📍 Sana en yakın ${I.ad}: ${k3aiDir(b.x + 0.5 - P.x, b.y - P.y, b.z + 0.5 - P.z)}.` : ` Yakınında (28 m) ${I.ad} görmüyorum: daha derine in ya da başka yöne kaz.`; }
+  s += ' İpucu: 📡 Cevher dedektörü (B → Aletler) yaklaşınca hızlı bip yapar, 🐕 maden köpeği de cevher kokusu alır.';
+  return s;
+}
+function k3aiPlace(q) { // yer sorusu
+  if (typeof K3E2 === 'undefined') return null; const p = K3E2.places.find(pl => { const f = k3aiFold(pl.name); return f.split(' ').filter(w => w.length > 3 && !['yeralti', 'magarasi', 'salonu'].includes(w)).some(w => q.includes(w)); });
+  if (!p) return null; const found = (game.k3.found || []).includes(p.name), P = K3.P;
+  if (p.secret && !found) return `🗝 ${p.name} gizli bir yer! Sana sadece ipucu verebilirim: garip renkli bir duvarın arkasına bak, eski madendeki notları oku.`;
+  return `${p.icon} ${p.name}: ${k3aiDir(p.dest.x - P.x, p.dest.y - P.y, p.dest.z - P.z)}.${found ? ' Zaten keşfettin: M → YER ARA ile mavi ok seni götürür.' : ' Henüz keşfetmedin, kazarak git!'}`;
+}
+const K3AI_FAQ = [
+  [['kazma', 'yuzde', 'hiz', 'hizli', 'guclendir', 'yavas', 'asin', 'tamir', 'daha iyi kazma', 'kazi hizi'], () => { const d = typeof k3pDur === 'function' ? Math.round(k3pDur()) : 100, T = (typeof k3pT === 'function' ? k3pT() : {}), pk = typeof curPick === 'function' ? curPick().name : 'kazma', nx = typeof PICKAXES !== 'undefined' ? PICKAXES[(game.pick || 0) + 1] : null, sk = ((game.k3 && game.k3.sk) || {}).kaz || 0;
+    return `⛏ Kazman: ${pk}, dayanıklılık %${d}. Yüzdeyi ve hızı artırmak için: 1) ${d < 100 ? 'Önce TAMİR et: B → 🧰 Aletler → Kazmayı tamir et (atölye tezgâhının yanında ya da yüzeyde, 15 TL). ' : ''}${nx ? `Marketteki Kazmacıdan daha iyi kazma al (sıradaki: ${nx.name}${nx.price ? `, ${nx.price.toLocaleString('tr-TR')} TL` : ''}). ` : ''}2) ⭐ Usta kazma yükseltmesi (B → Aletler): ${T.usta || 0}/3 — hız, şans ve dayanıklılık. 3) 🔩 Matkap: 2,5 kat hızlı. 4) 🥄 Kürek: toprak ve çakıl 2 kat hızlı. 5) 🌳 Beceri ağacı → Kazma (M → KİTAP → Karakter): şu an ${sk}/3. 6) N ile kazı modunu "Tek blok" yap: en hızlısı o.`; }],
+  [['para', 'zengin', 'kazan', 'sat', 'tl', 'borsa'], () => `💰 Para kazanmanın yolları: cevherleri G ile sat (günün cevheri 2 kat fiyat: M → KİTAP → Borsa), kuyumcuda yüzük/kolye yap, rafineride demiri çeliğe çevir, sandık aç, muhtarın ve görev panosunun görevlerini yap, köy pazarında süt/bal/meyve sat, güneş paneli ve su değirmeni kur. Şu an ${game.money.toLocaleString('tr-TR')} TL paran var.`],
+  [['end', 'bekci', 'oyunu bitir', 'oyun nasil biter', 'final'], () => { const E = game.k3 && game.k3.end || {}, need = typeof K3_END_MONEY !== 'undefined' ? K3_END_MONEY : 400000; return E.won ? '🌀 END Bekçisi\'ni zaten yendin, oyunu bitirdin! Kazmaya devam edebilirsin.' : `🌀 END oyunun sonu! ${need.toLocaleString('tr-TR')} TL biriktirince Madenci Hasan seni çağırır, en dipteki END kapısına kazarak inersin ve END Bekçisi'ni yenersin. Şu an ${game.money.toLocaleString('tr-TR')} TL'n var${game.money < need ? ` (${(need - game.money).toLocaleString('tr-TR')} TL kaldı)` : ''}. İpucu: Bekçi daldığında vur, mor toplardan kaç; yay ve lazer uzaktan vurur.`; }],
+  [['sandik', 'hazine'], () => { if (!k3aiOn3D()) return '🎁 Sandıklar madendeki mağaraların tabanında. Madene in, sana yolunu söyleyeyim!'; const P = K3.P, left = K3.chests.filter(c => !c.open && c.kind !== 'efsane' && c.kind !== 'hazine'); let b = null; for (const c of left) { const d = Math.hypot(c.x - P.x, c.y - P.y, c.z - P.z); if (!b || d < b.d) b = { c, d }; } return b ? `🎁 Açılmamış ${left.length} sandık var. En yakını ${k3aiDir(b.c.x + 0.5 - P.x, b.c.y - P.y, b.c.z + 0.5 - P.z)} (${b.c.kind || 'tahta'} sandık). Derindekiler daha değerli: en derin 3 tanesi altın sandık! Sandıklardan hazine haritası parçası da çıkar.` : '🎁 Bütün sandıkları açtın, harikasın! En dipteki Efsane Salon\'u buldun mu?'; }],
+  [['fener', 'pil', 'karanlik', 'lamba', 'isik'], () => `🔦 Fener pilin %${Math.round((game.k3 && game.k3.bat) || 100)}. Yüzeyde, kamp ateşinin, sobanın ya da 🔋 şarj istasyonunun (B → Işık) yanında dolar. L ile duvara lamba asarsın; lamba direkleri tünelleri kalıcı aydınlatır.`],
+  [['acikt', 'aclik', 'acim', 'yemek', 'ekmek', 'tokluk', 'su ic', 'susa'], () => '🍞 Acıkınca: yiyecek eşyasını kullan, meyve ağacından meyve topla ya da M → KİTAP → Karakter → Ekmek ye. Ekmek: mutfak tezgâhı (3 buğday), değirmen (2 buğday) ya da köy pazarı. 💧 Susayınca lavabo, çeşme, kuyu ya da suya bakıp E.'],
+  [['oksijen', 'bogul', 'su alti', 'dal'], () => '🫧 Su altında oksijenin azalır (solda yazar). Bitmeden Boşluk ile yukarı yüz! Oksijen tüpü varsa O ile kullanırsın.'],
+  [['zombi', 'yaratik', 'canavar', 'dusman'], () => '🧟 Zombilere kazma, balta, yay (sol tık) ya da lazerle vurursun (F). Kamp ateşine yaklaşamazlar. Kalkan elindeyken daha az can götürürler.'],
+  [['can dol', 'canim', 'can nasil', 'saglik', 'iyiles', 'kalp'], () => '❤ Can yüzeyde hızlı dolar; kamp ateşi ve sobanın yanında da dolar. H ile can iksiri içersin, lavabodan su içmek +5 can verir.'],
+  [['hayvan', 'kopek', 'kedi', 'evcil', 'esek', 'kostebek', 'kanarya'], () => '🐾 B → 🐾 Hayvan ve köy sekmesinden köpek, kedi, köstebek ya da eşek sahiplenirsin. Köpek cevher kokusu alır, köstebek kazar, eşek yükü satar. Shift+E: sev · Ctrl+E: isim · U: çağır / beklet. Mama kabı ve veteriner onları mutlu eder.'],
+  [['us kur', 'ussu', 'ussum', 'us seviye', 'yapi', 'ev ', 'kapi', 'mobilya', 'insa', 'b menu'], () => `🏠 B ile yapı menüsünü açarsın: kapı, cam, masa, soba, atölye, asansör... Üs seviyen ${typeof k3bLevel === 'function' ? k3bLevel() : 1}/5; çok yapı kurdukça yeni şeyler açılır. Shift+E: sök (yarı parası geri), Ctrl+E: döndür.`],
+  [['gorev', 'ne yapmali', 'ne yapayim', 'sikildim', 'hikaye', 'bolum'], () => { const Q = game.k3 && game.k3.q, ch = Q && typeof K3Q_CH !== 'undefined' ? K3Q_CH[Q.ch] : null; return `📖 ${ch ? `Şu anki bölümün: ${ch[0]} — ${ch[1]}.` : 'Hikâyeyi bitirdin!'} Köydeki 📜 görev panosu ve 🎪 etkinlik panosunda yeni işler var. Hikâyeyi tekrar izlemek için sağdaki 📖 HİKÂYE düğmesi.`; }],
+  [['bulmaca', 'sifre', 'oda'], () => '🧩 Bulmaca Mağarası 10 odadan oluşur, eski madenin batısındaki yoldan merdivenle inilir. Her odayı çözünce kapı açılır. İpucu: duvarlardaki yazıları ve tavanı iyi incele!'],
+  [['sehir', 'karatas', 'araba', 'otoyol', 'banka', 'liman'], () => '🏙 Sağdaki ŞEHRE GİT düğmesiyle Karataş şehrine gidersin: banka, butik, liman, lunapark, stadyumlar... Kazdığın parayla ev, araba, yat alabilirsin. Otoyoldan Türkiye\'nin 26 şehrine gidilir.'],
+  [['harita', 'kayboldum', 'neredeyim', 'yol'], () => `🗺 M ile haritayı açarsın; YER ARA ile seçtiğin yere mavi ok götürür. ${k3aiOn3D() ? `Şu an ${Math.max(0, Math.round(K3_TOP - K3.P.y))} m derindesin.` : ''} Yüzeye hemen çıkmak için ⬆ YÜZEYE ÇIK düğmesi.`],
+  [['tus', 'kontrol', 'nasil oynanir'], () => '⌨ WASD yürü, fare bak, sol tık kaz, sağ tık/E kullan, Boşluk zıpla, Ctrl çömel, 1-9 eşya, B yapı, N kazı modu, L lamba, M harita, G sat, F5 kamera. Tam liste: M → ❓ TUŞLAR.'],
+  [['seviye', 'xp', 'deneyim', 'beceri'], () => '⭐ XP; kazarak, zombi yenerek, keşfederek ve görev yaparak gelir. Madenci becerileri için M → KİTAP → Karakter → Beceri ağacı.'],
+  [['kod', 'hile'], () => '🔐 Kodlar gizli! Marketteki (K) kod kutusuna yazılır ama hangi kodların olduğunu söyleyemem. 😉'],
+  [['lav ', 'lavi', 'lavin', 'sicak'], () => '🔥 Lav çok sıcak, içine girme! Lav gölü en dipte. Kovayla su dökersen lav taşa ya da obsidyene döner.'],
+  [['tohum', 'ekin', 'bugday', 'tarla', 'saksi'], () => '🌾 Tohumu toprağa ya da saksıya ek (sağ tık / E). Sulama kanalının yanındaki ekinler daha hızlı büyür. Traktörle (B → Ulaşım) olgun ekinleri biçersin.'],
+  [['kristal', 'mantar', 'sarnic', 'selale', 'nehir', 'buz', 'kapadokya', 'yanki', 'ruzgar', 'yarik', 'gol', 'bahce', 'efsane'], q => k3aiOn3D() ? (k3aiPlace(q) || 'Bu yeri haritada bulamadım. M → YER ARA listesine bak.') : 'Madene dön, sana yolunu söyleyeyim!'],
+];
+function k3aiAnswer(raw) {
+  const q = k3aiFold(raw); if (!q) return 'Bir soru yaz, cevaplayayım! 🙂';
+  if (/^(merhaba|selam|sa|selamlar|naber|nasilsin|hey)( |$)/.test(q)) return `Merhaba ${typeof profile !== 'undefined' && profile.name ? profile.name : 'madenci'}! 🤖 Ben YERALTI 2'nin yapay zekâsıyım. Bana cevherler, kazma, para, sandıklar, END ve oyundaki her şey hakkında sorabilirsin.`;
+  // cevher adı geçiyor mu?
+  const ores = Object.values(K3_INFO || {}).filter(I => I.gem || I.ad === 'Obsidyen' || I.ad === 'Kömür').map(I => k3aiFold(I.ad)).sort((a, b) => b.length - a.length);
+  const ore = ores.find(n => new RegExp(`(^| )${n}(i|u|a|e|in|un|da|de|dan|den|lar|ler|yi|ya|nin)?( |$)`).test(q)); // tam kelime: "borsa" bor değildir
+  if (ore && !/kazma|tamir/.test(q)) return k3aiOre(ore);
+  let best = null;
+  for (const [words, fn] of K3AI_FAQ) { const sc = words.filter(w => (' ' + q + ' ').includes(' ' + w) || q.includes(w + ' ') || q === w).length; if (sc && (!best || sc > best.sc)) best = { sc, fn }; }
+  if (best) { try { return best.fn(q); } catch (e) { console.warn(e); return 'Şu an bunu hesaplayamadım, birazdan tekrar sor.'; } }
+  const place = k3aiOn3D() ? k3aiPlace(q) : null; if (place) return place;
+  return '🤖 Ben sadece YERALTI 2 hakkında cevap verebilirim. Mesela şunları sor: "Elmas nerede?", "Kazmamı nasıl hızlandırırım?", "En yakın sandık nerede?", "END nedir?", "Nasıl para kazanırım?"';
+}
+function k3aiAsk(q) { const P = ensurePhone(), L = P.ai || (P.ai = []); L.push({ me: true, t: q }); K3AI.busy = 0.7; K3AI.pending = q; beep(900, 0.04, 'sine', 0.03); }
+// telefondaki ekran
+if (typeof drawPhoneApp === 'function') {
+  const old = drawPhoneApp;
+  drawPhoneApp = function (P, sx, sy, sw, sh) {
+    if (phoneUI.app !== 'ai') return old(P, sx, sy, sw, sh);
+    ctx.fillStyle = '#5e35b1'; ctx.fillRect(sx, sy, sw, 40); text('🤖 Yapay Zekâ', sx + 12, sy + 26, 'bold 16px system-ui, sans-serif', '#fff'); text('sadece oyun soruları', sx + sw - 10, sy + 25, '10px system-ui, sans-serif', '#d1c4e9', 'right');
+    const L = P.ai || (P.ai = []);
+    if (K3AI.busy > 0) { K3AI.busy -= 1 / 60; if (K3AI.busy <= 0 && K3AI.pending) { L.push({ me: false, t: k3aiAnswer(K3AI.pending) }); K3AI.pending = null; if (L.length > 30) L.splice(0, L.length - 30); } }
+    const cx = sx + 8, cw = sw - 16, top = sy + 48, bottom = sy + sh - 118, f = '13px system-ui, sans-serif';
+    if (!L.length) { text('Merhaba! 🤖 Oyunla ilgili her şeyi sor:', cx + 4, top + 20, 'bold 13px system-ui, sans-serif', '#4527a0'); text('cevherler, kazma, para, sandıklar, END...', cx + 4, top + 40, f, '#616161'); }
+    // mesajlar: en yenisi altta
+    let y = bottom; const items = L.slice(-8).concat(K3AI.busy > 0 ? [{ me: false, t: '⏳ düşünüyorum' + '.'.repeat(1 + Math.floor(performance.now() / 300) % 3) }] : []);
+    for (let i = items.length - 1; i >= 0 && y > top; i--) { const m = items[i], lines = wrapText(m.t, f, cw - 40), h = lines.length * 17 + 12, bw = Math.min(cw - 20, Math.max(...lines.map(l => { ctx.font = f; return ctx.measureText(l).width; })) + 20), bx = m.me ? cx + cw - bw : cx; y -= h + 6; if (y < top) break; ctx.fillStyle = m.me ? '#d1c4e9' : '#ede7f6'; roundRect(bx, y, bw, h, 10); ctx.fill(); lines.forEach((l, k) => text(l, bx + 10, y + 20 + k * 17, f, m.me ? '#311b92' : '#212121')); }
+    // hazır sorular ve yazma düğmesi
+    const chips = ['💎 Elmas nerede?', '⛏ Kazma nasıl hızlanır?', '🎁 En yakın sandık?', '🌀 END nedir?', '💰 Nasıl para kazanırım?', '📖 Ne yapmalıyım?'];
+    chips.forEach((c, i) => uiButton(cx + (i % 2) * (cw / 2 + 2), sy + sh - 112 + Math.floor(i / 2) * 28, cw / 2 - 2, 24, c, () => k3aiAsk(c.replace(/^\S+\s/, '')), { bg: '#7e57c2', font: 'bold 11px system-ui, sans-serif' }));
+    uiButton(cx, sy + sh - 26, cw, 24, '✍ SORUNU YAZ', () => { const r = typeof canvas !== 'undefined' ? null : null; void r; askText('Sorunu yaz (örn: altın nerede?)', v => { if (v) k3aiAsk(v); }, VIEW_W / 2 - 150, VIEW_H / 2 + 120, 300); }, { bg: '#4527a0', font: 'bold 12px system-ui, sans-serif' });
+  };
+}
+</script>
+
 
 <!-- eşyalar, araçlar, göl, yaratıklar --><!-- YERALTI 2: birinci şahıs 3B maden -->
 </body>
