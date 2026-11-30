@@ -37502,7 +37502,7 @@ const K3Q_CH = [
   ['👑 Büyük final', 'En derindeki Efsane Salon\'a in, sandığı aç', () => K3.chests.some(c => c.kind === 'efsane' && c.open), () => ({ x: 19, y: 4, z: 20 })],
   ['🌀 END', '400.000 TL biriktir, END\'i bul ve oyunu bitir', S => !!(S.end && S.end.won), () => null],
 ];
-function k3qChapter() { const S = game.k3, Q = k3qS(); while (Q.ch < K3Q_CH.length && K3Q_CH[Q.ch][2](S)) { Q.ch++; if (Q.ch < K3Q_CH.length) { setTimeout(() => showMsg(`📖 Bölüm ${Q.ch + 1}: ${K3Q_CH[Q.ch][0]} — ${K3Q_CH[Q.ch][1]}`), 1500); earn(50); try { gainXp(30); } catch (e) { /* XP yok */ } } else if (!(game.k3.end && game.k3.end.won)) setTimeout(() => { showMsg('👑 YERALTI 2 HİKÂYESİNİ BİTİRDİN! Sen artık efsane bir madencisin. Teşekkürler! 🎉'); k3qFireworks(K3.P.x, K3.P.y + 12, K3.P.z, 8); }, 1200); } return Q.ch; }
+function k3qChapter() { const S = game.k3, Q = k3qS(); if (S.end && S.end.won) { Q.ch = K3Q_CH.length; return Q.ch; } /* END yenildiyse bütün hikâye bitti */ while (Q.ch < K3Q_CH.length && K3Q_CH[Q.ch][2](S)) { Q.ch++; if (Q.ch < K3Q_CH.length) { setTimeout(() => showMsg(`📖 Bölüm ${Q.ch + 1}: ${K3Q_CH[Q.ch][0]} — ${K3Q_CH[Q.ch][1]}`), 1500); earn(50); try { gainXp(30); } catch (e) { /* XP yok */ } } else if (!(game.k3.end && game.k3.end.won)) setTimeout(() => { showMsg('👑 YERALTI 2 HİKÂYESİNİ BİTİRDİN! Sen artık efsane bir madencisin. Teşekkürler! 🎉'); k3qFireworks(K3.P.x, K3.P.y + 12, K3.P.z, 8); }, 1200); } return Q.ch; }
 
 // ===== MENÜ: oyun eşyaları =====
 [
@@ -37693,6 +37693,7 @@ K3H.update.push(dt => {
   if (!Q.muhtar && Math.hypot(P.x - 75.5, P.z - 11.7) < 4 && K3_TOP - P.y < 2) Q.muhtar = true;
   K3Q.chT = (K3Q.chT || 0) - dt; if (K3Q.chT <= 0) { K3Q.chT = 1; k3qChapter(); for (const q of K3Q_QUESTS) if (q.time && Q.acc[q.id] && (Date.now() - Q.acc[q.id].t0) / 1000 > q.time && Q.acc[q.id].n < q.n) { delete Q.acc[q.id]; showMsg(`⏱ Süre doldu: ${q.ad}. Panodan tekrar alabilirsin.`); } }
   if (k3qFest() && K3_TOP - P.y < 2) L.push(['🎉 Maden festivali: satışlar +%20', '#ffd54f']);
+  if (S.end && S.end.won) Q.ch = K3Q_CH.length; // END yenildiyse hikâye bitti
   const ch = Q.ch < K3Q_CH.length ? K3Q_CH[Q.ch] : null; if (ch) L.push([`📖 ${Q.ch + 1}/${K3Q_CH.length} ${ch[0]}: ${ch[1]}`, '#ffe0b2']);
   // 182) kayıp madenci (4. bölümde)
   if (Q.ch === 3 && !Q.miner && !K3Q.miner) K3Q.miner = { x: 79.5, y: K3_TOP - 33, z: 78.5, m: k3qNPC('#ef6c00', 79.5, K3_TOP - 33, 78.5, true) };
@@ -38314,8 +38315,17 @@ if (typeof k3xMobsTick === 'function') { const old = k3xMobsTick; k3xMobsTick = 
 if (typeof k3xKill === 'function') { const old = k3xKill; k3xKill = function (z) { if (z && z.boss) { if (!z.won) { z.won = true; k3hWin(); } return; } return old(z); }; }
 if (typeof k3Respawn === 'function') { const old = k3Respawn; k3Respawn = function (msg) { const E = game.k3 ? k3hEnd() : {}; if (E.phase === 'arena') { k3hLose(); return old('😵 END Bekçisi bu sefer kazandı ama sen yenilmedin! 1 saat (gerçek saat) serbestsin, sonra END seni yine çağıracak.'); } return old(msg); }; }
 function k3hLose() { const E = k3hEnd(); k3hBossClear(); E.phase = 'idle'; E.cool = Date.now() + 3600 * 1000; K3.dest = null; try { k3Save(); save(); } catch (e) { /* kayıt */ } }
+// oyunu bitirme kupası: bu cihazda kalıcı (yeni oyuna başlasan da silinmez)
+const K3H_TROPHY_KEY = 'yeralti2-kupa';
+function k3hTrophyGet() { try { return JSON.parse(localStorage.getItem(K3H_TROPHY_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function k3hTrophy(isNew) { // isNew: şimdi yenildi · değilse: eski bitmiş kayıt da sayılsın (bir kez)
+  const E = k3hEnd(); if (E.counted) return; E.counted = true;
+  const T = k3hTrophyGet(); T.n = (T.n || 0) + 1; T.last = new Date().toISOString().slice(0, 10); T.name = typeof profile !== 'undefined' && profile.name || T.name || '';
+  try { localStorage.setItem(K3H_TROPHY_KEY, JSON.stringify(T)); } catch (e) { /* kayıt yok */ }
+  if (!isNew) try { save(); } catch (e) { /* kayıt */ }
+}
 function k3hWin() {
-  const E = k3hEnd(), B = K3H2.boss; E.won = true; E.phase = 'won';
+  const E = k3hEnd(), B = K3H2.boss; E.won = true; E.phase = 'won'; k3hTrophy(true);
   if (B) for (let k = 0; k < 60; k++) K3.parts.push({ x: B.x, y: B.y + 1, z: B.z, vx: (Math.random() - 0.5) * 8, vy: Math.random() * 8, vz: (Math.random() - 0.5) * 8, t: 1.6, col: ['#e040fb', '#b388ff', '#ffffff', '#ffd54f'][k % 4] });
   showMsg('🏆 END BEKÇİSİ YENİLDİ! Yaptın!'); happySound(); try { gainXp(500); } catch (e) { /* XP yok */ }
   setTimeout(() => {
@@ -38344,6 +38354,7 @@ function k3hEnding() { if (typeof startEnding === 'function') startEnding(); } /
 K3H.update.push(dt => {
   const P = K3.P, E = k3hEnd(), L = typeof K3P !== 'undefined' ? K3P.lines : null;
   if (!E.won && E.phase === 'idle' && game.money >= K3_END_MONEY && Date.now() >= (E.cool || 0) && !K3H2.on && state === 'playing' && !overlay) { k3hCall(); return; }
+  if (L) { if (E.won) { k3hTrophy(false); L.push(['🏆 OYUNU BİTİRDİN! END Bekçisi yenildi', '#ffd54f']); } else { const T = k3hTrophyGet(); if (T.n) L.push([`🏆 YERALTI 2'yi daha önce ${T.n} kez bitirdin`, '#ffe082']); } }
   if (E.phase === 'idle' && E.cool > Date.now() && L) L.push([`🌀 END ${Math.ceil((E.cool - Date.now()) / 60000)} dk sonra seni yine çağıracak`, '#ce93d8']);
   if (E.phase === 'hunt') {
     if (L) L.push(['🌀 KAZ VE END\'İ BUL! (mavi ok)', '#e1bee7']);
