@@ -19282,6 +19282,7 @@ function askText(placeholder, cb, x = 280, y = 160, w = 400) {
   document.body.appendChild(el);
   el.focus();
   textAsk = { el, cb };
+  setTimeout(() => { if (textAsk && textAsk.el === el) el.focus(); }, 60); // tıklama bitince odak kutuda kalsın
 }
 function submitTextAsk(value) {
   if (!textAsk) return;
@@ -33468,7 +33469,7 @@ function render() {
   buttons = [];
   if (state === 'setup') { drawSetup(); drawMessage(); return; } // ilk açılış: isim ve cihaz
   // yazı kutusu sadece harita, 3B şehir ve arkadaşlar penceresinde açık kalır
-  if (textAsk && overlay !== 'map' && overlay !== 'city3d' && overlay !== 'worldmap' && overlay !== 'museum' && overlay !== 'timeask' && overlay !== 'friends') closeTextAsk();
+  if (textAsk && !(textAsk.stay && textAsk.stay()) && overlay !== 'map' && overlay !== 'city3d' && overlay !== 'worldmap' && overlay !== 'museum' && overlay !== 'timeask' && overlay !== 'friends') closeTextAsk();
   if (state === 'playing' && overlay === 'phone' && phoneUI.back === 'city3d' && world) { drawCity3D(); drawPhone(); drawMessage(); return; } // 3B şehirde telefon: arkada şehir görünür
   if (state === 'playing' && overlay === 'city3d' && world && city.photo) { drawCity3D(); drawPhotoHud(); if (!city.photoShot) drawMessage(); return; } // fotoğraf modu: sadece kamera düğmeleri
   if (state === 'playing' && overlay === 'city3d' && world) { drawCity3D(); if (!city.mycar) drawToggDash(); drawMyCarDash(); drawCityLifeHud(); drawCitySnowHud(); drawSeaHud(); drawTaxiHud(); drawBeachHud(); drawMiniMap(); drawTiredFx(); drawHwySpeed(); drawMessage(); return; }
@@ -34181,6 +34182,11 @@ function k3Collide(x, y, z) {
 }
 function k3Move(dx, dz, dt, climb) {
   const P = K3.P;
+  if (game.noclip) { // seyirci modu: blokların içinden geç, Boşluk yukarı · Shift aşağı, yerçekimi yok
+    const up = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0);
+    P.x += dx * 1.6; P.z += dz * 1.6; P.vy = 0; P.y = Math.max(1, Math.min(K3_TOP + 80, P.y + up * 9 * dt)); P.ground = false;
+    return;
+  }
   for (const [ax, v] of [['x', dx], ['z', dz]]) {
     if (!v) continue;
     const nx = ax === 'x' ? P.x + v : P.x, nz = ax === 'z' ? P.z + v : P.z;
@@ -35801,6 +35807,7 @@ function k3bAsk(q, def, cb) { // oyunun kendi yazı kutusu (askText): Enter → 
   if (document.pointerLockElement) document.exitPointerLock();
   try {
     askText(q, v => cb(String(v || '').slice(0, 24)), 200, 230, 560);
+    if (typeof textAsk !== 'undefined' && textAsk) textAsk.stay = () => typeof K3 !== 'undefined' && K3.on;
     if (typeof textAsk !== 'undefined' && textAsk && textAsk.el && def) { textAsk.el.value = def; textAsk.el.select(); }
     showMsg(`⌨ ${q} (Enter: tamam · ESC: vazgeç)`);
   } catch (e) { console.warn(e); }
@@ -38021,6 +38028,7 @@ const K3C_ACTS = [['lamba', 'Lamba as', 'KeyL'], ['kazmod', 'Kazı modu', 'KeyN'
 addEventListener('keydown', e => {
   if (typeof K3 !== 'undefined' && K3.on && e.code === 'F5') e.preventDefault(); // F5: kamera (sayfa yenilenmesin)
   if (typeof K3 === 'undefined' || !K3.on || typeof game === 'undefined' || !game || !game.k3opt) return;
+  if (typeof textAsk !== 'undefined' && textAsk && e.target === textAsk.el) return; // yazı kutusuna yazarken tuşlar oyuna gitmesin
   if (K3C.wait) { e.stopImmediatePropagation(); e.preventDefault(); if (e.code !== 'Escape') { const km = game.k3opt.keys || (game.k3opt.keys = {}); for (const a in km) if (km[a] === e.code) delete km[a]; const def = K3C_ACTS.find(a => a[0] === K3C.wait)[2]; if (e.code === def) delete km[K3C.wait]; else km[K3C.wait] = e.code; showMsg(`⌨ ${K3C_ACTS.find(a => a[0] === K3C.wait)[1]}: ${e.code.replace('Key', '')}`); } K3C.wait = null; return; }
   if (overlay || (typeof K3B !== 'undefined' && K3B.menu && e.code !== 'Escape')) return;
   const km = game.k3opt.keys || {}; let act = Object.keys(km).find(a => km[a] === e.code);
@@ -38487,7 +38495,7 @@ if (typeof drawPhoneApp === 'function') {
     // hazır sorular ve yazma düğmesi
     const chips = ['💎 Elmas nerede?', '⛏ Kazma nasıl hızlanır?', '🎁 En yakın sandık?', '🌀 END nedir?', '💰 Nasıl para kazanırım?', '📖 Ne yapmalıyım?'];
     chips.forEach((c, i) => uiButton(cx + (i % 2) * (cw / 2 + 2), sy + sh - 112 + Math.floor(i / 2) * 28, cw / 2 - 2, 24, c, () => k3aiAsk(c.replace(/^\S+\s/, '')), { bg: '#7e57c2', font: 'bold 11px system-ui, sans-serif' }));
-    uiButton(cx, sy + sh - 26, cw, 24, '✍ SORUNU YAZ', () => { const r = typeof canvas !== 'undefined' ? null : null; void r; askText('Sorunu yaz (örn: altın nerede?)', v => { if (v) k3aiAsk(v); }, VIEW_W / 2 - 150, VIEW_H / 2 + 120, 300); }, { bg: '#4527a0', font: 'bold 12px system-ui, sans-serif' });
+    uiButton(cx, sy + sh - 26, cw, 24, '✍ SORUNU YAZ', () => { if (document.pointerLockElement) document.exitPointerLock(); askText('Sorunu yaz (örn: altın nerede?)', v => { if (v) k3aiAsk(v); }, VIEW_W / 2 - 150, VIEW_H / 2 + 120, 300); if (textAsk) textAsk.stay = () => overlay === 'phone'; }, { bg: '#4527a0', font: 'bold 12px system-ui, sans-serif' });
   };
 }
 </script>
@@ -38939,6 +38947,31 @@ K3H.render.push(G => {
     else if (An.k === 'slash') { const u = Math.min(1, An.t / 0.3), s = Math.sin(u * Math.PI); m.position.x -= s * 0.3; m.rotation.z += s * 1.4; m.rotation.x -= s * 0.4; if (u >= 1) K3SL.anim = null; } }
 });
 if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['silah', 'hancer', 'hukumdar', 'kristal set', 'lazer', 'tufek'], () => k3slOwned() ? '🦅 Kristal Hükümdar Seti sende! B → 🧰 Aletler\'den 💠 Lazer, ⚡ Tüfek ya da 🗡 Hançer seç, sol tık ya da F ile zombilere vur.' : '🦅 Kristal Hükümdar Seti yeraltında saklı: 52 m derindeki Kristal Salonu\'nda mor ışıklı bir vitrinin içinde. Yanına gidip E\'ye bas!']);
+
+// ===== SEYİRCİ MODU 3B madende de çalışsın (kod: 1234554) =====
+// k3Move seyirci modunda blokların içinden uçurur; burada hasar, oksijen ve açlık durur, kapatınca boşluğa çıkarır
+if (typeof k3Update === 'function') {
+  const old = k3Update;
+  k3Update = function (dt) {
+    if (!game || !game.noclip || !K3.on) return old(dt);
+    const hp = game.hp;
+    old(dt);
+    if (game.hp < hp) game.hp = hp; K3.hurt = 0;
+    if (typeof K3C !== 'undefined') K3C.o2 = 100; // su altında boğulma yok
+  };
+}
+if (typeof toggleNoclip === 'function') {
+  const old = toggleNoclip;
+  toggleNoclip = function () {
+    if (typeof K3 === 'undefined' || !K3.on || !K3.P) return old();
+    game.noclip = !game.noclip; const P = K3.P; P.vy = 0;
+    if (game.noclip && typeof K3X !== 'undefined' && K3X.mount && typeof k3xDismount === 'function') k3xDismount();
+    if (!game.noclip && k3Collide(P.x, P.y, P.z)) { let y = Math.floor(P.y); while (y < K3_TOP + 60 && k3Collide(P.x, y, P.z)) y++; P.y = y; } // bloğun içinde kapatırsan üstündeki boşluğa çık
+    showMsg(game.noclip ? '👻 SEYİRCİ MODU AÇIK: blokların içinden geç · Boşluk: yukarı · Shift: aşağı · kapatmak için kodu tekrar yaz' : 'Seyirci modu kapandı.');
+    beep(game.noclip ? 880 : 330, 0.2, 'sine', 0.06, game.noclip ? 300 : -100); save();
+  };
+}
+if (typeof K3H !== 'undefined') K3H.hud.push(() => { if (game && game.noclip && K3.on) text('👻 SEYİRCİ MODU', VIEW_W / 2, 64, 'bold 13px system-ui, sans-serif', '#80deea', 'center'); });
 </script>
 
 
