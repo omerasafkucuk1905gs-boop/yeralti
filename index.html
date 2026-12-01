@@ -38885,7 +38885,7 @@ if (typeof k3xUse === 'function') {
       game.k3t = Object.assign(game.k3t || {}, { hukumdar: 1 }); A.show.visible = false;
       for (let k = 0; k < 70; k++) K3.parts.push({ x: A.x, y: A.y + 1.6, z: A.z, vx: (Math.random() - 0.5) * 5, vy: Math.random() * 5, vz: (Math.random() - 0.5) * 5, t: 1.4, col: ['#b388ff', '#ffffff', '#e8b93c'][k % 3] });
       [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'sine', 0.04), i * 110)); happySound();
-      showMsg('🦅 KRİSTAL HÜKÜMDAR SETİ SENİN! 💠 Lazer, ⚡ Tüfek, 🗡 Hançer, 🧵 Ağ Halatı, 👢 Yapışkan Bot: 7\'li çubuktan seç (Alt+1..7).'); try { k3Save(); save(); } catch (e) { /* kayıt */ }
+      showMsg('🦅 KRİSTAL HÜKÜMDAR SETİ SENİN! 💠 Lazer, ⚡ Tüfek, 🗡 Hançer, 🧵 Ağ Halatı, 👢 Yapışkan Bot: alttaki çubuktan seç (1-7 tuşları).'); try { k3Save(); save(); } catch (e) { /* kayıt */ }
       return true;
     }
     return old(slot, ray, ob);
@@ -38952,7 +38952,7 @@ if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['silah', 'hancer', 'huku
 // Vitrinde setin yanında: 🧵 Ağ Halatı (bileğe takılan ağ atıcı) ve 👢 Yapışkan Bot.
 // Ağ halatı: sol tık / F ile ağ atarsın. Duvara / tavana atınca: bot giyiliyse oraya çekilip YAPIŞIRSIN (Boşluk: bırak),
 // bot giyili değilse tutunamazsın, aşağı düşersin. Zombiye ya da hayvana atarsan ağa yakalanır, 6 saniye yavaşlar.
-// 9'lu envanterin üstünde 7'li çubuk: 1 kazma · 2 balta · 3 hançer · 4 tüfek · 5 lazer · 6 ağ halatı · 7 bot (Alt+1..7 ya da tıkla)
+// 9'lu envanterin üstünde 7'li çubuk: 1 kazma · 2 balta · 3 hançer · 4 tüfek · 5 lazer · 6 ağ halatı · 7 bot (1-7 tuşları, tekerlek ya da tıkla; alttaki eski 9'lu envanter kalktı, eşyaları çubuğun arkasında)
 for (const [id, ad, ic, info, act, sub] of [
   ['aghalat', 'Ağ Halatı', '🧵', 'Sol tık / F: ağ at. Bot giyiliysen attığın yere yapışırsın (Boşluk: bırak). Yaratıklar ağa takılıp yavaşlar.', () => k3slEquip('aghalat'), () => !k3slOwned() ? '🔒 Kristal Salonu vitrininde' : K3B.tool === 'aghalat' ? '✋ elinde' : 'seç'],
   ['yapbot', 'Yapışkan Bot', '👢', 'Giyince ağ halatıyla attığın yere yapışırsın.', () => k3slBoot(), () => !k3slOwned() ? '🔒 Kristal Salonu vitrininde' : k3slBootOn() ? '👢 giyili' : 'giy'],
@@ -38985,29 +38985,50 @@ function k3slHot(id) {
   if (i < 0) { showMsg(id === 'axe' ? 'Baltan yok: marketten (K) balta al.' : 'Kazman yok.'); return; }
   hotbarSel = i; K3B.tool = null; K3B.sel = null; showMsg(id === 'axe' ? '⚒ Balta elinde.' : '⛏ Kazma elinde.');
 }
-addEventListener('keydown', e => { // Alt+1..7: 7'li çubuk
-  if (typeof K3 === 'undefined' || !K3.on || !e.altKey || overlay || state !== 'playing') return;
-  const n = /^Digit([1-7])$/.exec(e.code); if (!n) return;
-  e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) { const b = K3SL_BAR[+n[1] - 1]; if (b.lock && !k3slOwned()) k3slSet('hhancer'); else b.go(); }
+// TEK ÇUBUK: alttaki 9'lu envanter kalktı; onun eşyaları (merdiven, iksir, yemek, TNT...) 7'nin arkasına eklendi
+function k3slSlots() {
+  const ex = []; (typeof HOTBAR !== 'undefined' ? HOTBAR : []).forEach((h, i) => { if (h && h.id !== 'pick' && h.id !== 'axe') ex.push({ hot: h, ad: h.name, go: () => { hotbarSel = i; K3B.tool = null; K3B.sel = null; }, on: () => !K3B.tool && !K3B.sel && hotbarSel === i }); });
+  return K3SL_BAR.concat(ex);
+}
+function k3slPick(n) { const S = k3slSlots(), b = S[n]; if (!b) return; if (b.lock && !k3slOwned()) k3slSet('hhancer'); else b.go(); }
+function k3slBarOk() { return typeof K3 !== 'undefined' && K3.on && state === 'playing' && !overlay && !(typeof K3B !== 'undefined' && K3B.menu) && !(typeof textAsk !== 'undefined' && textAsk) && !(typeof K3SN !== 'undefined' && K3SN.on) && !(typeof K3H2 !== 'undefined' && K3H2.on); }
+addEventListener('keydown', e => { // 1..9, 0: çubuktaki ilk 10 kutu (Alt ile de olur)
+  if (!k3slBarOk() || e.ctrlKey) return;
+  const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code); if (!n) return;
+  e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) k3slPick(n[1] === '0' ? 9 : +n[1] - 1);
 }, true);
+addEventListener('wheel', e => { // fare tekerleği: çubukta gez
+  if (!k3slBarOk() || e.target !== canvas) return;
+  const S = k3slSlots(); let cur = S.findIndex(b => b.on()); if (cur < 0) cur = 0; const own = k3slOwned();
+  for (let k = 1; k <= S.length; k++) { const j = (cur + (e.deltaY > 0 ? k : -k) + S.length * 2) % S.length, b = S[j]; if (j === 6 || (b.lock && !own)) continue; e.stopImmediatePropagation(); e.preventDefault(); b.go(); return; } // botu tekerlekle giyip çıkarmasın
+}, { capture: true, passive: false });
+if (typeof drawHotbar === 'function') { const old = drawHotbar; drawHotbar = function (h) { if (typeof K3 !== 'undefined' && K3.on && state === 'playing') { syncHotbar(); return; } return old(h); }; } // 3B'de eski envanter çizilmez
+if (typeof k3slSet === 'function') { const old = k3slSet; k3slSet = function (id) { old(id); if (K3B.tool === id) { const i = HOTBAR.findIndex(h => h && h.id === 'pick'); if (i >= 0) hotbarSel = i; } }; } // silah elindeyken sağ tık yanlışlıkla TNT koymasın
 K3H.hud.push(() => {
-  if (overlay || K3B.menu || (typeof K3SN !== 'undefined' && K3SN.on) || (typeof K3H2 !== 'undefined' && K3H2.on)) return;
-  const ph = isPhone(), sz = ph ? 44 : 38, gap = 4, n = K3SL_BAR.length, w = n * (sz + gap) - gap, x0 = VIEW_W / 2 - w / 2;
-  const hs = ph ? 46 : Math.min(42, Math.floor((VIEW_W - 20 - 34 - 8) / Math.max(1, HOTBAR.length)) - 3), top = invBarOpen ? VIEW_H - 8 - hs : VIEW_H - 8 - 34;
-  const y = top - sz - 24, own = k3slOwned();
+  if (!k3slBarOk()) return;
+  const S = k3slSlots(), ph = isPhone(), n = S.length, gap = 4, sz = Math.min(ph ? 46 : 40, Math.floor((VIEW_W - 30) / n) - gap), w = n * (sz + gap) - gap, x0 = VIEW_W / 2 - w / 2;
+  const y = VIEW_H - 8 - sz, own = k3slOwned();
   ctx.fillStyle = 'rgba(20,10,40,0.55)'; roundRect(x0 - 5, y - 5, w + 10, sz + 10, 9); ctx.fill(); ctx.strokeStyle = '#8c7bff'; ctx.lineWidth = 1.5; ctx.stroke();
-  K3SL_BAR.forEach((b, i) => {
-    const x = x0 + i * (sz + gap), on = b.on(), lk = b.lock && !own;
+  ctx.strokeStyle = 'rgba(232,185,60,0.6)'; ctx.beginPath(); const sx = x0 + 7 * (sz + gap) - gap / 2; ctx.moveTo(sx, y + 3); ctx.lineTo(sx, y + sz - 3); ctx.stroke(); // 7'li setle eşyaların arası
+  let selName = '';
+  S.forEach((b, i) => {
+    const x = x0 + i * (sz + gap), on = b.on(), lk = b.lock && !own; if (on && i !== 6) selName = b.hot ? b.hot.name : b.ad;
     uiButton(x, y, sz, sz, '', () => { if (lk) k3slSet('hhancer'); else b.go(); }, { bg: on ? 'rgba(179,136,255,0.55)' : 'rgba(0,0,0,0.6)', border: on ? (i === 6 ? '#69f0ae' : '#e8b93c') : '#5e4b8b' });
+    if (i < 10) text(String((i + 1) % 10), x + 4, y + 11, 'bold 10px system-ui, sans-serif', '#ffe082');
+    if (b.hot) { // envanter eşyası: oyunun kendi simgesi ve sayısı
+      const cnt = hotbarCount(b.hot.id), none = cnt === 'yok'; if (none) ctx.globalAlpha = 0.3;
+      ctx.save(); ctx.translate(x + sz / 2, y + sz / 2 - 2); const k = sz / 40; ctx.scale(k, k); hotbarIcon(b.hot.id, 0, 0); ctx.restore(); ctx.globalAlpha = 1;
+      if (cnt && !none) { const cs = String(shortCount(cnt, 1000)); ctx.font = 'bold 10px system-ui, sans-serif'; const tw = ctx.measureText(cs).width; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + sz - 4 - tw, y + sz - 13, tw + 2, 11); text(cs, x + sz - 3, y + sz - 4, 'bold 10px system-ui, sans-serif', '#fff', 'right'); }
+      return;
+    }
     ctx.globalAlpha = lk ? 0.35 : 1;
     if (i === 5) { const cx = x + sz / 2, cy = y + sz / 2 - 2, r = sz * 0.3; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } for (const q of [0.35, 0.68, 1]) for (let k = 0; k <= 8; k++) { const a = k * Math.PI / 4, px = cx + Math.cos(a) * r * q, py = cy + Math.sin(a) * r * q; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); } // ağ simgesi (emoji yerine çizim)
     else text(b.ic, x + sz / 2, y + sz / 2 + 3, `${ph ? 20 : 17}px system-ui, sans-serif`, '#fff', 'center');
     ctx.globalAlpha = 1;
-    text(String(i + 1), x + 4, y + 11, 'bold 10px system-ui, sans-serif', '#ffe082');
     text(lk ? '🔒' : b.ad, x + sz / 2, y + sz - 3, 'bold 8px system-ui, sans-serif', '#d1c4e9', 'center');
   });
-  if (!ph) text('Alt+1..7', x0 + w + 10, y + sz / 2 + 4, '10px system-ui, sans-serif', '#b39ddb');
-  const W = K3SL.web; if (W && W.mode === 'stick') text('🧵 Yapıştın! Boşluk: bırak', VIEW_W / 2, y - 12, 'bold 13px system-ui, sans-serif', '#e1bee7', 'center');
+  if (selName) text(selName, VIEW_W / 2, y - 9, `bold ${ph ? 15 : 13}px system-ui, sans-serif`, '#ffd54f', 'center');
+  const W = K3SL.web; if (W && W.mode === 'stick') text('🧵 Yapıştın! Boşluk: bırak', VIEW_W / 2, y - 28, 'bold 13px system-ui, sans-serif', '#e1bee7', 'center');
 });
 
 // ===== MODELLER: bilek ağ atıcısı ve yapışkan bot =====
@@ -39051,8 +39072,10 @@ function k3slNet(o, k) { // yaratığın üstüne ağ
   const m = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.75, 1)), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }));
   K3.scene.add(m); K3SL.nets.push({ o, k, t: 6, m, sp: o.sp });
 }
-function k3slWebShoot(ray) {
-  const P = K3.P, mz = k3slMuzzle(0.6), z = typeof k3xMobOnRay === 'function' ? k3xMobOnRay(ray, 30) : null, c = k3slCritterOnRay(ray, 30);
+const K3SL_WEB_MAX = 400; // ağ istediği kadar uzağa gider (görünen her yere)
+function k3slWebShoot(ray0) {
+  const ray = k3Ray(K3SL_WEB_MAX) || ray0;
+  const P = K3.P, mz = k3slMuzzle(0.6), z = typeof k3xMobOnRay === 'function' ? k3xMobOnRay(ray, K3SL_WEB_MAX) : null, c = k3slCritterOnRay(ray, K3SL_WEB_MAX);
   beep(1500, 0.08, 'triangle', 0.03, -900); setTimeout(() => beep(900, 0.06, 'sine', 0.02, -300), 50); K3SL.anim = { k: 'recoil', t: 0 };
   const tgt = z && (!c || z.t < c.t) ? { o: z.z, k: 'z', t: z.t } : c ? { o: c.c.o, k: c.c.k, t: c.t } : null;
   if (tgt) {
@@ -39060,7 +39083,7 @@ function k3slWebShoot(ray) {
     K3SL.flash = { a: mz, b: e, t: 0.25 }; k3slNet(tgt.o, tgt.k); k3slBurst(e[0], e[1], e[2], 12, ['#ffffff', '#e1bee7'], 3);
     showMsg(tgt.k === 'z' ? '🧵 Zombi ağa yakalandı: 6 saniye yavaş!' : '🧵 Hayvan ağa takıldı, yavaşladı. (Merak etme, ağ birazdan çözülür.)'); return true;
   }
-  if (ray.miss || ray.t > 30) { const d = 30, e = [ray.o[0] + ray.dir[0] * d, ray.o[1] + ray.dir[1] * d, ray.o[2] + ray.dir[2] * d]; K3SL.flash = { a: mz, b: e, t: 0.2 }; showMsg('🧵 Ağ bir yere değmedi (en çok 30 m).'); return true; }
+  if (ray.miss) { const d = 60, e = [ray.o[0] + ray.dir[0] * d, ray.o[1] + ray.dir[1] * d, ray.o[2] + ray.dir[2] * d]; K3SL.flash = { a: mz, b: e, t: 0.2 }; showMsg('🧵 Ağ gökyüzüne gitti, bir yere değmedi.'); return true; }
   const t = ray.t - 0.05, H = { x: ray.o[0] + ray.dir[0] * t, y: ray.o[1] + ray.dir[1] * t, z: ray.o[2] + ray.dir[2] * t };
   k3slBurst(H.x, H.y, H.z, 10, ['#ffffff', '#e1bee7'], 2);
   if (k3slBootOn()) { K3SL.web = { ...H, mode: 'pull', t: 0 }; showMsg('🧵 Ağ yapıştı! Oraya çekiliyorsun...'); }
@@ -39080,12 +39103,13 @@ if (typeof k3Move === 'function') {
   k3Move = function (dx, dz, dt, climb) {
     const W = K3SL.web, P = K3.P; if (!W || game.noclip) return old(dx, dz, dt, climb);
     if (W.mode === 'stick') { if (keys.has('Space')) { K3SL.web = null; P.vy = 6; beep(500, 0.08, 'triangle', 0.03, 300); return old(dx, dz, dt, climb); } P.vy = 0; P.ground = false; return; }
-    W.t += dt; const tx = W.x, ty = W.y - 1.2, tz = W.z, vx = tx - P.x, vy = ty - P.y, vz = tz - P.z, L = Math.hypot(vx, vy, vz), st = Math.min(L, 16 * dt);
+    W.t += dt; const tx = W.x, ty = W.y - 1.2, tz = W.z, vx = tx - P.x, vy = ty - P.y, vz = tz - P.z, L = Math.hypot(vx, vy, vz), st = Math.min(L, Math.min(40, 16 + W.t * 12) * dt); // uzaksa giderek hızlanır
     if (W.mode === 'snap' && W.t > 0.3) { K3SL.web = null; showMsg('😮 Tutunamadın, aşağı düşüyorsun!'); beep(300, 0.25, 'sine', 0.04, -200); return old(dx, dz, dt, climb); } // botsuz: düş
-    let moved = false; const nx = P.x + vx / (L || 1) * st, ny = P.y + vy / (L || 1) * st, nz = P.z + vz / (L || 1) * st;
-    if (!k3Collide(nx, P.y, P.z)) { P.x = nx; moved = true; } if (!k3Collide(P.x, ny, P.z)) { P.y = ny; moved = true; } if (!k3Collide(P.x, P.y, nz)) { P.z = nz; moved = true; }
+    const bx = P.x, by = P.y, bz = P.z, nx = P.x + vx / (L || 1) * st, ny = P.y + vy / (L || 1) * st, nz = P.z + vz / (L || 1) * st;
+    if (!k3Collide(nx, P.y, P.z)) P.x = nx; if (!k3Collide(P.x, ny, P.z)) P.y = ny; if (!k3Collide(P.x, P.y, nz)) P.z = nz;
+    const moved = Math.hypot(P.x - bx, P.y - by, P.z - bz) > st * 0.2; // bir yere dayandıysa yapış
     P.vy = 0; P.ground = false;
-    if (W.mode === 'pull' && (L < 0.7 || !moved || W.t > 3)) { W.mode = 'stick'; showMsg('🧵👢 Yapıştın! Boşluk: bırak'); beep(880, 0.1, 'triangle', 0.04, -300); }
+    if (W.mode === 'pull' && (L < 0.7 || !moved || W.t > 30)) { W.mode = 'stick'; showMsg('🧵👢 Yapıştın! Boşluk: bırak'); beep(880, 0.1, 'triangle', 0.04, -300); }
   };
 }
 // ağa yakalanan zombiler ve koyunlar yavaş yürür
@@ -39111,7 +39135,7 @@ K3H.render.push(() => {
   K3SL.webLine.visible = !!seg; if (seg) { const p = K3SL.webLine.geometry.attributes.position; p.setXYZ(0, ...seg.a); p.setXYZ(1, ...seg.b); p.needsUpdate = true; }
   if (K3B.tool === 'aghalat' && typeof K3P !== 'undefined' && K3P.handM.aghalat) { const m = K3P.handM.aghalat; m.scale.setScalar(0.65); m.position.set(0.28, -0.25, -0.66); m.rotation.set(0.25, 0.45, 0.1); }
 });
-if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['ag', 'halat atma', 'ag halati', 'yapiskan', 'bot', 'cizme', 'yapis'], () => k3slOwned() ? `🧵 Ağ Halatı: 7'li çubukta 6 (Alt+6), sol tık / F ile at. 👢 Yapışkan Bot (Alt+7) ${k3slBootOn() ? 'şu an giyili' : 'giyili değil'}: bot giyiliysen attığın yere yapışırsın, Boşluk ile bırakırsın; bot yoksa düşersin. Zombiye ya da hayvana atarsan 6 saniye yavaşlar.` : '🧵 Ağ Halatı ve 👢 Yapışkan Bot, Kristal Salonu\'ndaki (52 m) vitrinde, Hükümdar silahlarının yanında. Yanına gidip E\'ye bas!']);
+if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['ag', 'halat atma', 'ag halati', 'yapiskan', 'bot', 'cizme', 'yapis'], () => k3slOwned() ? `🧵 Ağ Halatı: çubukta 6 (6 tuşu), sol tık / F ile at. 👢 Yapışkan Bot (7 tuşu) ${k3slBootOn() ? 'şu an giyili' : 'giyili değil'}: bot giyiliysen attığın yere yapışırsın, Boşluk ile bırakırsın; bot yoksa düşersin. Zombiye ya da hayvana atarsan 6 saniye yavaşlar.` : '🧵 Ağ Halatı ve 👢 Yapışkan Bot, Kristal Salonu\'ndaki (52 m) vitrinde, Hükümdar silahlarının yanında. Yanına gidip E\'ye bas!']);
 
 // ===== SEYİRCİ MODU 3B madende de çalışsın (kod: 1234554) =====
 // k3Move seyirci modunda blokların içinden uçurur; burada hasar, oksijen ve açlık durur, kapatınca boşluğa çıkarır
