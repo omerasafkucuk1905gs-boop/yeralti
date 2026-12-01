@@ -38752,6 +38752,195 @@ K3H.hud.push(() => {
   const by = 50 + 36 * (K3_TOP - K3.P.y > 2 ? 5 : 4); uiButton(VIEW_W - 130, by, 120, 30, '🎬 SONU İZLE', () => k3snStart(false), { bg: 'rgba(0,0,0,0.6)', border: '#ce93d8', font: 'bold 12px system-ui, sans-serif' });
 });
 </script>
+<script data-dosya="kazi3d-silah.js">
+// ===================== kazi3d-silah.js =====================
+// =====================================================================================
+// YERALTI 2 — KRİSTAL HÜKÜMDAR SETİ (YERALTI 2'ye özel tasarım)
+// Siyah gövde, beyaz paneller, altın çizgiler, mor parlayan kristal şeritler; altın köşeli KARTAL arması.
+// 💠 Hükümdar Lazeri (tabanca) · ⚡ Hükümdar Tüfeği (uzun lazer tüfek) · 🗡 Hükümdar Hançeri (köşeli kristal hançer)
+// Yeraltında bulunur: Kristal Salonu'ndaki (52 m) mor neon çerçeveli vitrinde E. Sonra B → 🧰 Aletler'den seçilir.
+// Efektler: elde dönerek beliriş, uçuşan mor zerreler, parlak mor ışın ve namlu halkası, hançerin hilal izi,
+// vurunca kıvılcım; zombi kanlı değil, mor kristal parçalara dağılır. Sadece zombilere ve END Bekçisi'ne karşı.
+// =====================================================================================
+const K3SL = { cd: 0, anim: null, beams: [], rings: [], altar: null };
+const K3SL_IDS = ['hlazer', 'htufek', 'hhancer'];
+function k3slOwned() { return !!(game.k3t && game.k3t.hukumdar); }
+
+// ===== MALZEMELER =====
+function k3slMats() {
+  if (K3SL.mats) return K3SL.mats;
+  const pc = document.createElement('canvas'); pc.width = 256; pc.height = 64; const pg = pc.getContext('2d'); // mor iç panel: köşeli desen
+  const gr = pg.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#3b1a78'); gr.addColorStop(0.5, '#7b3fe4'); gr.addColorStop(1, '#3b1a78'); pg.fillStyle = gr; pg.fillRect(0, 0, 256, 64);
+  pg.strokeStyle = 'rgba(220,200,255,0.55)'; pg.lineWidth = 2; for (let x = -64; x < 256; x += 32) { pg.beginPath(); pg.moveTo(x, 64); pg.lineTo(x + 32, 0); pg.stroke(); }
+  const panelT = new THREE.CanvasTexture(pc); panelT.encoding = THREE.sRGBEncoding;
+  K3SL.mats = {
+    white: new THREE.MeshStandardMaterial({ color: '#f3f1f7', roughness: 0.28, metalness: 0.08 }),
+    black: new THREE.MeshStandardMaterial({ color: '#17151d', roughness: 0.35, metalness: 0.5 }),
+    gold: new THREE.MeshStandardMaterial({ color: '#e8b93c', metalness: 1, roughness: 0.2, emissive: '#3a2600', emissiveIntensity: 0.35 }),
+    panel: new THREE.MeshStandardMaterial({ map: panelT, roughness: 0.3, metalness: 0.4, emissive: '#4a1fa0', emissiveIntensity: 0.45 }),
+    crystal: new THREE.MeshStandardMaterial({ color: '#c9a6ff', emissive: '#7c4dff', emissiveIntensity: 1.6, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.9 }),
+    core: new THREE.MeshBasicMaterial({ color: '#efe4ff' }),
+    glow: new THREE.MeshBasicMaterial({ color: '#a78bfa', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }),
+  };
+  return K3SL.mats;
+}
+function k3slSparkles(parent, n, r, h) { // silahın etrafında uçuşan mor ışık zerreleri
+  const pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * r; pos[i * 3 + 1] = (Math.random() - 0.5) * h; pos[i * 3 + 2] = (Math.random() - 0.5) * r; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: '#d9c7ff', size: 0.005, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); parent.add(p); parent.userData.spark = p; return p;
+}
+function k3slBox(g, w, h, d, m, x, y, z, rx, ry, rz) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx || 0, ry || 0, rz || 0); g.add(b); return b; }
+function k3slCyl(g, rt, rb, h, m, x, y, z, seg) { const c = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 16), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; }
+
+// ===== MODELLER (z ekseni: namlu -z yönünde) =====
+function k3slLaser() { // tabanca
+  const M = k3slMats(), g = new THREE.Group(), B = (...a) => k3slBox(g, ...a);
+  B(0.085, 0.07, 0.3, M.white, 0, 0.02, -0.02); B(0.088, 0.035, 0.26, M.black, 0, -0.03, 0);
+  B(0.09, 0.012, 0.31, M.gold, 0, 0.058, -0.02); B(0.09, 0.006, 0.26, M.gold, 0, -0.012, 0); // altın çizgiler
+  B(0.092, 0.02, 0.17, M.panel, 0, 0.02, -0.06); B(0.094, 0.006, 0.15, M.glow, 0, 0.02, -0.06); // mor panel + ışık şeridi
+  k3slCyl(g, 0.012, 0.012, 0.08, M.gold, 0, 0.02, -0.21); const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.018), M.crystal); tip.scale.z = 1.8; tip.position.set(0, 0.02, -0.26); g.add(tip); g.userData.tip = tip;
+  const grip = B(0.055, 0.15, 0.06, M.panel, 0, -0.11, 0.08, -0.3); B(0.058, 0.13, 0.012, M.gold, 0, -0.11, 0.115, -0.3); B(0.06, 0.018, 0.065, M.gold, 0, -0.185, 0.105, -0.3); void grip;
+  const trig = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.005, 6, 16, Math.PI), M.gold); trig.rotation.set(0, Math.PI / 2, Math.PI); trig.position.set(0, -0.05, 0.02); g.add(trig);
+  k3slSparkles(g, 22, 0.25, 0.22); return g;
+}
+function k3slRifle() { // uzun lazer tüfek: dürbünlü, köşeli dipçikli
+  const M = k3slMats(), g = new THREE.Group(), B = (...a) => k3slBox(g, ...a);
+  B(0.07, 0.07, 0.5, M.white, 0, 0.025, -0.1); B(0.074, 0.045, 0.46, M.black, 0, -0.03, -0.06);
+  B(0.076, 0.025, 0.34, M.panel, 0, -0.03, -0.12); B(0.078, 0.008, 0.3, M.glow, 0, -0.025, -0.12); // mor alt panel ve şerit
+  B(0.074, 0.01, 0.52, M.gold, 0, 0.063, -0.1); B(0.076, 0.006, 0.46, M.gold, 0, -0.006, -0.06);
+  B(0.072, 0.012, 0.3, M.glow, 0, 0.03, -0.2); // üstte ışık hattı
+  k3slCyl(g, 0.012, 0.014, 0.22, M.gold, 0, 0.02, -0.46); const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.02), M.crystal); tip.scale.z = 2; tip.position.set(0, 0.02, -0.58); g.add(tip); g.userData.tip = tip;
+  B(0.05, 0.035, 0.14, M.white, 0, 0.09, -0.04); B(0.052, 0.006, 0.14, M.gold, 0, 0.108, -0.04); k3slCyl(g, 0.022, 0.022, 0.03, M.crystal, 0, 0.09, -0.115, 12); // dürbün
+  const mag = B(0.05, 0.12, 0.06, M.white, 0, -0.1, -0.08, 0.25); B(0.052, 0.014, 0.062, M.gold, 0, -0.16, -0.065, 0.25); void mag;
+  B(0.05, 0.13, 0.055, M.panel, 0, -0.1, 0.07, -0.3); B(0.052, 0.012, 0.06, M.gold, 0, -0.165, 0.085, -0.3);
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.22, -0.02); sh.lineTo(0.24, -0.11); sh.lineTo(0.2, -0.12); sh.lineTo(0.17, -0.05); sh.lineTo(0, -0.04); sh.closePath(); // köşeli dipçik
+  const stock = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }), M.black); stock.rotation.y = -Math.PI / 2; stock.position.set(0.025, 0.05, 0.14); g.add(stock);
+  const sh2 = new THREE.Shape(); sh2.moveTo(0, 0); sh2.lineTo(0.22, -0.02); sh2.lineTo(0.24, -0.11); sh2.lineTo(0.23, -0.115); sh2.lineTo(0.21, -0.03); sh2.lineTo(0, -0.012); sh2.closePath();
+  for (const x of [0.028, -0.028]) { const r = new THREE.Mesh(new THREE.ExtrudeGeometry(sh2, { depth: 0.004, bevelEnabled: false }), M.gold); r.rotation.y = -Math.PI / 2; r.position.set(x, 0.05, 0.14); g.add(r); }
+  k3slSparkles(g, 30, 0.3, 0.3); return g;
+}
+function k3slKnife() { // köşeli kristal hançer: beyaz bıçak, altın kenar, mor damar, mor sap
+  const M = k3slMats(), g = new THREE.Group();
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.035, 0.05); sh.lineTo(0.018, 0.3); sh.lineTo(0, 0.36); sh.lineTo(-0.02, 0.26); sh.lineTo(-0.03, 0.05); sh.closePath();
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 1 }), M.white); blade.position.set(0, 0.03, -0.003); g.add(blade);
+  const edge = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.002, bevelEnabled: false }), M.gold); edge.scale.set(1.15, 1.03, 1); edge.position.set(0, 0.028, -0.001); g.add(edge); // altın kenar
+  const sh3 = new THREE.Shape(); sh3.moveTo(0, 0.05); sh3.lineTo(0.012, 0.09); sh3.lineTo(0.004, 0.25); sh3.lineTo(-0.008, 0.09); sh3.closePath();
+  const vein = new THREE.Mesh(new THREE.ExtrudeGeometry(sh3, { depth: 0.016, bevelEnabled: false }), M.crystal); vein.position.set(0, 0.03, -0.005); g.add(vein); g.userData.tip = vein; // mor kristal damar
+  const tri = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.03, 3), M.gold); tri.rotation.set(Math.PI / 2, 0, Math.PI); tri.position.set(0, 0.03, 0); tri.scale.z = 0.4; g.add(tri);
+  const guard = k3slBox(g, 0.1, 0.018, 0.026, M.gold, 0, 0.022, 0); void guard; k3slBox(g, 0.06, 0.03, 0.028, M.black, 0, 0.0, 0);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.12, 6), M.panel); handle.position.y = -0.065; g.add(handle);
+  for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 4, 6), M.gold); r.rotation.x = Math.PI / 2; r.position.y = -0.035 - k * 0.035; g.add(r); }
+  const pom = new THREE.Mesh(new THREE.OctahedronGeometry(0.024), M.white); pom.position.y = -0.135; g.add(pom); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 6, 6), M.gold); ring.position.y = -0.16; g.add(ring);
+  k3slSparkles(g, 20, 0.16, 0.45); return g;
+}
+function k3slEagle() { // altın köşeli kartal arması (gözleri mor parlar)
+  const M = k3slMats(), g = new THREE.Group(), gold = M.gold;
+  const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), gold); head.scale.set(1, 1.1, 0.7); g.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 4), gold); beak.rotation.x = Math.PI / 2 + 0.5; beak.position.set(0, -0.15, 0.3); g.add(beak);
+  for (const s of [-1, 1]) { const brow = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.42, 3), gold); brow.rotation.set(0, 0, s * 1.2); brow.position.set(s * 0.28, 0.18, 0.05); g.add(brow); const eye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.04), M.core); eye.position.set(s * 0.13, 0.03, 0.24); eye.rotation.z = s * 0.25; g.add(eye); const eg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.02), M.glow); eg.position.set(s * 0.13, 0.03, 0.26); g.add(eg); }
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.35, 3), gold); f.rotation.z = s * (1.9 + k * 0.35); f.position.set(s * (0.38 + k * 0.08), -0.05 - k * 0.12, -0.05); g.add(f); } // kanat tüyleri
+  return g;
+}
+if (typeof k3pToolModel === 'function') { const old = k3pToolModel; k3pToolModel = function (id) { if (id === 'hlazer') return k3slLaser(); if (id === 'htufek') return k3slRifle(); if (id === 'hhancer') return k3slKnife(); return old(id); }; }
+
+// ===== MENÜ: B → 🧰 Aletler =====
+for (const [id, ad, ic, info] of [['hlazer', 'Hükümdar Lazeri', '💠', 'Sol tık / F: hızlı mor ışın.'], ['htufek', 'Hükümdar Tüfeği', '⚡', 'Sol tık / F: güçlü, uzun mor ışın (yavaş).'], ['hhancer', 'Hükümdar Hançeri', '🗡', 'Sol tık / F: hilal savurma (yakındaki zombilere).']])
+  k3pItem({ id, ad, ic, tl: 0, tab: 'alet', info, act: () => k3slEquip(id), sub: () => !k3slOwned() ? '🔒 Kristal Salonu vitrininde' : K3B.tool === id ? '✋ elinde' : 'seç' });
+function k3slEquip(id) {
+  if (!k3slOwned()) { showMsg('🦅 Kristal Hükümdar Seti yeraltında saklı: Kristal Salonu\'ndaki (52 m) mor ışıklı vitrini bul!'); return; }
+  K3B.tool = K3B.tool === id ? null : id; K3B.sel = null; K3B.menu = false;
+  if (K3B.tool) { K3SL.anim = { k: 'equip', t: 0 }; showMsg(`${K3B_BY[id].ic} ${K3B_BY[id].ad} elinde! ${K3B_BY[id].info} (1-9: bırak)`); [880, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, 0.12, 'sine', 0.03), i * 70)); }
+}
+
+// ===== VİTRİN: Kristal Salonu'nda sekizgen, mor neon çerçeve, kartal arması, set içinde döner =====
+function k3slAltarInit(G) {
+  K3SL.altarDone = true; const p = typeof K3E2 !== 'undefined' && K3E2.places.find(q => q.name === 'Kristal Salonu'); if (!p || !p.c) return;
+  let x = p.c[0] + 2, z = p.c[2] + 2, y = p.c[1]; while (y > p.c[1] - 8 && !k3Solid(x, y - 1, z)) y--; if (!k3Solid(x, y - 1, z)) return;
+  const M = k3slMats(), a = new THREE.Group();
+  const oct = (r) => { const s = new THREE.Shape(); for (let k = 0; k < 8; k++) { const t = Math.PI / 8 + k * Math.PI / 4, px = Math.cos(t) * r * 1.35, py = Math.sin(t) * r; k ? s.lineTo(px, py) : s.moveTo(px, py); } s.closePath(); return s; };
+  const frame = oct(1.25); frame.holes.push(new THREE.Path(oct(1.05).getPoints()));
+  const fm = new THREE.Mesh(new THREE.ExtrudeGeometry(frame, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1 }), M.black); fm.position.set(0, 1.55, -0.09); a.add(fm);
+  const back = new THREE.Mesh(new THREE.ShapeGeometry(oct(1.05)), new THREE.MeshStandardMaterial({ color: '#0c0b12', roughness: 0.6 })); back.position.set(0, 1.55, -0.1); a.add(back);
+  const neonPts = oct(1.1).getPoints().map(v => new THREE.Vector3(v.x, v.y, 0.12)); const neon = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(neonPts), new THREE.LineBasicMaterial({ color: '#8c7bff' })); neon.position.y = 1.55; a.add(neon); // mor neon çerçeve
+  const neon2 = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const s = oct(1.12); s.holes.push(new THREE.Path(oct(1.08).getPoints())); return s; })(), { depth: 0.01, bevelEnabled: false }), M.glow); neon2.position.set(0, 1.55, 0.1); a.add(neon2);
+  k3slBox(a, 0.9, 0.12, 0.5, M.black, 0, 0.06, 0.05); k3slBox(a, 0.12, 0.25, 0.12, M.glow, 0, 0.25, 0.25); // ayak ve ışık
+  const eagle = k3slEagle(); eagle.scale.setScalar(0.55); eagle.position.set(0, 3.05, 0.05); a.add(eagle); K3SL.eagle = eagle;
+  const show = new THREE.Group(); const L = k3slLaser(); L.scale.setScalar(2.6); L.rotation.y = Math.PI / 2; L.position.set(0.55, 0.2, 0.15); const Rf = k3slRifle(); Rf.scale.setScalar(2.4); Rf.rotation.y = Math.PI / 2; Rf.position.set(0, 0.55, 0.15); const Kn = k3slKnife(); Kn.scale.setScalar(2.4); Kn.rotation.z = -0.6; Kn.position.set(-0.6, 0.0, 0.15); show.add(L, Rf, Kn); show.position.y = 1.4; a.add(show);
+  a.position.set(x + 0.5, y, z + 0.5); a.rotation.y = Math.atan2(p.c[0] - x, p.c[2] - z); G.scene.add(a); K3SL.altar = { x: x + 0.5, y, z: z + 0.5, m: a, show, neon2 };
+}
+if (typeof k3xUse === 'function') {
+  const old = k3xUse;
+  k3xUse = function (slot, ray, ob) {
+    const A = K3SL.altar, P = K3.P;
+    if (A && !ob && Math.hypot(A.x - P.x, A.z - P.z) < 2.4 && Math.abs(A.y - P.y) < 2) {
+      if (k3slOwned()) { showMsg('🦅 Kristal Hükümdar Seti zaten senin. B → 🧰 Aletler\'den seç.'); return true; }
+      game.k3t = Object.assign(game.k3t || {}, { hukumdar: 1 }); A.show.visible = false;
+      for (let k = 0; k < 70; k++) K3.parts.push({ x: A.x, y: A.y + 1.6, z: A.z, vx: (Math.random() - 0.5) * 5, vy: Math.random() * 5, vz: (Math.random() - 0.5) * 5, t: 1.4, col: ['#b388ff', '#ffffff', '#e8b93c'][k % 3] });
+      [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.2, 'sine', 0.04), i * 110)); happySound();
+      showMsg('🦅 KRİSTAL HÜKÜMDAR SETİ SENİN! 💠 Lazer, ⚡ Tüfek, 🗡 Hançer: B → 🧰 Aletler\'den seç.'); try { k3Save(); save(); } catch (e) { /* kayıt */ }
+      return true;
+    }
+    return old(slot, ray, ob);
+  };
+}
+
+// ===== SALDIRI =====
+function k3slMuzzle(off) { const P = K3.P, f = [-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)], r = [Math.cos(P.yaw), 0, -Math.sin(P.yaw)], d = off || 0.7; return [P.x + f[0] * d + r[0] * 0.28, P.y + K3_EYE - 0.2 + f[1] * d, P.z + f[2] * d + r[2] * 0.28]; }
+function k3slBurst(x, y, z, n, cols, sp) { for (let k = 0; k < n; k++) K3.parts.push({ x, y, z, vx: (Math.random() - 0.5) * sp, vy: Math.random() * sp * 0.8, vz: (Math.random() - 0.5) * sp, t: 0.5 + Math.random() * 0.5, col: cols[k % cols.length] }); }
+function k3slBeam(a, b, big) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); if (L < 0.1) return; const mid = new THREE.Vector3(a[0] + d.x / 2, a[1] + d.y / 2, a[2] + d.z / 2), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), k = big ? 1.8 : 1;
+  const mk = (r, c, o) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * k, r * k, L, 10, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false })); m.position.copy(mid); m.quaternion.copy(q); K3.scene.add(m); return m; };
+  K3SL.beams.push({ ms: [mk(0.018, '#ffffff', 1), mk(0.06, '#a78bfa', 0.6), mk(0.13, '#6d28d9', 0.25)], t: big ? 0.3 : 0.18 });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.05 * k, 0.09 * k, 6), new THREE.MeshBasicMaterial({ color: '#e9ddff', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.position.set(a[0], a[1], a[2]); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize()); K3.scene.add(ring); K3SL.rings.push({ m: ring, t: 0.25 });
+}
+if (typeof k3xAttack === 'function') {
+  const old = k3xAttack;
+  k3xAttack = function (tool, ray) {
+    const T = K3B.tool; if (!K3SL_IDS.includes(T) || (typeof K3X !== 'undefined' && K3X.mount) || !k3slOwned()) return old(tool, ray);
+    if (K3SL.cd > 0) return true; const P = K3.P;
+    if (T === 'hlazer' || T === 'htufek') {
+      const big = T === 'htufek'; K3SL.cd = big ? 0.7 : 0.22; K3SL.anim = { k: 'recoil', t: 0, big }; const mz = k3slMuzzle(big ? 0.9 : 0.7), hit = k3xMobOnRay(ray, big ? 60 : 45), dist = hit ? hit.t : ray.miss ? (big ? 60 : 40) : ray.t;
+      const end = [ray.o[0] + ray.dir[0] * dist, ray.o[1] + ray.dir[1] * dist, ray.o[2] + ray.dir[2] * dist]; k3slBeam(mz, end, big);
+      if (big) { beep(140, 0.35, 'sawtooth', 0.04, -60); beep(2400, 0.14, 'sine', 0.03, -1800); K3.shake = Math.max(K3.shake || 0, 0.06); } else { beep(1900, 0.09, 'sine', 0.035, -1300); beep(620, 0.06, 'triangle', 0.02, 300); }
+      if (hit) { hit.z.hp -= big ? 65 : 26; hit.z.hit = 0.25; k3slBurst(end[0], end[1], end[2], big ? 24 : 14, ['#efe4ff', '#a78bfa', '#e8b93c'], big ? 5 : 4); if (hit.z.hp <= 0) k3xKill(hit.z); }
+      else if (!ray.miss) k3slBurst(end[0], end[1], end[2], 8, ['#efe4ff', '#e8b93c'], 2.5);
+      return true;
+    }
+    K3SL.cd = 0.36; K3SL.anim = { k: 'slash', t: 0 }; beep(300, 0.14, 'triangle', 0.03, 500); setTimeout(() => beep(1400, 0.05, 'sine', 0.015, -600), 60);
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let n = 0;
+    for (const z of (typeof K3X !== 'undefined' ? K3X.mobs : [])) { const dx = z.x - P.x, dz = z.z - P.z, d = Math.hypot(dx, dz); if (d > 3.4 || Math.abs(z.y - P.y) > 2.5 || (dx * fx + dz * fz) / (d || 1) < 0.55 || n >= 3) continue; n++; z.hp -= 34; z.hit = 0.25; z.x += fx * 0.6; z.z += fz * 0.6; k3slBurst(z.x, z.y + 1.2, z.z, 12, ['#ffffff', '#b388ff', '#e8b93c'], 3.5); if (z.hp <= 0) k3xKill(z); }
+    const sl = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 32, 1, -0.9, 1.8), new THREE.MeshBasicMaterial({ color: '#c4b5fd', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); // hilal iz
+    sl.position.set(P.x + fx * 0.9, P.y + 1.25, P.z + fz * 0.9); sl.rotation.set(-Math.PI / 2 + 0.25, 0, -P.yaw + Math.PI / 2); K3.scene.add(sl); K3SL.rings.push({ m: sl, t: 0.28, grow: 1 });
+    return true;
+  };
+}
+if (typeof k3xKill === 'function') { const old = k3xKill; k3xKill = function (z) { const mine = K3SL_IDS.includes(K3B.tool); const r = old(z); if (mine && z && !z.boss) { k3slBurst(z.x, z.y + 1, z.z, 34, ['#efe4ff', '#a78bfa', '#ffffff', '#e8b93c'], 5); [1568, 1976, 2349].forEach((f, i) => setTimeout(() => beep(f, 0.08, 'sine', 0.02), i * 50)); } return r; }; } // kanlı değil: mor kristale dönüşüp dağılır
+
+// ===== HER KARE =====
+K3H.update.push(dt => { K3SL.cd = Math.max(0, K3SL.cd - dt); });
+K3H.render.push(G => {
+  if (!K3SL.altarDone) k3slAltarInit(G);
+  const dt = 1 / 60, now = performance.now() / 1000;
+  for (const b of K3SL.beams) { b.t -= dt; b.ms.forEach(m => { m.material.opacity *= 0.84; m.scale.x = m.scale.z = 1 + (0.3 - b.t) * 2.5; }); }
+  K3SL.beams = K3SL.beams.filter(b => { if (b.t <= 0) { b.ms.forEach(m => { K3.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); return false; } return true; });
+  for (const r of K3SL.rings) { r.t -= dt; r.m.scale.multiplyScalar(r.grow ? 1.04 : 1.12); r.m.material.opacity *= 0.86; }
+  K3SL.rings = K3SL.rings.filter(r => { if (r.t <= 0) { K3.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); return false; } return true; });
+  const A = K3SL.altar; if (A) { A.show.children.forEach((c, i) => { c.position.y = (i === 1 ? 0.55 : i === 0 ? 0.2 : 0) + Math.sin(now * 1.4 + i) * 0.05; }); A.neon2.material.opacity = 0.45 + Math.sin(now * 2) * 0.2; if (k3slOwned()) A.show.visible = false; if (K3SL.eagle) K3SL.eagle.rotation.y = Math.sin(now * 0.6) * 0.25; }
+  const id = K3B.tool; if (!K3SL_IDS.includes(id) || typeof K3P === 'undefined' || !K3P.handM[id]) return; const m = K3P.handM[id], U = m.userData;
+  if (U.tip) U.tip.material.emissiveIntensity = 1.4 + Math.sin(now * 6) * 0.5;
+  if (U.spark) { const p = U.spark.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) + 0.003; if (y > 0.2) y = -0.2; p.setY(i, y); } p.needsUpdate = true; }
+  if (!U.lit) { U.lit = true; const L = new THREE.PointLight('#b49cff', 0.9, 1.4); L.position.set(-0.15, 0.25, 0.1); m.add(L); const L2 = new THREE.PointLight('#ffffff', 0.5, 1.2); L2.position.set(0.2, 0.3, 0.3); m.add(L2); } // mor ve beyaz parıltı
+  if (id === 'hlazer') { m.scale.setScalar(0.75); m.position.set(0.24, -0.19, -0.68); m.rotation.set(0.05, 0.55, 0.06); }
+  if (id === 'hhancer') { m.scale.setScalar(0.85); m.position.set(0.26, -0.2, -0.6); m.rotation.set(-0.25, 0.1, -0.4); }
+  if (id === 'htufek') { m.scale.setScalar(0.8); m.position.set(0.24, -0.2, -0.72); m.rotation.set(0.05, 0.42, 0.05); }
+  const An = K3SL.anim; if (An) { An.t += dt;
+    if (An.k === 'equip') { const u = Math.min(1, An.t / 0.6), e = 1 - Math.pow(1 - u, 3); m.rotation.y += (1 - e) * Math.PI * 2; m.position.y -= (1 - e) * 0.4; if (u >= 1) K3SL.anim = null; }
+    else if (An.k === 'recoil') { const u = Math.min(1, An.t / (An.big ? 0.25 : 0.14)); m.position.z += Math.sin(u * Math.PI) * (An.big ? 0.1 : 0.06); m.rotation.x += Math.sin(u * Math.PI) * (An.big ? 0.25 : 0.15); if (u >= 1) K3SL.anim = null; }
+    else if (An.k === 'slash') { const u = Math.min(1, An.t / 0.3), s = Math.sin(u * Math.PI); m.position.x -= s * 0.3; m.rotation.z += s * 1.4; m.rotation.x -= s * 0.4; if (u >= 1) K3SL.anim = null; } }
+});
+if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['silah', 'hancer', 'hukumdar', 'kristal set', 'lazer', 'tufek'], () => k3slOwned() ? '🦅 Kristal Hükümdar Seti sende! B → 🧰 Aletler\'den 💠 Lazer, ⚡ Tüfek ya da 🗡 Hançer seç, sol tık ya da F ile zombilere vur.' : '🦅 Kristal Hükümdar Seti yeraltında saklı: 52 m derindeki Kristal Salonu\'nda mor ışıklı bir vitrinin içinde. Yanına gidip E\'ye bas!']);
+</script>
+
 
 
 
