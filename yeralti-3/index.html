@@ -39189,7 +39189,18 @@ const Y3_ARMY_GOAL = 10000, Y3_ARMY_START = 1240;
 const Y3_PRICE = { kilic: 25, kalkan: 20, yemek: 8, cadir: 120 };
 const Y3_SUP_AD = { kilic: '🗡 Kılıç', kalkan: '🛡 Kalkan', yemek: '🍞 Yiyecek', cadir: '⛺ Çadır' };
 const Y3_DAY = 1200; // köylerin gönüllü sayısı 20 dakikada bir yenilenir
-const Y3_VIL_CAP = 120; // bir köyden bir günde en çok bu kadar gönüllü
+const Y3_VIL_CAP = 25; // bir köyden bir günde (20 dk) en çok bu kadar gönüllü
+const Y3_REC = { kilic: 1, kalkan: 1, yemek: 3, tent: 10 }; // her gönüllüye: 1 kılıç, 1 kalkan, 3 yiyecek; her 10 gönüllüye 1 çadır
+// yan görevler: köyler katılmadan önce yardım ister; yürüyüşte iki ek durak
+const Y3_VQ = [
+  { k: 'kuzu', ad: '🐑 Kayıp kuzular', n: 8, ask: 'Kuzularımız ovaya dağıldı! Toplayıp getirir misin?' },
+  { k: 'elma', ad: '🍎 Dökülen elmalar', n: 12, ask: 'Rüzgâr bahçedeki elmaları yere döktü, toplayalım!' },
+  { k: 'testi', ad: '🏺 Su testileri', n: 8, ask: 'Çeşmeye götürdüğümüz testiler yolda kaldı.' },
+  { k: 'mektup', ad: '✉ Uçan mektuplar', n: 10, ask: 'Rüzgâr postacının mektuplarını uçurdu!' },
+  { k: 'sepet', ad: '🧺 Pazar sepetleri', n: 8, ask: 'Pazardan dönerken sepetler dağıldı.' },
+  { k: 'kedi', ad: '🐱 Kedi yavruları', n: 6, ask: 'Kedimizin yavruları kayboldu, çok üzgünüz!' },
+];
+const Y3_MQ = { w4: { k: 'fener', ad: '🏮 Sisli vadinin fenerleri', n: 6, x: 168, z: 84, r0: 4, r1: 10, stay: true }, w5: { k: 'teker', ad: '⚙ Erzak arabasının tekerleri', n: 4, x: 232, z: 72, r0: 6, r1: 16 } };
 const Y3L = { // yerler (madenin dışı, y = K3_TOP)
   camp: { x: -60, z: 48 }, zeynep: { x: -55, z: 43 }, hasan: { x: -65, z: 43 }, depot: { x: -51, z: 55 }, fire: { x: -60, z: 50 },
   drop: { x: 113, z: 22 }, flag: { x: 247, z: 48 }, gate: { x: 258, z: 48 },
@@ -39205,7 +39216,7 @@ const Y3L = { // yerler (madenin dışı, y = K3_TOP)
 };
 function y3S() {
   const g = game.y3 || (game.y3 = {});
-  const def = { ch: 0, seen: {}, scenes: {}, caught: 0, play: 0, tr: { parkur: 0, tirman: 0, kilic: 0, atis: 0, tankYol: 0, tankAtis: 0, harita: [], gece: 0 }, sup: { kilic: 0, kalkan: 0, yemek: 0, cadir: 0 }, seat: 0, army: Y3_ARMY_START, vil: {}, crates: [], mt: { w1: 0, w1n: 0, w2: 0, w2n: [], w3: 0 }, gateHp: 3, done: false };
+  const def = { ch: 0, seen: {}, scenes: {}, caught: 0, play: 0, tr: { parkur: 0, tirman: 0, kilic: 0, atis: 0, tankYol: 0, tankAtis: 0, harita: [], gece: 0 }, sup: { kilic: 0, kalkan: 0, yemek: 0, cadir: 0 }, seat: 0, army: Y3_ARMY_START, vil: {}, crates: [], mt: { w1: 0, w1n: 0, w2: 0, w2n: [], w3: 0 }, q: {}, gateHp: 3, done: false };
   for (const k in def) if (g[k] === undefined) g[k] = def[k];
   for (const k in def.tr) if (g.tr[k] === undefined) g.tr[k] = def.tr[k];
   return g;
@@ -39472,6 +39483,14 @@ function y3Wind(on) { try { if (typeof k3snWind === 'function') k3snWind(on); } 
 function y3Jetsound() { try { if (typeof k3snNoise === 'function') k3snNoise(2.4, 0.09, 900); beep(110, 1.6, 'sawtooth', 0.02, 60); } catch (e) { /* ses yok */ } }
 function y3Horn() { try { if (typeof k3snHorn === 'function') k3snHorn(); } catch (e) { /* ses yok */ } }
 function y3Engine() { try { beep(55, 2.2, 'sawtooth', 0.04, 20); if (typeof k3snNoise === 'function') k3snNoise(2, 0.05, 250); } catch (e) { /* ses yok */ } }
+function y3Bam() { // finaldeki tek büyük BAM: sert patlama + derin gümbürtü + 3 yankı, sonra tam sessizlik
+  try { if (typeof audio === 'undefined' || !audio) return; const t0 = audio.currentTime, out = audio.createGain(); out.gain.value = 0.9; out.connect(audio.destination);
+    const noise = (dur, vol, f0, f1, at) => { const n = Math.floor(audio.sampleRate * dur), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); const s = audio.createBufferSource(); s.buffer = b; const f = audio.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t0 + at); f.frequency.exponentialRampToValueAtTime(f1, t0 + at + dur); const g = audio.createGain(); g.gain.value = vol; s.connect(f); f.connect(g); g.connect(out); s.start(t0 + at); };
+    const thump = (vol, at) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, t0 + at); o.frequency.exponentialRampToValueAtTime(32, t0 + at + 0.7); g.gain.setValueAtTime(vol, t0 + at); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.9); o.connect(g); g.connect(out); o.start(t0 + at); o.stop(t0 + at + 1); };
+    noise(0.12, 1.0, 9000, 2000, 0); noise(1.1, 0.8, 2400, 120, 0); thump(0.9, 0); // BAM
+    [[0.32, 0.35], [0.7, 0.18], [1.15, 0.08]].forEach(([at, v]) => { noise(0.8, v, 1200, 150, at); thump(v * 0.8, at); }); // yankı (vadide)
+  } catch (e) { /* ses yok */ }
+}
 function y3Boom(big) { try { if (typeof k3snNoise === 'function') k3snNoise(big ? 1.6 : 0.9, big ? 0.16 : 0.1, 260); beep(50, big ? 1 : 0.5, 'sine', 0.08, -20); } catch (e) { /* ses yok */ } }
 
 function y3cStart(id) {
@@ -39513,7 +39532,7 @@ function y3cTick(dt) {
   }
   const id = C.list[C.i], sc = Y3_SC[id]; if (!sc) return; const full = y3Txt(typeof sc.txt === 'function' ? sc.txt() : sc.txt), spd = sc.slow ? 9 : 30;
   if (C.chars < full.length) { C.chars = Math.min(full.length, C.chars + dt * spd); if (adv) C.chars = full.length; }
-  else if (adv) { if (sc.trigger) { y3S().scenes[id] = true; beep(1400, 0.03, 'square', 0.05); C.phase = 'black'; C.t = 0; C.silence = true; C.badge = false; y3cEnd(); return; } y3cNext(); return; }
+  else if (adv) { if (sc.trigger) { y3S().scenes[id] = true; y3Bam(); C.phase = 'black'; C.t = 0; C.silence = true; C.badge = false; y3cEnd(); return; } y3cNext(); return; }
   try { y3Hide(); if (sc.set) sc.set(C.t, dt); } catch (e) { console.warn('sahne', id, e); }
   const now = performance.now() / 1000; Y3C.flags.forEach(f => y3Wave(f, now));
   if (Y3C.flame) { Y3C.flame.scale.set(1 + Math.sin(now * 13) * 0.12, 1 + Math.sin(now * 9) * 0.2, 1); Y3C.fireL.intensity = 2 + Math.sin(now * 17) * 0.4; }
@@ -39679,6 +39698,16 @@ function y3Caught() {
   setTimeout(() => { y3Tp(Y3L.camp.x + 3, Y3L.camp.z + 3, 0); y3GuardsBuild(); Y3.warn = { t: 9, txt: 'Görünmemelisin! Komutan senin öldüğünü sanmalı.' }; showMsg('⚠ Gölge Ordusu senin yaşadığını öğrendi! Kazı yerinde daha çok asker var. (Zeynep seni ormana geri bırakır: E)'); try { k3Save(); save(); } catch (e) { /* kayıt */ } }, 700);
 }
 
+// Yeraltı 2'den gelenlere hoş geldin hediyesi (bir kez): bitirdiysen büyük, oynadıysan küçük
+const Y2_SAVE_KEY = 'derinlere-kaz-kayit';
+function y3Y2Gift() {
+  const S = y3S(); let won = false, played = false;
+  try { const raw = localStorage.getItem(Y2_SAVE_KEY); if (raw) { const d = JSON.parse(raw), g = d && d.game; played = !!(g && g.k3); won = !!(g && g.k3 && g.k3.end && g.k3.end.won); } } catch (e) { /* kayıt okunamadı */ }
+  S.y2gift = won ? 'bitirdi' : played ? 'oynadi' : 'yok'; if (!played) return;
+  if (won) { earn(25000); S.sup.kilic += 100; S.sup.kalkan += 100; S.sup.yemek += 300; S.sup.cadir += 10; } else earn(5000);
+  setTimeout(() => { showMsg(won ? '🎖 YERALTI 2 KAHRAMANI! End Bekçisi\'ni yenmiştin: +25.000 TL ve ordu için 100 kılıç, 100 kalkan, 300 yiyecek, 10 çadır hediye!' : '🎁 Yeraltı 2\'yi oynamışsın: hoş geldin hediyesi +5.000 TL!'); happySound(); }, 4500);
+  try { save(); } catch (e) { /* kayıt */ }
+}
 // ===================== HER KARE =====================
 function y3Pre() { // Yeraltı 2'nin hikâyesi ve End'i Yeraltı 3'te yok
   if (!game || !game.k3) return; game.k3.storyDone = true; game.k3.introSeen = true; if (typeof K3H2 !== 'undefined') K3H2.auto = true;
@@ -39688,6 +39717,7 @@ K3H.update.push(dt => {
   if (!Y3.built || typeof game === 'undefined' || !game || !game.k3) return; const S = y3S(), P = K3.P; Y3.t += dt; S.play += dt; Y3T.cd = Math.max(0, Y3T.cd - dt);
   if (Y3.fade > 0) Y3.fade = Math.max(0, Y3.fade - dt); if (Y3.warn) { Y3.warn.t -= dt; if (Y3.warn.t <= 0) Y3.warn = null; }
   if (S.ch === 0 && !S.seen.intro && state === 'playing' && !overlay && (!Y3.introWait || Y3.t > Y3.introWait)) { if (!Y3.introWait) { Y3.introWait = Y3.t + 1.2; return; } y3cStart('intro'); return; }
+  if (S.ch >= 1 && !S.y2gift) y3Y2Gift();
   if (S.ch === 1) { if (!Y3.guards.length) y3GuardsBuild(); if (Y3.fade <= 0 && P.x > 100) y3GuardsTick(dt, () => y3Caught()); else if (P.x <= 100) for (const g of Y3.guards) g.aware = 0; if (Math.hypot(P.x - Y3L.flag.x, P.z - Y3L.flag.z) < 2.6) { y3GuardsClear(); y3cStart('c1'); return; } K3.dest = { name: '🚩 Kazı yerinin önündeki bayrak', x: Y3L.flag.x, y: K3_TOP, z: Y3L.flag.z }; }
   if (S.ch === 2) y3Training(dt);
   if (S.ch === 3) y3March(dt);
@@ -39719,8 +39749,9 @@ function y3Training(dt) {
 // ----- BÖLÜM 3: yürüyüş -----
 function y3March(dt) {
   const S = y3S(), P = K3.P, mt = S.mt, T = K3_TOP;
-  const step = !mt.w1 ? 'w1' : !mt.w2 ? 'w2' : !mt.w3 ? 'w3' : 'gate'; const L = Y3L[step === 'gate' ? 'flag' : step];
-  K3.dest = { name: { w1: '🌉 Dere geçidi', w2: '🍲 Mola yeri', w3: '🔭 Kayalık', gate: '🚪 Kazı yerinin kapısı' }[step], x: L.x, y: T, z: L.z };
+  const step = y3MarchStep(); const L = step === 'gate' ? Y3L.flag : Y3_MQ[step] || Y3L[step];
+  K3.dest = { name: { w1: '🌉 Dere geçidi', w2: '🍲 Mola yeri', w4: '🏮 Sisli vadi', w5: '⚙ Erzak arabası', w3: '🔭 Kayalık', gate: '🚪 Kazı yerinin kapısı' }[step], x: L.x, y: T, z: L.z };
+  if (Y3_MQ[step] && Math.hypot(P.x - L.x, P.z - L.z) < 3) K3.dest = null;
   Y3.bridge.visible = !!mt.w1; Y3.planks.forEach((p, i) => { p.g.visible = !mt.w1 && i >= mt.w1n; });
   if (step === 'gate' && Math.hypot(P.x - Y3L.flag.x, P.z - Y3L.flag.z) < 12) { y3cStart('gate'); return; }
   // ordu peşinden gelir
@@ -39785,6 +39816,45 @@ if (typeof k3xAttack === 'function') {
     return old(tool, ray);
   };
 }
+// ===================== YAN GÖREVLER (köylere yardım, yürüyüş durakları) =====================
+function y3Q(id) { const S = y3S(), q = S.q[id] || (S.q[id] = { on: false, got: [], done: false }); return q; }
+function y3QDef(id) { if (id[0] === 'v') { const i = +id.slice(1), v = Y3L.vil[i], D = Y3_VQ[i]; return Object.assign({ x: v.x, z: v.z, r0: 14, r1: 42 }, D); } return Y3_MQ[id]; }
+function y3QPos(id) { // eşyaların yeri (her oyunda aynı), evlerin içine düşmez
+  const D = y3QDef(id), R = y3Rand(1000 + id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9000), L = [];
+  for (let k = 0, tries = 0; L.length < D.n && tries < 500; tries++) { const a = R() * 6.283, d = D.r0 + R() * (D.r1 - D.r0), x = D.x + Math.cos(a) * d, z = D.z + Math.sin(a) * d; if (k3Solid(Math.floor(x), K3_TOP, Math.floor(z)) || L.some(p => Math.hypot(p[0] - x, p[1] - z) < 3)) continue; L.push([x, z]); k++; }
+  return L;
+}
+function y3QModel(k) {
+  const g = new THREE.Group(), M = y3M;
+  if (k === 'kuzu') { y3Box(g, 0.7, 0.5, 0.45, M('#fafafa'), 0, 0.55, 0); y3Box(g, 0.28, 0.28, 0.28, M('#424242'), 0.42, 0.72, 0); for (const [a, b] of [[-0.25, -0.15], [0.25, -0.15], [-0.25, 0.15], [0.25, 0.15]]) y3Box(g, 0.1, 0.32, 0.1, M('#424242'), a, 0.16, b); }
+  else if (k === 'elma') { const a = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), M('#e53935', { roughness: 0.4 })); a.position.y = 0.22; g.add(a); y3Box(g, 0.04, 0.12, 0.04, M('#5d4037'), 0, 0.48, 0); y3Box(g, 0.14, 0.03, 0.08, M('#43a047'), 0.07, 0.48, 0); }
+  else if (k === 'testi') { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.6, 12), M('#b7643b')); t.position.y = 0.3; g.add(t); const n = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.18, 10), M('#a0522d')); n.position.y = 0.68; g.add(n); }
+  else if (k === 'mektup') { y3Box(g, 0.45, 0.03, 0.3, M('#fffde7'), 0, 0.9, 0); y3Box(g, 0.1, 0.035, 0.1, M('#c62828'), 0, 0.91, 0); }
+  else if (k === 'sepet') { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.32, 12), M('#c49a5a')); b.position.y = 0.16; g.add(b); for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), M(['#ff7043', '#ffca28', '#66bb6a', '#ef5350'][i])); f.position.set(Math.cos(i * 1.6) * 0.14, 0.34, Math.sin(i * 1.6) * 0.14); g.add(f); } }
+  else if (k === 'kedi') { y3Box(g, 0.45, 0.25, 0.22, M('#ffb74d'), 0, 0.25, 0); y3Box(g, 0.22, 0.22, 0.22, M('#ffb74d'), 0.28, 0.42, 0); for (const s of [-1, 1]) y3Box(g, 0.06, 0.1, 0.06, M('#fb8c00'), 0.3, 0.58, s * 0.07); y3Box(g, 0.28, 0.05, 0.05, M('#fb8c00'), -0.32, 0.36, 0).rotation.z = 0.6; }
+  else if (k === 'fener') { y3Box(g, 0.1, 1.6, 0.1, M('#424242'), 0, 0.8, 0); const l = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.32), new THREE.MeshStandardMaterial({ color: '#6d6d6d', emissive: '#ffb300', emissiveIntensity: 0 })); l.position.y = 1.75; g.add(l); g.userData.lamp = l; }
+  else if (k === 'teker') { const w = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.08, 8, 16), M('#6d4c41')); w.position.y = 0.42; w.rotation.y = 0.5; g.add(w); for (let i = 0; i < 3; i++) { const s = y3Box(g, 0.05, 0.78, 0.05, M('#8d6e63'), 0, 0.42, 0); s.rotation.set(0, 0.5, i * 1.05); } }
+  return g;
+}
+function y3QActive() { const S = y3S(), L = []; if (S.ch === 2) Y3L.vil.forEach((v, i) => { const q = y3Q('v' + i); if (q.on && !q.done) L.push('v' + i); }); if (S.ch === 3) { const st = y3MarchStep(); if (Y3_MQ[st]) L.push(st); } return L; }
+function y3QSync() { // modelleri kur / kaldır
+  if (!Y3.root) return; const act = y3QActive(), Q = Y3.qm || (Y3.qm = {});
+  for (const id in Q) if (!act.includes(id)) { Q[id].forEach(it => Y3.root.remove(it.g)); delete Q[id]; }
+  for (const id of act) if (!Q[id]) { const D = y3QDef(id), q = y3Q(id); q.on = true; Q[id] = y3QPos(id).map(([x, z], i) => { const g = y3QModel(D.k); g.position.set(x, K3_TOP, z); Y3.root.add(g); const it = { x, z, g, i }; if (q.got.includes(i)) { if (D.stay) y3QLit(it); else g.visible = false; } return it; }); }
+}
+function y3QLit(it) { const l = it.g.userData.lamp; if (l) { l.material.emissiveIntensity = 1.6; if (!it.light) { it.light = new THREE.PointLight('#ffb300', 1.2, 9); it.light.position.y = 1.8; it.g.add(it.light); } } }
+function y3QTake() { // E: yakındaki görev eşyası
+  const Q = Y3.qm || {};
+  for (const id in Q) { const q = y3Q(id), D = y3QDef(id), it = Q[id].find(o => !q.got.includes(o.i) && y3Near(o.x, o.z, 2.3)); if (!it) continue;
+    q.got.push(it.i); if (D.stay) y3QLit(it); else it.g.visible = false; beep(700 + q.got.length * 40, 0.08, 'triangle', 0.04);
+    for (let k = 0; k < 12; k++) K3.parts.push({ x: it.x, y: K3_TOP + 0.8, z: it.z, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 2, t: 0.8, col: ['#ffe082', '#ffffff', '#a5d6a7'][k % 3] });
+    if (q.got.length >= D.n) { q.done = true; happySound(); earn(40); showMsg(id[0] === 'v' ? `✅ ${D.ad}: hepsi tamam! +40 TL · Muhtara dön (E), köy KARTAL'a katılmayı konuşsun.` : `✅ ${D.ad}: tamam! Ordu yola devam ediyor.`); }
+    else showMsg(`${D.ad}: ${q.got.length}/${D.n}`);
+    return true; }
+  return false;
+}
+function y3MarchStep() { const mt = y3S().mt; return !mt.w1 ? 'w1' : !mt.w2 ? 'w2' : !y3Q('w4').done ? 'w4' : !y3Q('w5').done ? 'w5' : !mt.w3 ? 'w3' : 'gate'; }
+function y3QNearest() { const Q = Y3.qm || {}, P = K3.P; let best = null; for (const id in Q) { const q = y3Q(id); for (const o of Q[id]) { if (q.got.includes(o.i)) continue; const d = Math.hypot(o.x - P.x, o.z - P.z); if (!best || d < best.d) best = { d, id, o }; } } return best; }
 // ===================== GÖLGE ASKERLERİNİ YEN (kansız: dumana dönüşüp kaçarlar) =====================
 function y3Foes() { const L = []; for (const g of Y3.guards) if (!g.down) L.push({ g, x: g.x, y: K3_TOP, z: g.z }); if (Y3.wall) Y3.wall.list.forEach(s => { if (s.vis && !s.down) L.push({ s, x: s.x, y: s.y, z: s.z }); }); return L; }
 function y3FoeDown(f) {
@@ -39824,12 +39894,13 @@ if (typeof k3xUse === 'function') {
     if (y3Near(Y3L.hasan.x, Y3L.hasan.z, 2.6)) { k3pPanel(y3PanelHasan); return true; }
     if (S.ch >= 2 && y3Near(Y3L.depot.x, Y3L.depot.z, 3)) { k3pPanel(y3PanelDepot); return true; }
     if (S.ch >= 2) { const vi = Y3L.vil.findIndex(v => y3Near(v.x + 1.5, v.z + 1.5, 3)); if (vi >= 0) { Y3.vilSel = vi; k3pPanel(y3PanelVillage); return true; } }
+    if ((S.ch === 2 || S.ch === 3) && y3QTake()) return true; // yan görev eşyası
     if (S.ch === 2) { const ci = Y3.chests.findIndex((c, i) => !S.tr.harita.includes(i) && y3Near(c.x, c.z, 2.2)); if (ci >= 0) { S.tr.harita.push(ci); happySound(); const g = 150 + Math.floor(Math.random() * 150); earn(g); showMsg(`🗺 Gizli sandığı buldun! +${g} TL · ${S.tr.harita.length}/${Y3_GOALS.harita}`); return true; } }
     if (S.ch >= 2) { const k = S.crates.findIndex(([x, z]) => y3Near(x + 0.5, z + 0.5, 2.2)); if (k >= 0) { S.crates.splice(k, 1); const add = { kilic: 4 + Math.floor(Math.random() * 10), kalkan: 4 + Math.floor(Math.random() * 10), yemek: 10 + Math.floor(Math.random() * 25), cadir: Math.random() < 0.4 ? 1 : 0 }; for (const s in add) S.sup[s] += add[s]; y3CratesEnsure(); happySound(); showMsg(`📦 Malzeme sandığı: +${add.kilic} kılıç, +${add.kalkan} kalkan, +${add.yemek} yiyecek${add.cadir ? ', +1 çadır' : ''}`); return true; } }
     if (S.ch === 3) { const mt = S.mt;
       if (!mt.w1) { const pk = Y3.planks.findIndex((p, i) => i >= mt.w1n && y3Near(p.x, p.z, 2)); if (pk >= 0) { const p = Y3.planks[pk]; Y3.planks[pk] = Y3.planks[mt.w1n]; Y3.planks[mt.w1n] = p; mt.w1n++; beep(500, 0.06, 'triangle', 0.04); showMsg(`🪵 Kalas: ${mt.w1n}/8`); return true; } if (mt.w1n >= 8 && y3Near(Y3L.w1.x + 3, Y3L.w1.z, 5)) { mt.w1 = 1; happySound(); showMsg('🌉 Köprü kuruldu! Ordu dereyi geçiyor. Sıradaki: mola yeri.'); return true; } }
-      else if (!mt.w2) { const pi = Y3.pots.findIndex((p, i) => !mt.w2n.includes(i) && y3Near(p.x, p.z, 2)); if (pi >= 0) { mt.w2n.push(pi); beep(700, 0.08, 'sine', 0.04); for (let k = 0; k < 10; k++) K3.parts.push({ x: Y3.pots[pi].x, y: K3_TOP + 1, z: Y3.pots[pi].z, vx: (Math.random() - 0.5), vy: 1.5 + Math.random(), vz: (Math.random() - 0.5), t: 1.2, col: '#eceff1' }); if (mt.w2n.length >= 5) { mt.w2 = 1; happySound(); showMsg('🍲 Herkes karnını doyurdu! Sıradaki: kayalıktan keşif.'); } else showMsg(`🍲 Kazan: ${mt.w2n.length}/5`); return true; } }
-      else if (!mt.w3 && P.y >= K3_TOP + 5 && Math.hypot(P.x - Y3L.w3.x - 0.5, P.z - Y3L.w3.z - 0.5) < 2.5) { mt.w3 = 1; happySound(); showMsg('🔭 Kapıyı gördün: surlarda 30 Gölge askeri var! Ordunla kapıya yürü.'); return true; }
+      else if (!mt.w2) { const pi = Y3.pots.findIndex((p, i) => !mt.w2n.includes(i) && y3Near(p.x, p.z, 2)); if (pi >= 0) { mt.w2n.push(pi); beep(700, 0.08, 'sine', 0.04); for (let k = 0; k < 10; k++) K3.parts.push({ x: Y3.pots[pi].x, y: K3_TOP + 1, z: Y3.pots[pi].z, vx: (Math.random() - 0.5), vy: 1.5 + Math.random(), vz: (Math.random() - 0.5), t: 1.2, col: '#eceff1' }); if (mt.w2n.length >= 5) { mt.w2 = 1; happySound(); showMsg('🍲 Herkes karnını doyurdu! Sıradaki: sisli vadi.'); } else showMsg(`🍲 Kazan: ${mt.w2n.length}/5`); return true; } }
+      else if (y3MarchStep() === 'w3' && P.y >= K3_TOP + 5 && Math.hypot(P.x - Y3L.w3.x - 0.5, P.z - Y3L.w3.z - 0.5) < 2.5) { mt.w3 = 1; happySound(); showMsg('🔭 Kapıyı gördün: surlarda 30 Gölge askeri var! Ordunla kapıya yürü.'); return true; }
     }
     return old(slot, ray, ob);
   };
@@ -39862,19 +39933,28 @@ function y3PanelDepot() {
   text(`💰 Paran: ${y3Fmt(game.money)} TL`, x + 20, y + 66, 'bold 15px system-ui, sans-serif', '#ffe082');
   Object.keys(Y3_PRICE).forEach((k, i) => { const yy = y + 92 + i * 56, p = Y3_PRICE[k]; text(`${Y3_SUP_AD[k]}: ${y3Fmt(S.sup[k])}`, x + 20, yy + 22, 'bold 15px system-ui, sans-serif', '#fff'); text(`${p} TL`, x + 200, yy + 22, '13px system-ui, sans-serif', '#b0bec5');
     for (const [n, bx] of [[10, 260], [100, 360]]) uiButton(x + bx, yy + 2, 90, 32, `+${n}`, () => { const c = p * n; if (game.money < c) { showMsg(`Yetmiyor: ${y3Fmt(c)} TL lazım. Madende kaz, G ile sat!`); return; } game.money -= c; S.sup[k] += n; beep(800, 0.05, 'triangle', 0.04); }, { bg: game.money >= p * n ? '#2e7d32' : '#455a64', font: 'bold 13px system-ui, sans-serif' }); });
-  text('Her gönüllü: 1 kılıç + 1 kalkan + 2 yiyecek. Her 20 gönüllüye 1 çadır.', x + 20, y + 330, '12px system-ui, sans-serif', '#b0bec5');
+  text(`Her gönüllü: ${Y3_REC.kilic} kılıç + ${Y3_REC.kalkan} kalkan + ${Y3_REC.yemek} yiyecek. Her ${Y3_REC.tent} gönüllüye 1 çadır.`, x + 20, y + 330, '12px system-ui, sans-serif', '#b0bec5');
 }
 function y3VilDay() { return Math.floor(y3S().play / Y3_DAY); }
 function y3PanelVillage() {
   const S = y3S(), i = Y3.vilSel, v = Y3L.vil[i], V = S.vil[i] || (S.vil[i] = { joined: false, day: -1, n: 0 }), { x, y } = k3pBox(`🏡 ${v.ad.toLocaleUpperCase('tr')} KÖYÜ · MUHTAR`, 380);
   if (V.day !== y3VilDay()) { V.day = y3VilDay(); V.n = 0; }
-  if (!V.joined) { text('"Hoş geldin evlat! Köyümüz KARTAL\'a katılsın mı?"', x + 20, y + 76, 'bold 15px system-ui, sans-serif', '#fff'); text('Köyün çocuklarına hediye: 50 yiyecek. Katılınca 40 gönüllü hemen gelir.', x + 20, y + 104, '13px system-ui, sans-serif', '#cfd8dc');
+  if (!V.joined) {
+    const D = Y3_VQ[i], q = y3Q('v' + i);
+    if (!q.done) { // önce köye yardım (yan görev)
+      text(`"${D.ask}"`, x + 20, y + 76, 'bold 15px system-ui, sans-serif', '#fff');
+      text(`Yan görev: ${D.ad} · ${q.got.length}/${D.n} · köyün çevresinde ara, yanına gidip E'ye bas.`, x + 20, y + 104, '13px system-ui, sans-serif', '#cfd8dc');
+      if (!q.on) uiButton(x + 20, y + 130, 300, 42, '🤝 Yardım edeyim!', () => { q.on = true; K3B.menu = false; K3B.panel = null; showMsg(`🤝 Yan görev: ${D.ad} (${D.n} tane). Köyün çevresine dağılmışlar!`); beep(700, 0.08, 'triangle', 0.04); }, { bg: '#1565c0', font: 'bold 14px system-ui, sans-serif' });
+      else text('Görev sürüyor. Bitince köy KARTAL\'a katılmayı konuşur.', x + 20, y + 156, 'bold 14px system-ui, sans-serif', '#ffe082');
+      return;
+    }
+    text('"Bize yardım ettin evlat! Köyümüz KARTAL\'a katılsın mı?"', x + 20, y + 76, 'bold 15px system-ui, sans-serif', '#fff'); text('Köyün çocuklarına hediye: 50 yiyecek. Katılınca 40 gönüllü hemen gelir.', x + 20, y + 104, '13px system-ui, sans-serif', '#cfd8dc');
     uiButton(x + 20, y + 130, 300, 42, '🤝 50 yiyecek ver, köy katılsın', () => { if (S.sup.yemek < 50) { showMsg('50 yiyecek lazım (Ordu Deposu ya da 📦 sandıklar).'); return; } S.sup.yemek -= 50; V.joined = true; S.army += 40; happySound(); showMsg(`🤝 ${v.ad} KARTAL'a katıldı! +40 gönüllü`); }, { bg: '#2e7d32', font: 'bold 14px system-ui, sans-serif' }); return; }
-  const left = Y3_VIL_CAP - V.n, can = Math.max(0, Math.min(left, S.sup.kilic, S.sup.kalkan, Math.floor(S.sup.yemek / 2), S.seat + S.sup.cadir * 20, Y3_ARMY_GOAL - S.army));
+  const R = Y3_REC, left = Y3_VIL_CAP - V.n, can = Math.max(0, Math.min(left, Math.floor(S.sup.kilic / R.kilic), Math.floor(S.sup.kalkan / R.kalkan), Math.floor(S.sup.yemek / R.yemek), S.seat + S.sup.cadir * R.tent, Y3_ARMY_GOAL - S.army));
   text(`Bugün gelmeye hazır gönüllü: ${left} (her ${Y3_DAY / 60} dakikada yenilenir)`, x + 20, y + 72, 'bold 14px system-ui, sans-serif', '#fff');
   text(`Malzemen: ${y3Fmt(S.sup.kilic)} kılıç · ${y3Fmt(S.sup.kalkan)} kalkan · ${y3Fmt(S.sup.yemek)} yiyecek · ${y3Fmt(S.sup.cadir)} çadır`, x + 20, y + 98, '13px system-ui, sans-serif', '#cfd8dc');
   text(`⚔ Ordu: ${y3Fmt(S.army)} / ${y3Fmt(Y3_ARMY_GOAL)}`, x + 20, y + 124, 'bold 14px system-ui, sans-serif', '#ffd54f');
-  uiButton(x + 20, y + 150, 320, 44, can ? `⚔ ${can} gönüllüyü orduya al` : 'Malzeme ya da gönüllü yok', () => { if (!can) { showMsg(left <= 0 ? 'Bugünlük bu köyde gönüllü kalmadı, başka köye git.' : 'Malzeme yetmiyor: Ordu Deposu\'na uğra.'); return; } for (let k = 0; k < can; k++) { if (S.seat <= 0) { S.sup.cadir--; S.seat += 20; } S.seat--; } S.sup.kilic -= can; S.sup.kalkan -= can; S.sup.yemek -= can * 2; V.n += can; S.army += can; happySound(); showMsg(`⚔ +${can} gönüllü! Ordu: ${y3Fmt(S.army)}`); }, { bg: can ? '#2e7d32' : '#455a64', font: 'bold 14px system-ui, sans-serif' });
+  uiButton(x + 20, y + 150, 320, 44, can ? `⚔ ${can} gönüllüyü orduya al` : 'Malzeme ya da gönüllü yok', () => { if (!can) { showMsg(left <= 0 ? 'Bugünlük bu köyde gönüllü kalmadı, başka köye git.' : 'Malzeme yetmiyor: Ordu Deposu\'na uğra.'); return; } for (let k = 0; k < can; k++) { if (S.seat <= 0) { S.sup.cadir--; S.seat += R.tent; } S.seat--; } S.sup.kilic -= can * R.kilic; S.sup.kalkan -= can * R.kalkan; S.sup.yemek -= can * R.yemek; V.n += can; S.army += can; happySound(); showMsg(`⚔ +${can} gönüllü! Ordu: ${y3Fmt(S.army)}`); }, { bg: can ? '#2e7d32' : '#455a64', font: 'bold 14px system-ui, sans-serif' });
   text('Köylerin hepsini dolaş: her köyden her gün yeni gönüllü gelir.', x + 20, y + 230, '12px system-ui, sans-serif', '#b0bec5');
 }
 
@@ -39887,6 +39967,7 @@ K3H.render.push(G => {
   const showWall = S.ch >= 3; Y3.wall.list.forEach(s => { s.vis = showWall && !s.down; }); Y3.wall.update(); if (S.ch !== 3) { Y3.follow.list.forEach(s => { s.vis = false; }); Y3.follow.update(); Y3.fflags.forEach(f => { f.visible = false; }); }
   const TM = Y3T.m; TM.position.set(Y3T.x, Y3T.y, Y3T.z); TM.rotation.y = Y3T.yaw; TM.visible = S.ch !== 3; if (Y3T.on) { TM.userData.tur.rotation.y = P.yaw - Y3T.yaw; TM.userData.bar.rotation.x = Math.max(-0.15, Math.min(0.35, P.pitch)); G.hand.visible = false; } if (S.ch === 3) Y3T.on = false;
   if (typeof K3H2 !== 'undefined' && K3H2.hasan) K3H2.hasan.visible = false; // Yeraltı 2'nin Hasan'ı: Yeraltı 3'te kamptaki Hasan var
+  try { y3QSync(); } catch (e) { console.warn(e); } for (const id in (Y3.qm || {})) Y3.qm[id].forEach((it, i) => { if (it.g.visible && !it.g.userData.lamp) it.g.rotation.y = now * 0.8 + i; if (y3QDef(id).k === 'mektup') it.g.position.y = K3_TOP + Math.sin(now * 2 + i) * 0.15; });
   Y3.crateM.forEach((g, i) => { g.rotation.y = now * 0.6 + i; });
 });
 function y3Proj(x, y, z) { const v = new THREE.Vector3(x, y, z).project(K3.cam); if (v.z > 1 || v.z < -1) return null; return { x: (v.x + 1) / 2 * VIEW_W, y: (1 - v.y) / 2 * VIEW_H }; }
@@ -39895,19 +39976,22 @@ K3H.hud.push(() => {
   // görev şeridi
   const goal = S.ch === 1 ? '🌲 Kazı yerinin önündeki bayrağa görünmeden ulaş' : S.ch === 2 ? (y3TrainDone() ? '⚔ Antrenman bitti! Köylerden gönüllü topla' : '🎖 Antrenman: Zeynep\'le konuş (E)') : S.ch === 3 ? '⚔ Ordunla kazı yerine yürü' : S.ch === 4 ? (S.gateDown ? '💥 Kapı yıkıldı!' : `🛡 Tankla kapıyı kır: ${3 - S.gateHp}/3`) : S.ch >= 5 ? '🏆 Yeraltı 3 bitti · Hikâye devam edecek...' : '';
   if (goal && !overlay) { ctx.font = 'bold 14px system-ui, sans-serif'; const w = ctx.measureText(goal).width + 30; ctx.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(VIEW_W / 2 - w / 2, 92, w, 28, 10); ctx.fill(); text(goal, VIEW_W / 2, 111, 'bold 14px system-ui, sans-serif', '#ffe082', 'center');
-    if (S.ch === 2) { const a = `⚔ Ordu: ${y3Fmt(S.army)} / ${y3Fmt(Y3_ARMY_GOAL)}`; text(a, VIEW_W / 2, 140, 'bold 15px system-ui, sans-serif', '#fff', 'center'); text(`📍 X ${Math.floor(P.x)}  Z ${Math.floor(P.z)}`, VIEW_W - 140, 360, 'bold 13px ui-monospace, monospace', '#b2ebf2', 'right'); const PK = Y3.pk; if (PK && PK.on) text(`⏱ Parkur: ${Math.ceil(PK.t)} sn · halka ${PK.i + 1}/${Y3.rings.length}`, VIEW_W / 2, 164, 'bold 14px system-ui, sans-serif', '#ffd600', 'center'); } }
+    if (S.ch === 2) { const a = `⚔ Ordu: ${y3Fmt(S.army)} / ${y3Fmt(Y3_ARMY_GOAL)}`; text(a, VIEW_W / 2, 140, 'bold 15px system-ui, sans-serif', '#fff', 'center'); text(`📍 X ${Math.floor(P.x)}  Z ${Math.floor(P.z)}`, VIEW_W - 140, 360, 'bold 13px ui-monospace, monospace', '#b2ebf2', 'right'); const PK = Y3.pk; if (PK && PK.on) text(`⏱ Parkur: ${Math.ceil(PK.t)} sn · halka ${PK.i + 1}/${Y3.rings.length}`, VIEW_W / 2, 164, 'bold 14px system-ui, sans-serif', '#ffd600', 'center'); }
+    // yan görevler: ilerleme ve en yakın eşyanın uzaklığı
+    const act = y3QActive(); act.forEach((id, k) => { const D = y3QDef(id), q = y3Q(id); text(`${D.ad}: ${q.got.length}/${D.n}`, VIEW_W - 24, 400 + k * 20, 'bold 13px system-ui, sans-serif', '#ffe082', 'right'); });
+    const nb = act.length ? y3QNearest() : null; if (nb) { const a = Math.atan2(nb.o.x - P.x, nb.o.z - P.z), rel = a - Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)), dir = ['⬆', '↗', '➡', '↘', '⬇', '↙', '⬅', '↖'][((Math.round(-rel / (Math.PI / 4)) % 8) + 8) % 8]; text(`${dir} en yakın: ${Math.round(nb.d)} m`, VIEW_W - 24, 400 + act.length * 20, 'bold 13px system-ui, sans-serif', '#b2ebf2', 'right'); } }
   // devriyelerin başında ? ve !
   for (const g of Y3.guards) { if (g.aware < 0.06) continue; const p = y3Proj(g.x, K3_TOP + 2.5, g.z); if (!p) continue; const bang = g.aware > 0.75; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(p.x, p.y - 12, 16, 0, 7); ctx.fill(); ctx.strokeStyle = bang ? '#ff5252' : '#ffeb3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y - 12, 16, -Math.PI / 2, -Math.PI / 2 + g.aware * Math.PI * 2); ctx.stroke(); text(bang ? '!' : '?', p.x, p.y - 4, 'bold 22px system-ui, sans-serif', bang ? '#ff5252' : '#ffeb3b', 'center'); }
   if (S.ch === 1 && P.x > 100) text(y3InBush(P.x, P.z) ? (y3Crouch() ? '🌿 Saklanıyorsun' : '🌿 Çalıdasın: çömel (Ctrl)') : y3Crouch() ? '🧎 Çömeliyorsun' : '', VIEW_W / 2, VIEW_H - 120, 'bold 14px system-ui, sans-serif', '#a5d6a7', 'center');
   // yakınındaki kişi / şey
-  const hint = Y3T.on ? '' : Math.hypot(P.x - Y3T.x, P.z - Y3T.z) < 3.6 && S.ch !== 3 && S.ch !== 1 ? 'E: Tanka bin' : y3Near(Y3L.zeynep.x, Y3L.zeynep.z, 2.6) ? 'E: Yüzbaşı Zeynep ile konuş' : y3Near(Y3L.hasan.x, Y3L.hasan.z, 2.6) ? 'E: Madenci Hasan ile konuş' : S.ch >= 2 && y3Near(Y3L.depot.x, Y3L.depot.z, 3) ? 'E: Ordu Deposu' : S.ch >= 2 && Y3L.vil.some(v => y3Near(v.x + 1.5, v.z + 1.5, 3)) ? 'E: Muhtarla konuş' : S.ch >= 2 && S.crates.some(([x, z]) => y3Near(x + 0.5, z + 0.5, 2.2)) ? 'E: Malzeme sandığını aç' : '';
+  const hint = Y3T.on ? '' : Math.hypot(P.x - Y3T.x, P.z - Y3T.z) < 3.6 && S.ch !== 3 && S.ch !== 1 ? 'E: Tanka bin' : y3Near(Y3L.zeynep.x, Y3L.zeynep.z, 2.6) ? 'E: Yüzbaşı Zeynep ile konuş' : y3Near(Y3L.hasan.x, Y3L.hasan.z, 2.6) ? 'E: Madenci Hasan ile konuş' : S.ch >= 2 && y3Near(Y3L.depot.x, Y3L.depot.z, 3) ? 'E: Ordu Deposu' : S.ch >= 2 && Y3L.vil.some(v => y3Near(v.x + 1.5, v.z + 1.5, 3)) ? 'E: Muhtarla konuş' : S.ch >= 2 && S.crates.some(([x, z]) => y3Near(x + 0.5, z + 0.5, 2.2)) ? 'E: Malzeme sandığını aç' : (S.ch === 2 || S.ch === 3) && (() => { const n = y3QNearest(); return n && n.d < 2.3; })() ? 'E: Al / yak' : '';
   if (hint && !overlay) { ctx.font = 'bold 15px system-ui, sans-serif'; const w = ctx.measureText(hint).width + 24; ctx.fillStyle = 'rgba(0,0,0,0.6)'; roundRect(VIEW_W / 2 - w / 2, VIEW_H / 2 + 40, w, 30, 8); ctx.fill(); text(hint, VIEW_W / 2, VIEW_H / 2 + 61, 'bold 15px system-ui, sans-serif', '#fff', 'center'); }
   if (Y3T.on) text('🛡 W/S ileri-geri · A/D dön · fare: taret · F / sol tık: ateş · E: in', VIEW_W / 2, VIEW_H - 96, 'bold 13px system-ui, sans-serif', '#c5e1a5', 'center');
   // Hasan'ın uyarısı
   if (Y3.warn) { const x = 20, y = VIEW_H - 210, w = 420; ctx.fillStyle = 'rgba(10,8,14,0.85)'; roundRect(x, y, w, 84, 12); ctx.fill(); ctx.strokeStyle = '#ffb74d'; ctx.lineWidth = 2; ctx.stroke(); y3Face('hasan', x + 42, y + 42, 30); text('MADENCİ HASAN', x + 84, y + 26, 'bold 13px system-ui, sans-serif', '#ffb74d'); wrapText(Y3.warn.txt, 'bold 15px system-ui, sans-serif', w - 100).forEach((l, k) => text(l, x + 84, y + 50 + k * 20, 'bold 15px system-ui, sans-serif', '#fff')); }
   if (Y3.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, Y3.fade)})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
 });
-if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['ordu', 'gonullu', 'koy', 'kartal', 'zeynep', 'antrenman', 'gizlen', 'tank', 'kerem'], () => { const S = y3S(); return S.ch === 1 ? '🌲 Kazı yerinin önündeki bayrağa görünmeden ulaş: çalıların arkasında çömel (Ctrl), devriyelerin sarı görüş konisine girme. "?" çıkarsa hemen saklan!' : S.ch === 2 ? `🎖 Zeynep'le konuş (E): 8 antrenman ve ordu (${y3Fmt(S.army)}/${y3Fmt(Y3_ARMY_GOAL)}). Gönüllüler köylerden gelir; her gönüllüye 1 kılıç, 1 kalkan, 2 yiyecek, 20 kişiye 1 çadır gerekir. Para için madende kaz ve G ile sat.` : S.ch === 3 ? '⚔ Ordunla doğuya, kazı yerine yürü: köprü, mola ve keşif görevlerini yap.' : S.ch === 4 ? '🛡 Tanka bin (E) ve kapıya 3 kez ateş et!' : '🏆 Hikâye bitti; devamı Yeraltı 4\'te!'; }]);
+if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['ordu', 'gonullu', 'koy', 'kartal', 'zeynep', 'antrenman', 'gizlen', 'tank', 'kerem'], () => { const S = y3S(); return S.ch === 1 ? '🌲 Kazı yerinin önündeki bayrağa görünmeden ulaş: çalıların arkasında çömel (Ctrl), devriyelerin sarı görüş konisine girme. "?" çıkarsa hemen saklan!' : S.ch === 2 ? `🎖 Zeynep'le konuş (E): 8 antrenman ve ordu (${y3Fmt(S.army)}/${y3Fmt(Y3_ARMY_GOAL)}). Gönüllüler köylerden gelir; her gönüllüye 1 kılıç, 1 kalkan, 3 yiyecek, 10 kişiye 1 çadır gerekir; köyler önce yardım ister (yan görev). Para için madende kaz ve G ile sat.` : S.ch === 3 ? '⚔ Ordunla doğuya, kazı yerine yürü: köprü, mola ve keşif görevlerini yap.' : S.ch === 4 ? '🛡 Tanka bin (E) ve kapıya 3 kez ateş et!' : '🏆 Hikâye bitti; devamı Yeraltı 4\'te!'; }]);
 
 </script>
 </body>
