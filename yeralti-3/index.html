@@ -39732,7 +39732,17 @@ function y3Tour(finalOnly) {
   y3cStart('tour');
 }
 function y3TourRestore() { const S = y3S(), B = S.tourBack; if (!B) return; S.ch = B.ch; S.done = B.done; S.seen = B.seen; S.scenes = B.scenes; delete S.tourBack; try { save(); } catch (e) { /* kayıt */ } }
-if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = function () { const c = String(codeText || '').trim(); if (c === Y3_TOUR_CODE || c === ENDING_CODE) { codeText = ''; y3Tour(c === ENDING_CODE); return; } return old(); }; }
+if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = function () { const c = String(codeText || '').trim(); if (c === Y3_TOUR_CODE || c === ENDING_CODE) { codeText = ''; y3Tour(c === ENDING_CODE); return; } if (y3GiftCodeOk(c)) { codeText = ''; y3GiftByCode(c); return; } if (c === '3003') { codeText = ''; showMsg('3003 Yeraltı 2\'de yazılır: oradan hediye kodunu al, buraya yaz!'); return; } return old(); }; }
+// Yeraltı 2'nin verdiği 8 haneli hediye kodu (başka bilgisayarda / sitede de çalışır, bir kez)
+function y3GiftCodeOk(c) { if (!/^3[01]\d{6}$/.test(c)) return false; const p = +c.slice(0, 2), r = +c.slice(2, 6), k = +c.slice(6); return r >= 1000 && k === (p * r * 7 + 13) % 97; }
+function y3GiftByCode(c) {
+  const S = y3S(), won = c.startsWith('31'), had = S.y2gift === 'bitirdi' || S.y2gift === 'oynadi';
+  if (S.y2gift === 'bitirdi' || (had && !won)) { showMsg('🎁 Yeraltı 2 hediyeni zaten aldın!'); return; }
+  if (had && won) { earn(20000); S.sup.kilic += 100; S.sup.kalkan += 100; S.sup.yemek += 300; S.sup.cadir += 10; S.y2gift = 'bitirdi'; showMsg('🎖 YERALTI 2 KAHRAMANI! Küçük hediyenin üstüne: +20.000 TL ve 100 kılıç, 100 kalkan, 300 yiyecek, 10 çadır!'); }
+  else if (won) { earn(25000); S.sup.kilic += 100; S.sup.kalkan += 100; S.sup.yemek += 300; S.sup.cadir += 10; S.y2gift = 'bitirdi'; showMsg('🎖 YERALTI 2 KAHRAMANI! +25.000 TL ve ordu için 100 kılıç, 100 kalkan, 300 yiyecek, 10 çadır!'); }
+  else { earn(5000); S.y2gift = 'oynadi'; showMsg('🎁 Yeraltı 2 hediyesi: +5.000 TL!'); }
+  overlay = null; happySound(); try { save(); } catch (e) { /* kayıt */ }
+}
 // Yeraltı 2'den gelenlere hoş geldin hediyesi (bir kez): bitirdiysen büyük, oynadıysan küçük
 const Y2_SAVE_KEY = 'derinlere-kaz-kayit';
 function y3Y2Gift() {

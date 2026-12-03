@@ -39168,5 +39168,16 @@ if (typeof K3H !== 'undefined') K3H.hud.push(() => { if (game && game.noclip && 
 
 
 <!-- eşyalar, araçlar, göl, yaratıklar --><!-- YERALTI 2: birinci şahıs 3B maden -->
+<script data-dosya="kazi3d-y3hediye.js">
+// YERALTI 3 HEDİYE KODU: Yeraltı 3 başka bilgisayarda / sitede açılsa da hediye gelsin diye 8 haneli kod.
+// 31xxxxyy = End Bekçisi'ni yendi (büyük hediye), 30xxxxyy = oynadı (küçük hediye); yy = kontrol hanesi.
+const Y3H_SHOW_CODE = '3003';
+function y3hMake(won) { const p = won ? 31 : 30, r = 1000 + Math.floor(Math.random() * 9000), c = (p * r * 7 + 13) % 97; return String(p) + r + String(c).padStart(2, '0'); }
+function y3hCode() { const won = !!(game.k3 && game.k3.end && game.k3.end.won), C = game.y3code; if (!C || C.won !== won) game.y3code = { won, code: y3hMake(won) }; return game.y3code; }
+function y3hShow() { const C = y3hCode(); showMsg((C.won ? '🎖 YERALTI 3 HEDİYE KODUN (büyük hediye): ' : '🎁 YERALTI 3 HEDİYE KODUN: ') + C.code + ' · Yeraltı 3\'te marketi aç (K), kod kutusuna yaz!'); message.t = 14; try { save(); } catch (e) { /* kayıt */ } }
+if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = function () { if (String(codeText || '').trim() === Y3H_SHOW_CODE) { codeText = ''; if (!game.k3) { showMsg('Önce 3B madende biraz oyna, sonra kodunu al!'); return; } overlay = null; y3hShow(); happySound(); return; } return old(); }; }
+if (typeof K3H !== 'undefined') K3H.update.push(() => { const E = game.k3 && game.k3.end; if (E && E.won && !game.y3codeShown && state === 'playing' && !overlay) { game.y3codeShown = true; setTimeout(y3hShow, 6000); } }); // End'i yenince bir kez kendiliğinden
+if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['yeralti 3', 'yeraltı 3', 'hediye kodu', 'hediye'], () => '🎁 Yeraltı 3 hediye kodunu görmek için marketteki (K) kod kutusuna 3003 yaz. End Bekçisi\'ni yendiysen büyük hediye kodu çıkar!']);
+</script>
 </body>
 </html>
