@@ -28479,7 +28479,8 @@ function giveBestGift() {
   game.lantern = true;
   game.ladders += BEST_GIFT;
   game.potions += BEST_GIFT;
-  showMsg(`Kod kabul edildi! ${MATS[best].name} zırh, kazma, balta, Elitra, her eşyadan ${BEST_GIFT} ve HER MADENDEN ${MINE_GIFT.toLocaleString('tr-TR')} tane!`);
+  game.k3t = Object.assign(game.k3t || {}, { hukumdar: 1 }); // 3B: hançer, tüfek, lazer, ağ halatı, yapışkan bot
+  showMsg(`Kod kabul edildi! ${MATS[best].name} zırh, kazma, balta, Elitra, Hükümdar silahları (hançer, tüfek, lazer, ağ, bot), her eşyadan ${BEST_GIFT} ve HER MADENDEN ${MINE_GIFT.toLocaleString('tr-TR')} tane!`);
 }
 
 // ===================== Etkileşim =====================
