@@ -39379,10 +39379,12 @@ function y3cBuild() {
   Y3C.me = y3Avatar('me'); Y3C.zey = y3Avatar('zeynep'); Y3C.has = y3Avatar('hasan'); Y3C.ker = y3Avatar('kerem'); Y3C.cmd = y3Commander(); Y3C.sol = y3Soldier('golge', true); Y3C.sol2 = y3Soldier('golge', false); Y3C.hold = [y3Soldier('golge', false), y3Soldier('golge', false)];
   Y3C.jet = y3Jet(); Y3C.tank = y3TankModel();
   for (const o of [Y3C.me, Y3C.zey, Y3C.has, Y3C.ker, Y3C.cmd, Y3C.sol, Y3C.sol2, Y3C.hold[0], Y3C.hold[1], Y3C.jet, Y3C.tank]) S.add(o);
+  { const b = new THREE.Group(), brass = M('#d4a017', { metalness: 0.9, roughness: 0.25 }), body = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 14), brass), tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 14), M('#b87333', { metalness: 0.9, roughness: 0.2 })); body.rotation.x = Math.PI / 2; tip.rotation.x = -Math.PI / 2; tip.position.z = -0.095; b.add(body, tip); b.scale.setScalar(1.7); b.visible = false; S.add(b); Y3C.bullet = b; // finaldeki mermi (ağır çekim)
+    Y3C.ripples = []; for (let k = 0; k < 7; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.006, 6, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false })); r.visible = false; S.add(r); Y3C.ripples.push(r); } }
   Y3C.scene = S; Y3C.cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 2000); Y3C.built = true;
 }
 function y3Put(o, st, x, y, z, yaw) { const O = Y3O[st]; o.visible = true; o.position.set(O[0] + x, O[1] + y, O[2] + z); if (yaw !== undefined) o.rotation.y = yaw; }
-function y3Hide() { for (const o of [Y3C.me, Y3C.zey, Y3C.has, Y3C.ker, Y3C.cmd, Y3C.sol, Y3C.sol2, Y3C.hold[0], Y3C.hold[1], Y3C.jet, Y3C.tank]) o.visible = false; for (const C of [Y3C.army, Y3C.wallSold, Y3C.gateArmy, Y3C.enemy, Y3C.ours]) C.list.forEach(s => { s.vis = false; }); Y3C.flags.forEach(f => { f.visible = false; }); Y3C.dust.forEach(d => { d.visible = false; }); }
+function y3Hide() { for (const o of [Y3C.me, Y3C.zey, Y3C.has, Y3C.ker, Y3C.cmd, Y3C.sol, Y3C.sol2, Y3C.hold[0], Y3C.hold[1], Y3C.jet, Y3C.tank]) o.visible = false; for (const C of [Y3C.army, Y3C.wallSold, Y3C.gateArmy, Y3C.enemy, Y3C.ours]) C.list.forEach(s => { s.vis = false; }); Y3C.flags.forEach(f => { f.visible = false; }); Y3C.dust.forEach(d => { d.visible = false; }); if (Y3C.bullet) { Y3C.bullet.visible = false; Y3C.ripples.forEach(r => { r.visible = false; }); } }
 function y3Cam(st, p, l) { const O = Y3O[st]; return { pos: [O[0] + p[0], O[1] + p[1], O[2] + p[2]], look: [O[0] + l[0], O[1] + l[1], O[2] + l[2]] }; }
 const Y3_SKY = { sky: '#7ec8f0', cp: '#8fd0ff', camp: '#0b1430', forest: '#cfe8f3', hq: '#120c0a', tent: '#1a140c', plain: '#9cd3f0', gate: '#a9b9c6', gatedusk: '#d98a5a', yard: '#c9b38f' };
 const Y3_SC = {
@@ -39530,9 +39532,10 @@ function y3cTick(dt) {
     if (C.t > 11 && adv) { if (C.seq === 'tour') y3TourRestore(); C.on = false; C.phase = 'talk'; try { k3Save(); save(); } catch (e) { /* kayıt */ } location.reload(); } // ana menü (giriş ekranı)
     return;
   }
+  if (C.phase === 'bullet') { if (C.t >= Y3_BT) { C.phase = 'black'; C.t = 0; C.silence = true; C.badge = false; y3cEnd(); return; } try { y3Hide(); y3Yard(8, 3); y3BulletPos(C.t); } catch (e) { console.warn('mermi', e); } for (const A of [Y3C.enemy, Y3C.ours]) A.update(); return; }
   const id = C.list[C.i], sc = Y3_SC[id]; if (!sc) return; const full = y3Txt(typeof sc.txt === 'function' ? sc.txt() : sc.txt), spd = sc.slow ? 9 : C.seq === 'tour' ? 55 : 30; if (C.chars >= full.length && C.fullAt == null) C.fullAt = C.t;
   if (C.chars < full.length) { C.chars = Math.min(full.length, C.chars + dt * spd); if (adv) C.chars = full.length; }
-  else if (adv || (C.seq === 'tour' && C.fullAt != null && C.t > C.fullAt + 2.2)) { if (sc.trigger) { y3S().scenes[id] = true; y3Bam(); C.phase = 'black'; C.t = 0; C.silence = true; C.badge = false; y3cEnd(); return; } y3cNext(); return; }
+  else if (adv || (C.seq === 'tour' && C.fullAt != null && C.t > C.fullAt + 2.2)) { if (sc.trigger) { y3S().scenes[id] = true; y3Bam(); C.phase = 'bullet'; C.t = 0; C.silence = true; C.badge = false; try { if (typeof k3snNoise === 'function') setTimeout(() => k3snNoise(4.6, 0.05, 220), 500); } catch (e) { /* ses */ } return; } y3cNext(); return; }
   try { y3Hide(); if (sc.set) sc.set(C.t, dt); } catch (e) { console.warn('sahne', id, e); }
   const now = performance.now() / 1000; Y3C.flags.forEach(f => y3Wave(f, now));
   if (Y3C.flame) { Y3C.flame.scale.set(1 + Math.sin(now * 13) * 0.12, 1 + Math.sin(now * 9) * 0.2, 1); Y3C.fireL.intensity = 2 + Math.sin(now * 17) * 0.4; }
@@ -39560,6 +39563,7 @@ function y3cDraw() {
   }
   const sc = Y3_SC[C.list[C.i]]; if (!sc) return;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
+  if (C.phase === 'bullet') { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.65); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); ctx.fillStyle = g; ctx.fillRect(0, bar, W, H - bar * 2); return; }
   const full = y3Txt(typeof sc.txt === 'function' ? sc.txt() : sc.txt), font = 'bold 22px system-ui, sans-serif', bx = 30, bw = W - 60, bh = 132, by = H - bar - bh - 10, tx = bx + 122, lines = wrapText(full, font, bw - (tx - bx) - 24);
   const col = { cmd: '#ef5350', asker: '#ef5350', kerem: '#64b5f6', me: '#81c784', zeynep: '#4dd0e1', hasan: '#ffb74d' }[sc.who] || '#ffb74d';
   ctx.fillStyle = 'rgba(10,8,14,0.88)'; roundRect(bx, by, bw, bh, 16); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
@@ -39567,6 +39571,24 @@ function y3cDraw() {
   let left = Math.floor(C.chars); lines.forEach((ln, k) => { const part = ln.slice(0, Math.max(0, left)); left -= ln.length + 1; if (part) text(part, tx, by + 60 + k * 28, font, '#ffffff'); });
   const done = C.chars >= full.length; text(done ? '▶ Boşluk / tıkla' : 'Boşluk: yazıyı tamamla', bx + bw - 16, by + bh - 12, '12px system-ui, sans-serif', done ? `rgba(255,224,130,${0.6 + Math.sin(now * 5) * 0.4})` : 'rgba(255,255,255,0.45)', 'right');
   if (C.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, C.fade)})`; ctx.fillRect(0, 0, W, H); }
+}
+// FİNAL: mermi ağır çekimde Asaf'a gider. Önce kamera merminin hemen arkasında (önde mermi, ileride Asaf),
+// sonra yandan bakar; tam değecekken ekran kararır (değme anı gösterilmez, kan yok).
+const Y3_BT = 5.2;
+function y3BulletPath() {
+  const O = Y3O.yard, gun = Y3C.sol.userData.gun, a = new THREE.Vector3(0, 0, -0.45); Y3C.sol.updateMatrixWorld(true); gun.localToWorld(a);
+  const b = new THREE.Vector3(O[0] + 0.15, O[1] + 1.32, O[2]), d = b.clone().sub(a).normalize(), side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
+  return { a, b, d, side };
+}
+function y3BulletP(t) { return t < 3.4 ? 0.86 * (t / 3.4) : 0.86 + 0.105 * Math.min(1, (t - 3.4) / (Y3_BT - 3.4)); } // en son çok yavaş, asla değmez
+function y3BulletPos(t) {
+  const L = y3BulletPath(), p = y3BulletP(t), pos = L.a.clone().lerp(L.b, p), B = Y3C.bullet; B.visible = true; B.position.copy(pos); B.lookAt(L.b); B.rotateZ(t * 9);
+  Y3C.ripples.forEach((r, k) => { const q = p - (k + 1) * 0.035; if (q <= 0) { r.visible = false; return; } r.visible = true; r.position.copy(L.a.clone().lerp(L.b, q)); r.lookAt(L.b); const s = 1.2 + k * 0.45; r.scale.set(s, s, s); r.material.opacity = 0.28 * (1 - k / 7); });
+}
+function y3BulletCam(t) {
+  const L = y3BulletPath(), pos = L.a.clone().lerp(L.b, y3BulletP(t)), up = new THREE.Vector3(0, 1, 0);
+  if (t < 3.4) { const c = pos.clone().addScaledVector(L.d, -1.0).addScaledVector(up, 0.16).addScaledVector(L.side, 0.2); return { pos: c.toArray(), look: L.b.toArray() }; } // merminin arkasında: önde mermi, ileride Asaf
+  const u = (t - 3.4) / (Y3_BT - 3.4), mid = pos.clone().lerp(L.b, 0.35), c = mid.clone().addScaledVector(L.side, 4.2 - u * 1.0).addScaledVector(up, 0.25); return { pos: c.toArray(), look: mid.toArray() }; // yandan
 }
 function y3cRender(G) {
   const C = Y3C, id = C.list[C.i], sc = Y3_SC[id]; if (!C.built || !sc || C.phase === 'black') return false;
@@ -39576,7 +39598,7 @@ function y3cRender(G) {
   if (sc.dawn) { const u = Math.min(1, C.t / 9); night = 1 - u; S.background.set(new THREE.Color('#0b1430').lerp(new THREE.Color('#f3a86b'), u)); } else S.background.set(sky);
   S.fog.color.copy(S.background); const inside = sc.st === 'hq' || sc.st === 'tent' || sc.st === 'cp'; S.fog.near = inside ? 30 : 60; S.fog.far = inside ? 200 : (sc.st === 'sky' ? 320 : 520);
   C.stars.visible = night > 0.05; C.stars.material.opacity = night; C.hemi.intensity = sc.st === 'hq' ? 0.25 : sc.st === 'tent' ? 0.4 : 1.0 - night * 0.75; C.sun.intensity = inside ? 0.2 : 0.9 - night * 0.8; C.hemi.color.set(sc.dusk ? '#ffcc99' : '#ffffff');
-  const c = sc.cam(C.t); cam.position.set(c.pos[0], c.pos[1], c.pos[2]); cam.lookAt(c.look[0], c.look[1], c.look[2]);
+  const c = C.phase === 'bullet' ? y3BulletCam(C.t) : sc.cam(C.t); cam.position.set(c.pos[0], c.pos[1], c.pos[2]); cam.lookAt(c.look[0], c.look[1], c.look[2]);
   G.R.clear(); G.R.render(S, cam); return true;
 }
 if (typeof k3Update === 'function') { const old = k3Update; k3Update = function (dt) { if (Y3C.on) { K3.on = true; y3cTick(dt); return; } y3Pre(); return old(dt); }; }
