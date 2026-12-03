@@ -39506,7 +39506,7 @@ function y3cStart(id) {
 }
 function y3cNext() {
   const C = Y3C, S = y3S(); if (C.i >= 0 && C.list[C.i]) S.scenes[C.list[C.i]] = true;
-  C.i++; C.t = 0; C.chars = 0;
+  C.i++; C.t = 0; C.chars = 0; C.fullAt = null;
   if (C.i >= C.list.length) { y3cEnd(); return; }
   const sc = Y3_SC[C.list[C.i]], prev = Y3_SC[C.list[C.i - 1]] || {}; C.fade = sc.fadeIn ? 1 : (sc.st !== prev.st ? 1 : 0); C.fadeSpd = sc.fadeIn ? 1 / sc.fadeIn : 1.4;
   y3Hide(); if (sc.start) try { sc.start(); } catch (e) { /* ses */ }
@@ -39515,7 +39515,7 @@ function y3cNext() {
 }
 function y3cEnd() {
   const C = Y3C, S = y3S(), id = C.seq; S.seen[id] = true; y3Wind(false);
-  if (id === 'fin') { C.phase = 'black'; C.t = 0; C.silence = true; S.ch = 5; S.done = true; try { save(); } catch (e) { /* kayıt */ } return; }
+  if (id === 'fin' || id === 'tour') { C.phase = 'black'; C.t = 0; C.silence = true; if (id === 'fin') { S.ch = 5; S.done = true; } try { save(); } catch (e) { /* kayıt */ } return; }
   C.on = false; try { Y3_SEQ[id].done(); } catch (e) { console.warn(e); }
   if (id === 'c1') return; // sıradaki bölüm açıldı
   try { k3Save(); save(); } catch (e) { /* kayıt */ }
@@ -39526,13 +39526,13 @@ function y3cTick(dt) {
   if (typeof K3SN !== 'undefined' && K3SN.wind) K3SN.wind.gain.value += ((K3SN.windTarget || 0) - K3SN.wind.gain.value) * 0.05;
   if (C.phase === 'black') { // tetik sesi → siyah ekran, 3 sn tam sessizlik, YERALTI 3 — SON
     if (C.t > 3 && C.silence) { C.silence = false; try { const s = typeof ensureBgSong === 'function' ? ensureBgSong() : null; if (s) s.currentTime = 0; } catch (e) { /* müzik yok */ } }
-    if (C.t > 7 && !C.badge) { C.badge = true; y3Badge(); }
-    if (C.t > 11 && adv) { C.on = false; C.phase = 'talk'; try { k3Save(); save(); } catch (e) { /* kayıt */ } location.reload(); } // ana menü (giriş ekranı)
+    if (C.t > 7 && !C.badge) { C.badge = true; if (C.seq !== 'tour') y3Badge(); }
+    if (C.t > 11 && adv) { if (C.seq === 'tour') y3TourRestore(); C.on = false; C.phase = 'talk'; try { k3Save(); save(); } catch (e) { /* kayıt */ } location.reload(); } // ana menü (giriş ekranı)
     return;
   }
-  const id = C.list[C.i], sc = Y3_SC[id]; if (!sc) return; const full = y3Txt(typeof sc.txt === 'function' ? sc.txt() : sc.txt), spd = sc.slow ? 9 : 30;
+  const id = C.list[C.i], sc = Y3_SC[id]; if (!sc) return; const full = y3Txt(typeof sc.txt === 'function' ? sc.txt() : sc.txt), spd = sc.slow ? 9 : C.seq === 'tour' ? 55 : 30; if (C.chars >= full.length && C.fullAt == null) C.fullAt = C.t;
   if (C.chars < full.length) { C.chars = Math.min(full.length, C.chars + dt * spd); if (adv) C.chars = full.length; }
-  else if (adv) { if (sc.trigger) { y3S().scenes[id] = true; y3Bam(); C.phase = 'black'; C.t = 0; C.silence = true; C.badge = false; y3cEnd(); return; } y3cNext(); return; }
+  else if (adv || (C.seq === 'tour' && C.fullAt != null && C.t > C.fullAt + 2.2)) { if (sc.trigger) { y3S().scenes[id] = true; y3Bam(); C.phase = 'black'; C.t = 0; C.silence = true; C.badge = false; y3cEnd(); return; } y3cNext(); return; }
   try { y3Hide(); if (sc.set) sc.set(C.t, dt); } catch (e) { console.warn('sahne', id, e); }
   const now = performance.now() / 1000; Y3C.flags.forEach(f => y3Wave(f, now));
   if (Y3C.flame) { Y3C.flame.scale.set(1 + Math.sin(now * 13) * 0.12, 1 + Math.sin(now * 9) * 0.2, 1); Y3C.fireL.intensity = 2 + Math.sin(now * 17) * 0.4; }
@@ -39554,7 +39554,7 @@ function y3cDraw() {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const a = Math.max(0, Math.min(1, (C.t - 3) / 2)); if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = '#ff6d00'; ctx.shadowBlur = 25; text('YERALTI 3 — SON', W / 2, 230, 'bold 56px system-ui, sans-serif', '#ffb300', 'center'); ctx.restore(); }
     const b = Math.max(0, Math.min(1, (C.t - 5.5) / 1.5)); if (b > 0) text('Hikâye devam edecek...', W / 2, 290, 'italic 24px Georgia, serif', `rgba(236,239,241,${b})`, 'center');
-    const c = Math.max(0, Math.min(1, (C.t - 7) / 1)); if (c > 0) text('🏆 Rozet: Kalbin Sırrı', W / 2, 350, 'bold 20px system-ui, sans-serif', `rgba(255,224,130,${c})`, 'center');
+    const c = Math.max(0, Math.min(1, (C.t - 7) / 1)); if (c > 0) text(C.seq === 'tour' ? '⏩ Hikâye turu bitti · oyun kaldığın yerden devam eder' : '🏆 Rozet: Kalbin Sırrı', W / 2, 350, 'bold 20px system-ui, sans-serif', `rgba(255,224,130,${c})`, 'center');
     if (C.t > 11) text('Boşluk / tıkla: ana menü', W / 2, H - 40, '14px system-ui, sans-serif', `rgba(255,255,255,${0.5 + Math.sin(now * 4) * 0.3})`, 'center');
     return;
   }
@@ -39698,6 +39698,19 @@ function y3Caught() {
   setTimeout(() => { y3Tp(Y3L.camp.x + 3, Y3L.camp.z + 3, 0); y3GuardsBuild(); Y3.warn = { t: 9, txt: 'Görünmemelisin! Komutan senin öldüğünü sanmalı.' }; showMsg('⚠ Gölge Ordusu senin yaşadığını öğrendi! Kazı yerinde daha çok asker var. (Zeynep seni ormana geri bırakır: E)'); try { k3Save(); save(); } catch (e) { /* kayıt */ } }, 700);
 }
 
+// KODLAR: 3333 = bütün hikâyenin önemli sahneleri hızlı tur (kendiliğinden akar), 1923 = sadece final. İlerleme değişmez.
+const Y3_TOUR_CODE = '3333';
+Y3_SEQ.tour = { list: [], done: () => {} };
+function y3Tour(finalOnly) {
+  if (Y3C.on) return; const S = y3S();
+  if (!S.tourBack) S.tourBack = JSON.parse(JSON.stringify({ ch: S.ch, done: S.done, seen: S.seen, scenes: S.scenes }));
+  Y3_SEQ.tour.list = [].concat(...(finalOnly ? ['fin'] : ['intro', 'c1', 'c3', 'gate', 'fin']).map(i => Y3_SEQ[i].list));
+  S.seen.tour = false; Y3_SEQ.tour.list.forEach(s => { delete S.scenes[s]; });
+  overlay = null; if (typeof K3B !== 'undefined') { K3B.menu = false; K3B.panel = null; } Y3T.on = false;
+  y3cStart('tour');
+}
+function y3TourRestore() { const S = y3S(), B = S.tourBack; if (!B) return; S.ch = B.ch; S.done = B.done; S.seen = B.seen; S.scenes = B.scenes; delete S.tourBack; try { save(); } catch (e) { /* kayıt */ } }
+if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = function () { const c = String(codeText || '').trim(); if (c === Y3_TOUR_CODE || c === ENDING_CODE) { codeText = ''; y3Tour(c === ENDING_CODE); return; } return old(); }; }
 // Yeraltı 2'den gelenlere hoş geldin hediyesi (bir kez): bitirdiysen büyük, oynadıysan küçük
 const Y2_SAVE_KEY = 'derinlere-kaz-kayit';
 function y3Y2Gift() {
@@ -39717,6 +39730,7 @@ K3H.update.push(dt => {
   if (!Y3.built || typeof game === 'undefined' || !game || !game.k3) return; const S = y3S(), P = K3.P; Y3.t += dt; S.play += dt; Y3T.cd = Math.max(0, Y3T.cd - dt);
   if (Y3.fade > 0) Y3.fade = Math.max(0, Y3.fade - dt); if (Y3.warn) { Y3.warn.t -= dt; if (Y3.warn.t <= 0) Y3.warn = null; }
   if (S.ch === 0 && !S.seen.intro && state === 'playing' && !overlay && (!Y3.introWait || Y3.t > Y3.introWait)) { if (!Y3.introWait) { Y3.introWait = Y3.t + 1.2; return; } y3cStart('intro'); return; }
+  if (S.tourBack && !Y3C.on) y3TourRestore(); // tur yarıda kaldıysa kayıt eski hâline döner
   if (S.ch >= 1 && !S.y2gift) y3Y2Gift();
   if (S.ch === 1) { if (!Y3.guards.length) y3GuardsBuild(); if (Y3.fade <= 0 && P.x > 100) y3GuardsTick(dt, () => y3Caught()); else if (P.x <= 100) for (const g of Y3.guards) g.aware = 0; if (Math.hypot(P.x - Y3L.flag.x, P.z - Y3L.flag.z) < 2.6) { y3GuardsClear(); y3cStart('c1'); return; } K3.dest = { name: '🚩 Kazı yerinin önündeki bayrak', x: Y3L.flag.x, y: K3_TOP, z: Y3L.flag.z }; }
   if (S.ch === 2) y3Training(dt);
