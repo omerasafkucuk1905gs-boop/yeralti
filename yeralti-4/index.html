@@ -39653,9 +39653,11 @@ function y4Hide() { const C = Y4C; for (const o of C.actors) { o.visible = false
 function y4Cam(st, p, l, roll) { const O = Y4O[st]; return { pos: [O[0] + p[0], O[1] + p[1], O[2] + p[2]], look: [O[0] + l[0], O[1] + l[1], O[2] + l[2]], roll: roll || 0 }; }
 function y4Lie(g, st, x, y, z, yaw) { y4Put(g, st, x, y, z, yaw || 0); g.rotation.x = -Math.PI / 2; }
 function y4Calendar(day) { const C = Y4C; if (C.calDay === day) return; C.calDay = day; const g = C.cal.userData.g; g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 160); g.fillStyle = '#e53935'; g.fillRect(0, 0, 128, 40); g.fillStyle = '#fff'; g.font = 'bold 22px system-ui'; g.textAlign = 'center'; g.fillText('ARALIK', 64, 29); g.fillStyle = '#263238'; g.font = 'bold 72px system-ui'; g.fillText(String(day), 64, 122); C.cal.needsUpdate = true; }
+const Y4_EVREN = ['“Ey Yeraltı\'nın madencisi,', 'Yeraltı\'nın Kalbi bir hazine değil, bir emanettir.', 'Onu altınla alamazsın, güçle de kazanamazsın.', 'Kalbi, onu kötülerden koruyana kendiliğinden gelir.', 'Sen onu korudun: düştün ama kalktın,', 'yaralandın ama vazgeçmedin.', 'Artık Kalbin Koruyucusu sensin.', 'Ama unutma: kötülük de onu arıyor...', 'Gözünü dört aç.”', '— Evren'];
 function y4ScreenDraw(kind, t) {
   const g = Y4C.scr.userData.g, W = 512, H = 288; g.fillStyle = '#06121c'; g.fillRect(0, 0, W, H);
-  if (kind === 'not') { g.strokeStyle = '#4dd0e1'; g.lineWidth = 4; g.strokeRect(10, 10, W - 20, H - 20); g.fillStyle = '#80deea'; g.font = 'bold 22px system-ui'; g.textAlign = 'center'; g.fillText('7 NOT BİRLEŞTİ', W / 2, 60); g.shadowColor = '#4dd0e1'; g.shadowBlur = 20 + Math.sin(t * 3) * 10; g.fillStyle = '#ffffff'; g.font = 'bold 46px system-ui'; g.fillText("YERALTI'NIN SIRRI", W / 2, 160); g.shadowBlur = 0; }
+  if (kind === 'not') { const n = arguments.length > 2 ? arguments[2] : 1e9; g.strokeStyle = '#7c4dff'; g.lineWidth = 4; g.strokeRect(8, 8, W - 16, H - 16); g.fillStyle = '#80d8ff'; g.font = 'bold 18px system-ui'; g.textAlign = 'center'; g.fillText('📡 EVRENDEN GELEN MESAJ', W / 2, 32);
+    let left = n; Y4_EVREN.forEach((ln, k) => { const part = ln.slice(0, Math.max(0, left)); left -= ln.length + 1; if (!part) return; const last = k === Y4_EVREN.length - 1; g.textAlign = last ? 'right' : 'center'; g.font = last ? 'italic bold 15px system-ui' : 'bold 15px system-ui'; g.shadowColor = k % 2 ? '#b388ff' : '#40c4ff'; g.shadowBlur = 10 + Math.sin(t * 3 + k) * 5; g.fillStyle = k % 2 ? '#e1bee7' : '#e1f5fe'; g.fillText(part, last ? W - 30 : W / 2, 58 + k * 21); }); g.shadowBlur = 0; }
   else { g.strokeStyle = '#1b5e20'; g.lineWidth = 2; for (let r = 30; r < 140; r += 35) { g.beginPath(); g.arc(W / 2, H / 2, r, 0, 7); g.stroke(); } const a = t * 2.5; g.strokeStyle = '#69f0ae'; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2 + Math.cos(a) * 130, H / 2 + Math.sin(a) * 130); g.stroke(); const d = Math.max(20, 120 - t * 10); g.fillStyle = Math.floor(t * 4) % 2 ? '#ff1744' : '#ff8a80'; g.beginPath(); g.arc(W / 2 + d * 0.7, H / 2 - d * 0.7, 9, 0, 7); g.fill(); g.fillStyle = '#ff5252'; g.font = 'bold 20px system-ui'; g.textAlign = 'left'; g.fillText('⚠ BİLİNMEYEN GEMİ', 16, 30); }
   Y4C.scr.needsUpdate = true;
 }
@@ -39721,6 +39723,12 @@ const Y4_SC = {
   l3: { st: 'rampa', who: 'zeynep', name: 'YÜZBAŞI ZEYNEP (telsiz)', txt: 'Roket yükseliyor! İyi yolculuklar {isim}! Bütün köy seninle gurur duyuyor!', start: () => y4Rumble(4),
     set: t => { y4RocketAll(Y4C.rocket); const h = 0.6 + t * t * 2.2; y4Put(Y4C.rocket, 'rampa', 0, h, 0); Y4C.rocket.userData.flame.visible = true; Y4C.rocket.userData.flame.scale.set(1.2, 1.6 + Math.sin(t * 30) * 0.2, 1.2); Y4C.smokeR.forEach((s, k) => { const a = k / 14 * 6.28, d = 14 + t * 2; s.position.set(Y4O.rampa[0] + Math.cos(a) * d, 2 + (k % 3) + t * 0.3, Y4O.rampa[2] + Math.sin(a) * d); s.material.opacity = Math.max(0, 0.7 - t * 0.05); }); Y4C.vill.forEach((v, k) => { v.visible = true; v.userData.armR.rotation.x = -2.7; v.userData.armL.rotation.x = Math.sin(t * 6 + k) > 0 ? -2.7 : -0.3; }); y4Put(Y4C.has, 'rampa', 2, 0, 30, Math.PI); y4Put(Y4C.zey, 'rampa', -2, 0, 30, Math.PI); },
     cam: t => { const h = 0.6 + t * t * 2.2; return y4Cam('rampa', [0, 1.8, 40], [0, h + 6, 0]); } },
+  s10m: { st: 'gemi', who: 'anlatici', name: '📡 EVRENDEN GELEN MESAJ', txt: Y4_EVREN.join('\n'), screen: 1, spd: 18, fadeIn: 1.5, onFull: () => y4Badge2(),
+    set: t => { y4ScreenDraw('not', t, Y4C.chars); y4Put(Y4C.me, 'gemi', 0, -0.35, -0.6, Math.PI); y4Sit(Y4C.me); Y4C.alarm.intensity = 0; },
+    cam: t => y4Cam('gemi', [0, 1.95, -0.2 - Math.min(1, t / 8) * 0.3], [0, 2.0, -3]) },
+  s10c: { st: 'gemi', who: 'me', name: '{İSİM} (fısıltıyla)', txt: 'Sırrı kötülerden koruyana gelir... Demek ki ben...', slow: 1,
+    set: t => { y4ScreenDraw('not', t); y4Put(Y4C.me, 'gemi', 0, -0.35, -0.6, Math.PI); y4Sit(Y4C.me); Y4C.alarm.intensity = 0; },
+    cam: t => y4Cam('gemi', [-1.3, 1.5, 0.9 - t * 0.04], [0, 1.6, -1.6]) },
   s11: { st: 'gemi', who: 'me', name: '{İSİM}', txt: "Yeraltı'nın sırrı buymuş!", fadeIn: 1.5,
     set: t => { y4ScreenDraw('not', t); y4Put(Y4C.me, 'gemi', 0, -0.35, -0.6, Math.PI); y4Sit(Y4C.me); Y4C.alarm.intensity = 0; },
     cam: t => y4Cam('gemi', [0.9, 1.7, 1.2 - t * 0.05], [0, 1.9, -3]) },
@@ -39750,7 +39758,7 @@ const Y4_SEQ = {
   taburcu: { list: ['s7a', 's7b', 's8', 's9'], done: () => { const S = y4S(); if (S.ch < 2) { y4ChapterStart(2); if (!S.code) S.code = String(100000 + Math.floor(Math.random() * 900000)); y4Tp(Y4LAB.x + 16, Y4LAB.z + 7, -Math.PI / 2); } } },
   lab: { list: ['s10a', 's10b'], done: () => { const S = y4S(); if (S.ch < 3) { y4ChapterStart(3); y4Tp(Y4BASE.pad.x, Y4BASE.pad.z + 14, 0); } } },
   launch: { list: ['l1', 'l2', 'l3'], done: () => { const S = y4S(); if (S.ch < 4) { y4ChapterStart(4); y4Tp(Y4ST.x, Y4ST.z + 2, 0); } } },
-  son: { list: ['s11', 's12', 's13', 's14', 's15'], done: () => {} },
+  son: { list: ['s10m', 's10c', 's11', 's12', 's13', 's14', 's15'], done: () => {} },
   tour: { list: [], done: () => {} },
 };
 function y4cStart(id) {
@@ -39794,7 +39802,7 @@ function y4cTick(dt) {
     return;
   }
   if (C.phase === 'nose') { if (C.t >= Y4_NT) { C.phase = 'black'; C.t = 0; C.silence = true; C.badge = false; y4cEnd(); return; } try { y4Hide(); y4NoseSet(C.t); } catch (e) { console.warn(e); } return; }
-  const id = C.list[C.i], sc = Y4_SC[id]; if (!sc) return; const full = y3Txt(sc.txt), spd = sc.spd || (sc.slow ? 12 : C.seq === 'tour' ? 55 : 30); if (C.chars >= full.length && C.fullAt == null) { C.fullAt = C.t; if (sc.count) { C.ign = C.t; y4Rumble(2.5); } }
+  const id = C.list[C.i], sc = Y4_SC[id]; if (!sc) return; const full = y3Txt(sc.txt), spd = sc.spd || (sc.slow ? 12 : C.seq === 'tour' ? 55 : 30); if (C.chars >= full.length && C.fullAt == null) { C.fullAt = C.t; if (sc.count) { C.ign = C.t; y4Rumble(2.5); } if (sc.onFull && C.seq !== 'tour') try { sc.onFull(); } catch (e) { console.warn(e); } }
   if (C.chars < full.length) { C.chars = Math.min(full.length, C.chars + dt * spd); if (adv && !sc.count) C.chars = full.length; }
   else if (adv || (sc.auto && C.t > C.fullAt + sc.auto) || (C.seq === 'tour' && C.t > C.fullAt + 2.2)) {
     if (sc.trigger) { y4S().scenes[id] = true; C.phase = 'nose'; C.t = 0; C.silence = true; return; }
@@ -39832,6 +39840,7 @@ function y4cDraw() {
   if (C.note) text(C.note.txt, W / 2, 34, 'bold 16px system-ui, sans-serif', '#ffd54f', 'center');
   if (C.phase === 'nose') { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.65); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)'); ctx.fillStyle = g; ctx.fillRect(0, bar, W, H - bar * 2); return; }
   const full = y3Txt(sc.txt);
+  if (sc.screen) { y4EvrenDraw(C.chars, now, C.chars >= full.length); if (C.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, C.fade)})`; ctx.fillRect(0, 0, W, H); } return; }
   if (sc.count) { const typed = full.slice(0, Math.floor(C.chars)), m = typed.match(/(\d+|ATEŞLEME!?)[.\s]*$/), cur = m ? m[1] : ''; if (cur) { const big = cur.startsWith('ATE'); ctx.save(); ctx.shadowColor = big ? '#ff6d00' : '#000'; ctx.shadowBlur = 20; text(cur, W / 2, H / 2 - 30, `bold ${big ? 84 : 120}px system-ui, sans-serif`, big ? '#ffab40' : '#ffffff', 'center'); ctx.restore(); } }
   const font = 'bold 22px system-ui, sans-serif', bx = 30, bw = W - 60, bh = 132, by = H - bar - bh - 10, tx = bx + 122, lines = wrapText(full, font, bw - (tx - bx) - 24);
   const col = Y4_WHO_COL[sc.who] || '#ffb74d';
@@ -39850,7 +39859,18 @@ function y4cRender(G) {
   const c = C.phase === 'nose' ? y4NoseCam(C.t) : sc.cam(C.t); cam.position.set(c.pos[0], c.pos[1], c.pos[2]); const r = c.roll || 0; cam.up.set(Math.sin(r), Math.cos(r), 0); cam.lookAt(c.look[0], c.look[1], c.look[2]);
   G.R.clear(); G.R.render(S, cam); return true;
 }
-function y4Badge() { const S = game.k3; if (typeof K3S_BADGES !== 'undefined' && !K3S_BADGES.some(b => b[0] === 'yeraltisirri')) K3S_BADGES.push(['yeraltisirri', "🏆 Yeraltı'nın Sırrı", 'Yeraltı 4 hikâyesini bitir']); if (S) { const b = S.badges || (S.badges = []); if (!b.includes('yeraltisirri')) b.push('yeraltisirri'); } y4S().badge = true; happySound(); try { save(); } catch (e) { /* kayıt */ } }
+function y4Badge2() { const S = game.k3; if (typeof K3S_BADGES !== 'undefined' && !K3S_BADGES.some(b => b[0] === 'kalbinkoruyucusu')) K3S_BADGES.push(['kalbinkoruyucusu', '🛡 Kalbin Koruyucusu', 'Yeraltı 4\'te Evren\'in mesajını oku']); if (S) { const b = S.badges || (S.badges = []); if (!b.includes('kalbinkoruyucusu')) b.push('kalbinkoruyucusu'); } Y4C.note = { txt: '🛡 Yeni rozet: Kalbin Koruyucusu', t: 5 }; happySound(); try { save(); } catch (e) { /* kayıt */ } }
+function y4EvrenDraw(n, now, done) { // Evren'in mesajı: ekranın üstünde başlık, satır satır harf harf, mor-mavi ışıltı
+  const W = VIEW_W, H = VIEW_H, bw = Math.min(820, W - 60), bh = Math.min(400, H - 130), bx = (W - bw) / 2, by = 62;
+  ctx.fillStyle = 'rgba(6,8,24,0.86)'; roundRect(bx, by, bw, bh, 18); ctx.fill(); ctx.save(); ctx.shadowColor = '#7c4dff'; ctx.shadowBlur = 18; ctx.strokeStyle = '#7c4dff'; ctx.lineWidth = 3; roundRect(bx, by, bw, bh, 18); ctx.stroke(); ctx.restore();
+  text('📡 EVRENDEN GELEN MESAJ', W / 2, by + 34, 'bold 20px system-ui, sans-serif', '#80d8ff', 'center');
+  const lh = Math.min(32, (bh - 80) / Y4_EVREN.length); let left = Math.floor(n);
+  Y4_EVREN.forEach((ln, k) => { const part = ln.slice(0, Math.max(0, left)); left -= ln.length + 1; if (!part) return; const last = k === Y4_EVREN.length - 1, y = by + 72 + k * lh, f = last ? 'italic bold 19px system-ui, sans-serif' : 'bold 21px system-ui, sans-serif';
+    ctx.save(); ctx.shadowColor = k % 2 ? '#b388ff' : '#40c4ff'; ctx.shadowBlur = 14 + Math.sin(now * 3 + k) * 6; const tw = (ctx.font = f, ctx.measureText(ln).width), x0 = last ? bx + bw - 40 - tw : W / 2 - tw / 2;
+    const gr = ctx.createLinearGradient(x0, 0, x0 + tw, 0); gr.addColorStop(0, '#b388ff'); gr.addColorStop(0.5, '#e8eaff'); gr.addColorStop(1, '#40c4ff'); ctx.fillStyle = gr; ctx.textAlign = 'left'; ctx.fillText(part, x0, y); ctx.restore();
+    if (part.length < ln.length) { ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.sin(now * 12) * 0.5})`; ctx.font = f; ctx.fillRect(x0 + ctx.measureText(part).width + 2, y - 16, 3, 20); } });
+  text(done ? '▶ Boşluk / tıkla' : 'Boşluk: mesajı tamamla', bx + bw - 16, by + bh - 12, '12px system-ui, sans-serif', done ? `rgba(255,224,130,${0.6 + Math.sin(now * 5) * 0.4})` : 'rgba(255,255,255,0.45)', 'right');
+}function y4Badge() { const S = game.k3; if (typeof K3S_BADGES !== 'undefined' && !K3S_BADGES.some(b => b[0] === 'yeraltisirri')) K3S_BADGES.push(['yeraltisirri', "🏆 Yeraltı'nın Sırrı", 'Yeraltı 4 hikâyesini bitir']); if (S) { const b = S.badges || (S.badges = []); if (!b.includes('yeraltisirri')) b.push('yeraltisirri'); } y4S().badge = true; happySound(); try { save(); } catch (e) { /* kayıt */ } }
 
 // ===================== BLOK DÜNYASI (madenin dışı: hastane, laboratuvar, istasyon, gezegen yapıları) =====================
 const Y4_LOOK = { white: ['#eceff1', ['#dfe3e6', '#f5f7f8'], 30], stone: ['#7d8288', ['#6b7076', '#8e9399'], 60], wood: ['#8a6239', ['#7a5430', '#9a7045'], 50], metal: ['#90a4ae', ['#7f939d', '#a7b8c0'], 30], glass: ['#b3e5fc', ['#81d4fa', '#e1f5fe'], 20], ice: ['#cfeefc', ['#b3e5fc', '#e1f5fe'], 30], sand: ['#d9b877', ['#c9a865', '#e6c98d'], 70], ruin: ['#8d7b68', ['#7a6a58', '#a08e7a'], 60], rock: ['#5d5149', ['#4e443d', '#6d6058'], 60], dark: ['#2b2d38', ['#22242e', '#383a48'], 40], crystal: ['#9c4dcc', ['#7b1fa2', '#ce93d8'], 40] };
@@ -40510,6 +40530,18 @@ K3H.hud.push(() => {
   if (Y4.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, Y4.fade)})`; ctx.fillRect(0, 0, W, H); }
 });
 if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['usb', 'hastane', 'elif', 'saglik', 'roket', 'gezegen', 'oksijen', 'yakit', 'not', 'kasa', 'sifre'], () => { const S = y4S(); return S.ch === 1 ? '💚 Doktor Elif\'in listesini her gün bitir (ilaç, fizyo, bahçe, kantin, kütüphane, ziyaretçi), sonra yatağında uyu. Sağlık %100 olunca taburcu olursun!' : S.ch === 2 ? '💾 USB\'leri sırayla bul ve laboratuvardaki okuyucuya tak: bir sonraki katın kapısı açılır. Aletleri atölyede malzemeyle yap; askerlerden çömelerek saklan ya da eski radyoyu aç. Kasa şifresi USB\'lerde!' : S.ch === 3 ? '🚀 Fabrikada 7 parça üret ve rampada tak; rafineride 100 yakıt yap; 5 astronot dersini 3\'er kez bitir; rampayı ve kontrol odasını kur. Sonra geri sayım!' : S.ch === 4 ? '🌍 İstasyondaki terminalden gezegene uç. Maden noktalarından 12 malzeme topla, istasyon atölyesinde anahtarı yap, eski yapının kapısını aç, notu al. Oksijen gemi yanında dolar; yakıt kutularını topla.' : S.ch === 5 ? '📜 İstasyondaki not panosunda notları gezegen sırasıyla birleştir!' : '🏆 Yeraltı 4 bitti! Kodlar: 4444 hikâye turu, 2026 final.'; }]);
+
+// ===================== UZAYDA ŞEHİR MESAJLARI SUSAR (Dünya'ya dönünce sırayla gelir) =====================
+const Y4_CITY_RX = /mektup|fatura|gazete|cevheri|rekor|doğum gün|parti|maaş|kira|kartpostal|haber|bayram|yeni mesaj|sipariş|vitrin|koruman|elektrik|borç|AVM|telefon|posta|YERALTI TV/i;
+const Y4MQ = { list: [], t: 0 };
+function y4InSpace() { try { return Y4.built && !!game && !!game.y4 && game.y4.ch >= 4 && y4Zone() !== 'home'; } catch (e) { return false; } }
+function y4MsgHold(txt) { const s = String(txt || ''); if (!s || !Y4_CITY_RX.test(s)) return false; if (!/derinlik rekoru/i.test(s) && !Y4MQ.list.includes(s) && Y4MQ.list.length < 12) Y4MQ.list.push(s); return true; }
+if (typeof showMsg === 'function') { const old = showMsg; showMsg = function (txt) { if (y4InSpace() && y4MsgHold(txt)) return; return old(txt); }; }
+K3H.update.push(dt => {
+  if (y4InSpace()) { if (typeof message !== 'undefined' && message && message.t > 0 && y4MsgHold(message.text)) message.t = 0; return; } // showMsg'den geçmeyen mesajlar
+  if (!Y4MQ.list.length || Y4C.on || Y4G.on) return; Y4MQ.t -= dt; if (Y4MQ.t > 0 || (typeof message !== 'undefined' && message && message.t > 0.3)) return;
+  Y4MQ.t = 4; showMsg(Y4MQ.list.shift());
+});
 </script>
 </body>
 </html>
