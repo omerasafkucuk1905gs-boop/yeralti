@@ -7130,7 +7130,7 @@ function drawSettings() {
   uiButton(x + 24, y + 314, 200, 34, '📘 REHBERİ BAŞTAN AÇ', guideRestart, { bg: '#00838f', font: 'bold 12px system-ui, sans-serif' });
   uiButton(x + 234, y + 314, 200, 34, '⚙ İSİM / CİHAZ', () => { overlay = null; startSetup('name'); }, { bg: '#37474f', font: 'bold 12px system-ui, sans-serif' });
   // 3B şehir grafiği: GERÇEKÇİ (WebGL: ışık, gölge, çim, deniz) ya da BASİT (eski çizim, yavaş bilgisayarlar için)
-  uiButton(x + 24, y + 358, 200, 34, cityHD() ? '🎨 Grafik: GERÇEKÇİ' : '🎨 Grafik: BASİT', () => setGfx(!cityHD()), { bg: cityHD() ? '#ad1457' : '#455a64', font: 'bold 13px system-ui, sans-serif' });
+  uiButton(x + 24, y + 358, 200, 34, '🎨 Grafik: ' + gfxAd(), () => setGfx(!cityHD()), { bg: cityHD() ? '#ad1457' : '#455a64', font: 'bold 13px system-ui, sans-serif' });
   { const HERO = { man: 'ADAM', muscle: 'KASLI ADAM', woman: 'KADIN' }, next = { man: 'muscle', muscle: 'woman', woman: 'man' }, cur = HERO[settings.hero] ? settings.hero : 'man';
     uiButton(x + 24, y + 402, 200, 34, `👤 3B Karakter: ${HERO[cur]}`, () => { settings.hero = next[cur]; saveSettings(); showMsg(`👤 3B şehirde karakterin: ${HERO[settings.hero]}`); }, { bg: '#5d4037', font: 'bold 13px system-ui, sans-serif' }); }
   uiButton(x + 234, y + 402, 200, 34, '🧍 KARAKTERİNİ TASARLA', () => { if (typeof enterCity === 'function' && overlay !== 'city3d') enterCity(); overlay = 'charcreate'; }, { bg: '#00838f', font: 'bold 13px system-ui, sans-serif' });
@@ -22241,7 +22241,7 @@ function glPerf() { // kare hızını ölç; 3 sn boyunca 30'un altındaysa kali
   if (!G.checkAt) G.checkAt = now + 4000;
   if (now > G.checkAt) {
     G.checkAt = now + 3000;
-    if (G.fps < 30 && G.q > 0) { glSetQuality(G.q - 1); showMsg(`⚡ Oyun yavaşladı: grafik kendiliğinden hafifletildi (${['düşük', 'orta', 'yüksek'][G.q]}).`); }
+    if (G.fps < 30 && G.q > 0) { glSetQuality(G.q - 1); showMsg(`⚡ Oyun yavaşladı: grafik kendiliğinden hafifletildi (${['düşük', 'orta', 'yüksek', 'ultra'][G.q]}).`); }
     else if (G.fps < 24 && G.q === 0 && !G.warned) { G.warned = true; showMsg('⚡ Bilgisayarın yavaş: Ayarlar → Grafik: BASİT seçersen daha akıcı olur.'); }
   }
 }
@@ -24444,7 +24444,7 @@ function glPost(C) { // 3B görüntünün üstüne (2B tuvalde) hafif sinema efe
   // kenar kararması
   const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.7); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${0.32 + nf * 0.15})`); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   ctx.restore();
-  if (settings.showFps && GL3 && GL3.fps) text(`${Math.round(GL3.fps)} kare/sn · kalite ${['düşük', 'orta', 'yüksek'][GL3.q]}`, W / 2, H - 44, 'bold 12px system-ui, sans-serif', GL3.fps < 30 ? '#ff8a80' : '#b9f6ca', 'center');
+  if (settings.showFps && GL3 && GL3.fps) text(`${Math.round(GL3.fps)} kare/sn · kalite ${['düşük', 'orta', 'yüksek', 'ultra'][GL3.q]}`, W / 2, H - 44, 'bold 12px system-ui, sans-serif', GL3.fps < 30 ? '#ff8a80' : '#b9f6ca', 'center');
 }
 function drawCity3D() {
   const GLM = glCityOn();
@@ -24682,7 +24682,7 @@ function drawCity3DCore(GLM) {
   }
   uiButton(VIEW_W - 230, 10, 220, 34, `PUAN DURUMU (I)  ${leagueClock()}`, () => { exitCity(); overlay = 'league'; },
     { bg: 'rgba(0,0,0,0.65)', border: '#69f0ae' });
-  uiButton(VIEW_W - 230, 86, 220, 30, `✨ GRAFİK: ${cityHD() ? 'GERÇEKÇİ' : 'BASİT'}`, () => setGfx(!cityHD()),
+  uiButton(VIEW_W - 230, 86, 220, 30, `✨ GRAFİK: ${gfxAd()}`, () => setGfx(!cityHD()),
     { bg: 'rgba(0,0,0,0.65)', border: '#ff80ab', font: 'bold 12px system-ui, sans-serif' });
   uiButton(VIEW_W - 230, 122, 220, 30, payCardOn() ? '💳 ÖDEME: KREDİ KARTI' : '💵 ÖDEME: NAKİT', togglePayMethod, { bg: 'rgba(0,0,0,0.65)', border: payCardOn() ? '#4fc3f7' : '#a5d6a7', font: 'bold 12px system-ui, sans-serif' });
   uiButton(VIEW_W - 230, 158, 106, 30, '📷 FOTOĞRAF', startPhotoMode, { bg: 'rgba(0,0,0,0.65)', border: '#f48fb1', font: 'bold 12px system-ui, sans-serif' });
@@ -40060,6 +40060,56 @@ K3H.hud.push(() => {
 });
 if (typeof K3AI_FAQ !== 'undefined') K3AI_FAQ.unshift([['ordu', 'gonullu', 'koy', 'kartal', 'zeynep', 'antrenman', 'gizlen', 'tank', 'kerem'], () => { const S = y3S(); return S.ch === 1 ? '🌲 Kazı yerinin önündeki bayrağa görünmeden ulaş: çalıların arkasında çömel (Ctrl), devriyelerin sarı görüş konisine girme. "?" çıkarsa hemen saklan!' : S.ch === 2 ? `🎖 Zeynep'le konuş (E): 8 antrenman ve ordu (${y3Fmt(S.army)}/${y3Fmt(Y3_ARMY_GOAL)}). Gönüllüler köylerden gelir; her gönüllüye 1 kılıç, 1 kalkan, 3 yiyecek, 10 kişiye 1 çadır gerekir; köyler önce yardım ister (yan görev). Para için madende kaz ve G ile sat.` : S.ch === 3 ? '⚔ Ordunla doğuya, kazı yerine yürü: köprü, mola ve keşif görevlerini yap.' : S.ch === 4 ? '🛡 Tanka bin (E) ve kapıya 3 kez ateş et!' : '🏆 Hikâye bitti; devamı Yeraltı 4\'te!'; }]);
 
+</script>
+<script data-dosya="kazi3d-ultra.js">
+// ===================== kazi3d-ultra.js =====================
+// 3B şehir için ULTRA grafik: gerçekçi bulutlu gökyüzü, keskin gölgeler,
+// yüksek çözünürlük, uzak pus ve renk ayarı. Ayarlar → Grafik: BASİT → GERÇEKÇİ → ULTRA. Yavaşlarsa kendiliğinden hafifler.
+function gfxMode() { const g = typeof settings !== 'undefined' && settings.gfx; return g === 'simple' ? 'simple' : g === 'real' ? 'real' : g === 'ultra' ? 'ultra' : (!game || game.cityHD !== false) ? 'ultra' : 'simple'; }
+function gfxAd() { return { simple: 'BASİT', real: 'GERÇEKÇİ', ultra: 'ULTRA' }[gfxMode()]; }
+function cityHD() { return gfxMode() !== 'simple'; }
+function cityUltra() { return gfxMode() === 'ultra'; }
+function setGfx() { // her basışta sıradaki: BASİT → GERÇEKÇİ → ULTRA → BASİT
+  const nx = { simple: 'real', real: 'ultra', ultra: 'simple' }[gfxMode()]; settings.gfx = nx; saveSettings();
+  showMsg({ simple: '🧱 Grafik: BASİT (yavaş bilgisayarlar için)', real: '✨ Grafik: GERÇEKÇİ (ışık, gölge, çim, deniz, gece ışıkları)', ultra: '💎 Grafik: ULTRA (bulutlu gökyüzü, keskin gölgeler, net görüntü). Yavaşlarsa kendiliğinden hafifler.' }[nx]);
+}
+// bir kez: eski "GERÇEKÇİ" ayarı ULTRA'ya geçer (telefonda değil)
+try { if (typeof settings !== 'undefined' && settings.gfx === 'real' && !settings.gfxUltraMig) { settings.gfxUltraMig = 1; if (!(typeof isPhone === 'function' && isPhone())) settings.gfx = 'ultra'; saveSettings(); } } catch (e) { /* ayar yok */ }
+
+const GLU = { on: false, frag0: null, time: { value: 0 } };
+const GLU_SKY = 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sunDir; uniform vec3 glow; uniform float glowK; uniform float uTime; varying vec3 vP;\n' +
+  'float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+  'float n2(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), u.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), u.x), u.y); }\n' +
+  'float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 6; i++) { v += a * n2(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return v; }\n' +
+  'void main(){ vec3 d = normalize(vP); float h = d.y; vec3 c = h > 0.12 ? mix(mid, top, smoothstep(0.12, 0.7, h)) : mix(bot, mid, smoothstep(-0.05, 0.12, h));\n' +
+  ' float sd = max(dot(d, sunDir), 0.0); c += glow * (pow(sd, 5.0) * 0.45 + pow(sd, 90.0) * 1.2) * glowK;\n' +
+  ' float day = smoothstep(0.06, 0.45, dot(mid, vec3(0.3, 0.59, 0.11)));\n' +
+  ' if (h > 0.0) { vec2 uv = d.xz / (h + 0.1) * 0.75 + vec2(uTime * 0.006, uTime * 0.0025);\n' +
+  '  float den = fbm(uv); float cov = smoothstep(0.47, 0.75, den) * smoothstep(0.0, 0.16, h);\n' +
+  '  float dl = fbm(uv + normalize(sunDir.xz + vec2(0.0001)) * 0.06); float shade = clamp(0.55 + (den - dl) * 4.0, 0.0, 1.0);\n' +
+  '  float thick = smoothstep(0.55, 0.9, den);\n' +
+  '  vec3 dark = mix(vec3(0.36, 0.39, 0.45), bot * 0.55, 0.25), lit = mix(vec3(1.0, 0.99, 0.96), glow, 0.25);\n' +
+  '  vec3 cc = mix(dark, lit, shade * (1.0 - thick * 0.55)); cc += glow * pow(sd, 8.0) * 0.6 * (1.0 - thick);\n' +
+  '  cc *= mix(0.1, 1.0, day); c = mix(c, cc, cov * 0.96); }\n' +
+  ' c = mix(c, bot * 1.02, (1.0 - smoothstep(-0.02, 0.18, h)) * 0.35);\n' + // ufukta pus
+  ' gl_FragColor = vec4(c, 1.0); }';
+function gluApply(on) {
+  const G = GL3; if (!G || G.failed) return; GLU.on = on;
+  const U = G.skyMat.uniforms; if (!GLU.frag0) GLU.frag0 = G.skyMat.fragmentShader; U.uTime = GLU.time;
+  G.skyMat.fragmentShader = on ? GLU_SKY : GLU.frag0; G.skyMat.needsUpdate = true;
+  G.clouds.forEach(c => { c.visible = !on; });
+  G.R.toneMappingExposure = on ? 0.97 : 0.92;
+  G.scene.fog.near = on ? 170 : 140; G.scene.fog.far = on ? 760 : 620;
+  G.cv.style.filter = on ? 'contrast(1.07) saturate(1.12)' : '';
+  if (on) glSetQuality(3); else if (G.q === 3) glSetQuality(2);
+}
+if (typeof glSetQuality === 'function') { const old = glSetQuality; glSetQuality = function (q) { // 3 = ULTRA
+  if (q !== 3) return old(q); old(2); const G = GL3; G.q = 3; G.R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); G.w = 0;
+  if (G.sun.shadow.mapSize.x !== 4096) { G.sun.shadow.mapSize.set(4096, 4096); if (G.sun.shadow.map) { G.sun.shadow.map.dispose(); G.sun.shadow.map = null; } }
+  G.sun.shadow.radius = 3; G.grassMax = 40000; G.grassAt = null; }; }
+if (typeof glRender === 'function') { const old = glRender; glRender = function () {
+  const G = GL3; if (G && !G.failed) { const want = cityUltra(); if (want !== GLU.on) gluApply(want); GLU.time.value = performance.now() / 1000; }
+  return old(); }; }
 </script>
 </body>
 </html>
