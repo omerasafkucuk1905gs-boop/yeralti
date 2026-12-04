@@ -39496,7 +39496,7 @@ function y3Bam() { // finaldeki tek büyük BAM: sert patlama + derin gümbürt�
 function y3Boom(big) { try { if (typeof k3snNoise === 'function') k3snNoise(big ? 1.6 : 0.9, big ? 0.16 : 0.1, 260); beep(50, big ? 1 : 0.5, 'sine', 0.08, -20); } catch (e) { /* ses yok */ } }
 
 function y3cStart(id) {
-  const Q = Y3_SEQ[id], S = y3S(); if (!Q || Y3C.on || S.seen[id]) return false;
+  const Q = Y3_SEQ[id], S = y3S(); if (!Q || Y3C.on) return false; if (S.seen[id]) { if (id !== 'tour') try { Q.done(); } catch (e) { console.warn(e); } return false; } // izlendiyse bölüm yine açılır, takılmaz
   const list = Q.list.filter(sid => !S.scenes[sid]); // yarıda kaldıysa izlenmeyen sahneden devam
   if (!list.length) { S.seen[id] = true; try { Q.done(); } catch (e) { console.warn(e); } return false; }
   if (!Y3C.built) y3cBuild();
@@ -39732,7 +39732,17 @@ function y3Tour(finalOnly) {
   y3cStart('tour');
 }
 function y3TourRestore() { const S = y3S(), B = S.tourBack; if (!B) return; S.ch = B.ch; S.done = B.done; S.seen = B.seen; S.scenes = B.scenes; delete S.tourBack; try { save(); } catch (e) { /* kayıt */ } }
-if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = function () { const c = String(codeText || '').trim(); if (c === Y3_TOUR_CODE || c === ENDING_CODE) { codeText = ''; y3Tour(c === ENDING_CODE); return; } if (y3GiftCodeOk(c)) { codeText = ''; y3GiftByCode(c); return; } if (c === '3003') { codeText = ''; showMsg('3003 Yeraltı 2\'de yazılır: oradan hediye kodunu al, buraya yaz!'); return; } return old(); }; }
+if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = function () { const c = String(codeText || '').trim(); if (c === Y3_TOUR_CODE || c === ENDING_CODE) { codeText = ''; y3Tour(c === ENDING_CODE); return; } if (c === Y3_ARMY_CODE) { codeText = ''; y3ArmyCode(); return; } if (y3GiftCodeOk(c)) { codeText = ''; y3GiftByCode(c); return; } if (c === '3003') { codeText = ''; showMsg('3003 Yeraltı 2\'de yazılır: oradan hediye kodunu al, buraya yaz!'); return; } return old(); }; }
+// 1212: ordu 9999, bütün antrenmanlar tamam; 10 saniye sonra son gönüllü gelir (10.000) → Bölüm 3 açılır
+const Y3_ARMY_CODE = '1212';
+function y3ArmyCode() {
+  const S = y3S(); overlay = null; if (typeof K3B !== 'undefined') { K3B.menu = false; K3B.panel = null; }
+  if (S.ch >= 3) { showMsg('⚔ Ordun zaten toplandı, Bölüm 3\'tesin!'); return; }
+  if (S.ch < 2) { for (const id of ['intro', 'c1']) { S.seen[id] = true; Y3_SEQ[id].list.forEach(s => { S.scenes[s] = true; }); } S.ch = 2; y3GuardsClear(); y3Tp(Y3L.camp.x + 2, Y3L.camp.z, 0); }
+  const tr = S.tr; for (const k in Y3_GOALS) tr[k] = k === 'harita' ? Y3L.chests.map((_, i) => i) : Y3_GOALS[k];
+  S.army = Y3_ARMY_GOAL - 1; Y3.addT = Y3.t + 10; happySound();
+  showMsg('✅ Kod: bütün antrenmanlar tamam, ordu 9.999! 10 saniye sonra son gönüllü geliyor...'); try { save(); } catch (e) { /* kayıt */ }
+}
 // Yeraltı 2'nin verdiği 8 haneli hediye kodu (başka bilgisayarda / sitede de çalışır, bir kez)
 function y3GiftCodeOk(c) { if (!/^3[01]\d{6}$/.test(c)) return false; const p = +c.slice(0, 2), r = +c.slice(2, 6), k = +c.slice(6); return r >= 1000 && k === (p * r * 7 + 13) % 97; }
 function y3GiftByCode(c) {
@@ -39762,6 +39772,7 @@ K3H.update.push(dt => {
   if (!Y3.built || typeof game === 'undefined' || !game || !game.k3) return; const S = y3S(), P = K3.P; Y3.t += dt; S.play += dt; Y3T.cd = Math.max(0, Y3T.cd - dt);
   if (Y3.fade > 0) Y3.fade = Math.max(0, Y3.fade - dt); if (Y3.warn) { Y3.warn.t -= dt; if (Y3.warn.t <= 0) Y3.warn = null; }
   if (S.ch === 0 && !S.seen.intro && state === 'playing' && !overlay && (!Y3.introWait || Y3.t > Y3.introWait)) { if (!Y3.introWait) { Y3.introWait = Y3.t + 1.2; return; } y3cStart('intro'); return; }
+  if (Y3.addT && Y3.t >= Y3.addT) { Y3.addT = 0; S.army = Math.max(S.army, Y3_ARMY_GOAL - 1) + 1; happySound(); showMsg(`⚔ Son gönüllü geldi! Ordu: ${y3Fmt(S.army)} / ${y3Fmt(Y3_ARMY_GOAL)}`); } // 1212 kodu
   if (S.tourBack && !Y3C.on) y3TourRestore(); // tur yarıda kaldıysa kayıt eski hâline döner
   if (S.ch >= 1 && !S.y2gift) y3Y2Gift();
   if (S.ch === 1) { if (!Y3.guards.length) y3GuardsBuild(); if (Y3.fade <= 0 && P.x > 100) y3GuardsTick(dt, () => y3Caught()); else if (P.x <= 100) for (const g of Y3.guards) g.aware = 0; if (Math.hypot(P.x - Y3L.flag.x, P.z - Y3L.flag.z) < 2.6) { y3GuardsClear(); y3cStart('c1'); return; } K3.dest = { name: '🚩 Kazı yerinin önündeki bayrak', x: Y3L.flag.x, y: K3_TOP, z: Y3L.flag.z }; }
@@ -40026,6 +40037,7 @@ K3H.hud.push(() => {
     // yan görevler: ilerleme ve en yakın eşyanın uzaklığı
     const act = y3QActive(); act.forEach((id, k) => { const D = y3QDef(id), q = y3Q(id); text(`${D.ad}: ${q.got.length}/${D.n}`, VIEW_W - 24, 400 + k * 20, 'bold 13px system-ui, sans-serif', '#ffe082', 'right'); });
     const nb = act.length ? y3QNearest() : null; if (nb) { const a = Math.atan2(nb.o.x - P.x, nb.o.z - P.z), rel = a - Math.atan2(-Math.sin(P.yaw), -Math.cos(P.yaw)), dir = ['⬆', '↗', '➡', '↘', '⬇', '↙', '⬅', '↖'][((Math.round(-rel / (Math.PI / 4)) % 8) + 8) % 8]; text(`${dir} en yakın: ${Math.round(nb.d)} m`, VIEW_W - 24, 400 + act.length * 20, 'bold 13px system-ui, sans-serif', '#b2ebf2', 'right'); } }
+  if (Y3.addT) { const s = `⏳ Son gönüllü ${Math.max(0, Math.ceil(Y3.addT - Y3.t))} saniye sonra geliyor...`; ctx.font = 'bold 16px system-ui, sans-serif'; const w = ctx.measureText(s).width + 30; ctx.fillStyle = 'rgba(0,0,0,0.6)'; roundRect(VIEW_W / 2 - w / 2, 180, w, 32, 10); ctx.fill(); text(s, VIEW_W / 2, 202, 'bold 16px system-ui, sans-serif', '#ffd54f', 'center'); }
   // devriyelerin başında ? ve !
   for (const g of Y3.guards) { if (g.aware < 0.06) continue; const p = y3Proj(g.x, K3_TOP + 2.5, g.z); if (!p) continue; const bang = g.aware > 0.75; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(p.x, p.y - 12, 16, 0, 7); ctx.fill(); ctx.strokeStyle = bang ? '#ff5252' : '#ffeb3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y - 12, 16, -Math.PI / 2, -Math.PI / 2 + g.aware * Math.PI * 2); ctx.stroke(); text(bang ? '!' : '?', p.x, p.y - 4, 'bold 22px system-ui, sans-serif', bang ? '#ff5252' : '#ffeb3b', 'center'); }
   if (S.ch === 1 && P.x > 100) text(y3InBush(P.x, P.z) ? (y3Crouch() ? '🌿 Saklanıyorsun' : '🌿 Çalıdasın: çömel (Ctrl)') : y3Crouch() ? '🧎 Çömeliyorsun' : '', VIEW_W / 2, VIEW_H - 120, 'bold 14px system-ui, sans-serif', '#a5d6a7', 'center');
