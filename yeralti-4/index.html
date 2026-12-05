@@ -40417,10 +40417,12 @@ if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = fun
   if (c === Y4_TOUR_CODE || c === Y4_FINAL_CODE) { codeText = ''; y4Tour(c === Y4_FINAL_CODE); return; }
   if (y4GiftCodeOk(c)) { codeText = ''; y4GiftByCode(c); return; }
   if (c === '898978') { codeText = ''; const S = y4S(); if (Y4C.on) { Y4C.note = { txt: '⏳ Önce sahnenin bitmesini bekle', t: 3 }; return; } if (S.ch !== 1) { showMsg(S.ch < 1 ? 'Önce giriş hikâyesini izle!' : '💚 Zaten iyileştin, hastane bölümü bitti.'); return; } S.hp = 100; overlay = null; Y4.rest = Y4.pool = Y4.stair = null; showMsg('⏩ Hastane atlandı: taburcu oluyorsun!'); y4cStart('taburcu'); return; }
-  if (c === '233') { codeText = ''; const S = y4S(); if (Y4C.on) { Y4C.note = { txt: '⏳ Önce sahnenin bitmesini bekle', t: 3 }; return; } // roket yerine git (Bölüm 3), oradan devam
+  if (c === '233') { codeText = ''; const S = y4S(); if (Y4C.on) { Y4C.note = { txt: '⏳ Önce sahnenin bitmesini bekle', t: 3 }; return; } // roketin içinde geri sayımdan başla (10... 9... 8...)
     if (S.ch < 1) { showMsg('Önce giriş hikâyesini izle!'); return; } if (S.ch >= 4) { showMsg('🚀 Roket zaten fırlatıldı: artık uzaydasın!'); return; }
-    S.hp = 100; overlay = null; Y4.rest = Y4.pool = Y4.stair = null;
-    if (S.ch < 3) { showMsg('⏩ Roket yerine gidiyorsun!'); y4cStart('lab'); } else { y4Tp(Y4BASE.pad.x, Y4BASE.pad.z + 14, 0); Y4.fade = 1; showMsg('🚀 Roket yerine geldin! Buradan devam et.'); } return; }
+    S.hp = 100; overlay = null; Y4.rest = Y4.pool = Y4.stair = null; K3B.menu = false; K3B.panel = null;
+    const p = y4P3(); p.parts = p.parts || {}; p.tr = p.tr || {}; Y4_PARTS.forEach(q => { p.parts[q.id] = 3; }); p.prod = p.ref = null; p.fuel = Math.max(p.fuel || 0, Y4_FUEL); Y4_TR.forEach(t => { p.tr[t.k] = Math.max(p.tr[t.k] || 0, Y4_TR_N); }); p.pad = Y4_PAD.length; p.ctrl = Y4_CTRL.length;
+    if (S.ch < 3) { S.ch = 3; S.seen.lab = true; } delete S.seen.launch; S.scenes.l1 = true; delete S.scenes.l2; delete S.scenes.l3;
+    y4Tp(Y4BASE.pad.x, Y4BASE.pad.z + 14, 0); y4cStart('launch'); return; }
   if (c === '4004') { codeText = ''; showMsg('4004 Yeraltı 3\'te yazılır: oradan hediye kodunu al, buraya yaz!'); return; }
   if (['1923', '3333', '1212'].includes(c)) { codeText = ''; showMsg('Bu kod Yeraltı 3\'ün. Yeraltı 4\'te: 4444 = hikâye turu · 2026 = sadece final'); return; }
   return old(); }; }
