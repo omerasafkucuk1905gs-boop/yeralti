@@ -39487,6 +39487,157 @@ function y4CansDraw(i) { // yakıt ve oksijen kutuları (her ziyarette yeni yerl
   const V = Y4U.pv; if (!V) return; if (!Y4U.canM) { Y4U.canM = []; for (let k = 0; k < 8; k++) { const g = new THREE.Group(); y3Box(g, 0.6, 0.9, 0.6, y3M(k < 5 ? '#ff9800' : '#29b6f6', { metalness: 0.4 }), 0, 0.45, 0); y3Box(g, 0.3, 0.15, 0.3, y3M('#fafafa'), 0, 0.98, 0); Y4.root.add(g); Y4U.canM.push(g); } }
   const L = V.fuel.concat(V.o2), now = performance.now() / 1000; Y4U.canM.forEach((g, k) => { const c = L[k]; g.visible = !!c && !c.got; if (c) g.position.set(c.x, (i === 1 ? K3_TOP - 1.6 + Math.sin(now + k) * 0.2 : K3_TOP), c.z); g.rotation.y = now + k; });
 }
+
+// ===================== GEZEGENLER GÜZELLEŞTİ: gökyüzü kubbesi + gökte ay, ufukta dağlar, desenli zemin, uçuşan parçacıklar =====================
+const Y4_PLOOK = [ // top: gökyüzü tepesi · mtn: uzak dağlar · pc/pk: parçacık rengi/türü · hide: saklanma kümesi · moon: gökteki büyük ay
+  { top: '#c4782f', mtn: '#b0803f', pc: '#f6dcaa', pk: 'toz', hide: '#9c7040', moon: '#ffe0b2' },
+  { top: '#2a78cc', mtn: '#4f7f9c', pc: '#e1f5fe', pk: '', hide: '#8d7b68', moon: '#ffffff' },
+  { top: '#6aa8dc', mtn: '#c3dcef', pc: '#ffffff', pk: 'kar', hide: '#a7d8f2', moon: '#e3f2fd' },
+  { top: '#140605', mtn: '#2b1610', pc: '#ff8a3d', pk: 'kor', hide: '#3a2420', moon: '#ff7043' },
+  { top: '#4f9e62', mtn: '#2c5a30', pc: '#eeff8a', pk: 'bocek', hide: '#2e7d32', moon: '#fff59d' },
+  { top: '#0a0316', mtn: '#3a1660', pc: '#f8bbd0', pk: 'isilti', hide: '#6a1b9a', moon: '#e1bee7' },
+  { top: '#000000', mtn: '#0d0e12', pc: '#9575cd', pk: 'isilti', hide: '#263238', moon: '#5c6bc0' },
+];
+const Y4_DOME_FS = 'varying vec3 vP; uniform vec3 top; uniform vec3 hor; uniform vec3 mDir; uniform vec3 mCol; uniform float mK;\n' +
+  'void main(){ vec3 d = normalize(vP); vec3 c = mix(hor, top, smoothstep(0.0, 0.6, d.y)); float md = dot(d, mDir);\n' +
+  ' c += mCol * pow(max(md, 0.0), 40.0) * 0.3 * mK; float disc = smoothstep(0.9955, 0.997, md); float sh = 0.75 + 0.25 * smoothstep(-0.4, 0.6, dot(d - mDir, vec3(0.6, 0.6, 0.0)) * 40.0);\n' +
+  ' c = mix(c, mCol * sh, disc * mK); gl_FragColor = vec4(c, 1.0); }';
+function y4GroundTex(i) {
+  const t = y4Canvas(256, 256, (g, w, h) => { const R = y3Rand(500 + i); g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 70; k++) { const x = R() * w, y = R() * h, r = 8 + R() * 34, gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${0.06 + R() * 0.12})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (let k = 0; k < 2200; k++) { g.fillStyle = R() < 0.5 ? `rgba(0,0,0,${R() * 0.14})` : `rgba(255,255,255,${R() * 0.25})`; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
+    g.lineWidth = 1.5;
+    if (i === 0) for (let y = 6; y < h; y += 12) { g.strokeStyle = 'rgba(120,70,20,0.18)'; g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / 20 + y) * 3); g.stroke(); } // kum dalgaları
+    if (i === 2 || i === 3 || i === 6) for (let k = 0; k < 14; k++) { let x = R() * w, y = R() * h; g.strokeStyle = i === 3 ? 'rgba(255,90,20,0.35)' : 'rgba(0,0,0,0.18)'; g.beginPath(); g.moveTo(x, y); for (let s = 0; s < 6; s++) { x += (R() - 0.5) * 40; y += (R() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); } // çatlaklar (yanardağda kor)
+    if (i === 4) for (let k = 0; k < 1500; k++) { const x = R() * w, y = R() * h; g.strokeStyle = R() < 0.5 ? 'rgba(20,60,10,0.3)' : 'rgba(190,240,120,0.25)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 3, y - 4 - R() * 5); g.stroke(); } // çimen
+    if (i === 5) for (let k = 0; k < 40; k++) { const x = R() * w, y = R() * h, s = 4 + R() * 10; g.fillStyle = `rgba(255,200,255,${0.1 + R() * 0.2})`; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 0.6, y); g.lineTo(x, y + s); g.lineTo(x - s * 0.6, y); g.fill(); } // kristal pırıltısı
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(34, 34); t.anisotropy = 4; return t;
+}
+function y4uDecor(i) {
+  const G = Y4U.groups[i], L = Y4_PLOOK[i], D = Y4_PLAN[i], PX = y4PX(i), T = K3_TOP, R = y3Rand(3000 + i * 31), add = (o, x, z, y) => { o.position.set(x, y === undefined ? T : y, z); G.add(o); return o; };
+  // gökyüzü kubbesi (kameranın etrafında): ufuk sis rengiyle birleşir, tepede koyulaşır, gökte büyük bir ay
+  const md = new THREE.Vector3(Math.cos(i * 1.3) * 0.7, 0.42 + (i % 3) * 0.1, -0.6).normalize();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color(L.top) }, hor: { value: new THREE.Color(D.sky) }, mDir: { value: md }, mCol: { value: new THREE.Color(L.moon) }, mK: { value: 1 } }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: Y4_DOME_FS }));
+  dome.renderOrder = -10; dome.frustumCulled = false; G.add(dome); Y4U['dome' + i] = dome;
+  // desenli zemin
+  const gr = G.children[0]; if (i !== 1 && gr && gr.material) gr.material = new THREE.MeshStandardMaterial({ color: D.ground, map: y4GroundTex(i), roughness: i === 2 ? 0.45 : 1, metalness: i === 2 ? 0.1 : 0 });
+  // ufukta dağlar (sisin içinde silüet)
+  if (i !== 6) for (let k = 0; k < 34; k++) { const a = k / 34 * 6.283 + R() * 0.15, d = 205 + R() * 60, h = (i === 1 ? 18 : 40) + R() * (i === 3 ? 90 : 60), m = new THREE.Mesh(new THREE.ConeGeometry(h * (0.7 + R() * 0.5), h, 7 + Math.floor(R() * 4)), y3M(L.mtn, { flatShading: true, roughness: 1 })); m.rotation.y = R() * 6; add(m, PX + Math.cos(a) * d, Math.sin(a) * d, T + h / 2 - 2); if (i === 2 || i === 4) { const cap = new THREE.Mesh(new THREE.ConeGeometry(h * 0.28, h * 0.32, 7), y3M(i === 2 ? '#ffffff' : '#e8f5e9', { flatShading: true })); add(cap, m.position.x, m.position.z, T + h - h * 0.16 - 2); } }
+  // saklanma kümeleri: içine girersen Gölge askeri seni göremez
+  Y4U['hide' + i] = []; if (i !== 1) { const s = y4Str(i); for (let k = 0, n = 0; k < 80 && n < 16; k++) { const a = R() * 6.283, d = 18 + R() * 140, x = PX + Math.cos(a) * d, z = Math.sin(a) * d; if (Math.hypot(x - (PX - 6), z - 8) < 12 || Math.hypot(x - s.x, z - s.z) < 26 || (i === 3 && [-20, -35, -50].some(c => Math.abs(z - c) < 5)) || k3Collide(x, T, z)) continue; n++;
+    const h = new THREE.Group(); for (let q = 0; q < 5; q++) { const r = 0.9 + R() * 0.8, b = i === 5 ? y4Crystal(q % 2 ? '#ce93d8' : '#7e57c2', r * 0.7) : new THREE.Mesh(i === 4 ? new THREE.IcosahedronGeometry(r, 1) : new THREE.DodecahedronGeometry(r, 0), y3M(i === 4 ? ['#2e7d32', '#388e3c', '#1b5e20'][q % 3] : L.hide, { flatShading: true, roughness: 0.95 })); const qa = q / 5 * 6.283; b.position.set(Math.cos(qa) * 1.3, i === 5 ? 1.2 : r * 0.7, Math.sin(qa) * 1.3); b.rotation.set(R(), R(), R()); h.add(b); }
+    add(h, x, z); Y4U['hide' + i].push({ x, z, r: 2.3 }); } }
+}
+{ const old = y4uBuildPlanet; y4uBuildPlanet = function (root, i) { const r = old(root, i); try { y4uDecor(i); } catch (e) { console.warn('gezegen süsü', e); } return r; }; }
+function y4FxTick(z) { // uçuşan parçacıklar: kum tozu, kar, kor, ateş böceği, ışıltı
+  const L = typeof z === 'number' ? Y4_PLOOK[z] : null, P = K3.P;
+  if (!Y4U.fx) { const N = 700, R = y3Rand(4242), off = new Float32Array(N * 3); for (let k = 0; k < N * 3; k++) off[k] = R() * 60; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); const dot = y4Canvas(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.16, map: dot, transparent: true, opacity: 0.8, depthWrite: false })); pts.frustumCulled = false; Y4.root.add(pts); Y4U.fx = { pts, off, N, pk: null }; }
+  const F = Y4U.fx, pk = L && L.pk; F.pts.visible = !!pk; if (!pk) return;
+  const m = F.pts.material, storm = z === 0 && Y4U.stormOn;
+  if (F.pk !== pk) { F.pk = pk; m.color.set(L.pc); m.size = { toz: 0.11, kar: 0.17, kor: 0.13, bocek: 0.24, isilti: 0.15 }[pk]; m.blending = pk === 'kar' || pk === 'toz' ? THREE.NormalBlending : THREE.AdditiveBlending; m.needsUpdate = true; }
+  const t = performance.now() / 1000, V = { toz: [storm ? 22 : 6, 0.2, storm ? 9 : 2], kar: [0.5, -1.5, 0.3], kor: [0.3, 1.6, 0.2], bocek: [0.2, 0.15, 0.2], isilti: [0.15, 0.3, 0.1] }[pk];
+  const H = pk === 'toz' ? 8 : 16, n = pk === 'toz' && !storm ? 260 : F.N, a = F.pts.geometry.attributes.position, o = F.off, md = (v, q) => ((v % q) + q) % q;
+  m.opacity = pk === 'toz' ? (storm ? 0.9 : 0.45) : pk === 'bocek' ? 0.6 + Math.sin(t * 3) * 0.3 : 0.85; F.pts.geometry.setDrawRange(0, n);
+  for (let k = 0; k < n; k++) { const w = pk === 'bocek' || pk === 'isilti' ? Math.sin(t * 0.8 + k) * 1.2 : 0;
+    a.array[k * 3] = P.x - 30 + md(o[k * 3] + V[0] * t + w, 60); a.array[k * 3 + 1] = K3_TOP - 1 + md(o[k * 3 + 1] + V[1] * t + w * 0.5, H); a.array[k * 3 + 2] = P.z - 30 + md(o[k * 3 + 2] + V[2] * t + Math.cos(t * 0.6 + k) * (w ? 1 : 0), 60); }
+  a.needsUpdate = true;
+}
+
+// ===================== YILDIZ CEVHERİ (5 dakikada bir) + GÖLGE ASKERİ (kaç ve saklan) =====================
+// Gezegende her 5 dakikada bir gökten parlak bir Yıldız Cevheri düşer (ışık sütunu). Gölge Ordusu'nun askeri de onu almaya gelir.
+// Asker seni görürse kovalar: Shift ile koş, saklanma kümelerine gir ya da gemiye kaç. Yakalanırsan gemiye ışınlanırsın (kan yok, ölüm yok).
+const Y4_GEM_T = 300, Y4_GEM_DIG = 3;
+const Y4GEM = { on: false, i: -1, x: 0, z: 0, y: 0, t: 0, dig: 0, got: false, s: null, m: null };
+function y4GemMesh() {
+  if (Y4GEM.m) return Y4GEM.m; const g = new THREE.Group(), c = y4Crystal('#fff59d', 0.8); c.position.y = 1.4; c.material.color.set('#ffca28'); c.material.emissive.set('#ff9800'); c.material.emissiveIntensity = 1.1; g.add(c); g.userData.c = c;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 140, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#fff59d', transparent: true, opacity: 0.32, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); beam.position.y = 70; g.add(beam); g.userData.beam = beam;
+  const l = new THREE.PointLight('#fff59d', 2.2, 16); l.position.y = 1.6; g.add(l); g.visible = false; Y4.root.add(g); Y4GEM.m = g; return g;
+}
+function y4GemSoldier() { const S = Y4GEM.s || (Y4GEM.s = { m: null }); if (!S.m) { S.m = y3Soldier('golge', false); S.m.visible = false; Y4.root.add(S.m); } return S; }
+function y4Puff(x, y, z, col) { for (let k = 0; k < 26; k++) K3.parts.push({ x, y: y + Math.random() * 1.8, z, vx: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 4, t: 0.9, col: col || '#7e57c2' }); }
+function y4Hidden() { const i = y4Zone(), P = K3.P; if (typeof i !== 'number') return false; if (Math.hypot(P.x - (y4PX(i) - 6), P.z - 8) < 5) return 'ship'; return (Y4U['hide' + i] || []).some(h => Math.hypot(P.x - h.x, P.z - h.z) < h.r) ? 'hide' : false; }
+function y4GemStart(i) {
+  const G = Y4GEM, PX = y4PX(i), P = K3.P, s = y4Str(i); let x = PX + 50, z = 30, y = i === 1 ? K3_TOP - 39 : K3_TOP;
+  for (let k = 0; k < 60; k++) { const a = Math.random() * 6.283, d = (i === 1 ? 20 : 40) + Math.random() * 70, xx = PX + Math.cos(a) * d, zz = Math.sin(a) * d;
+    if (Math.hypot(xx - s.x, zz - s.z) < 30 || Math.hypot(xx - P.x, zz - P.z) < 30 || (i === 3 && [-20, -35, -50].some(c => Math.abs(zz - c) < 4)) || (i !== 1 && k3Collide(xx, K3_TOP, zz))) continue; x = xx; z = zz; break; }
+  Object.assign(G, { on: true, i, x, z, y, t: 0, dig: 0, got: false, sAt: i === 1 ? -1 : 6 }); const m = y4GemMesh(); m.position.set(x, y, z); m.visible = true; y4Puff(x, y + 1, z, '#fff59d');
+  const S = y4GemSoldier(); S.on = false; S.m.visible = false;
+  beep(1320, 0.15, 'sine', 0.05); setTimeout(() => beep(1760, 0.25, 'sine', 0.05), 160);
+  Y4.warn = i === 1 ? { who: 'zeynep', t: 9, txt: 'Denizin dibine bir ✨ Yıldız Cevheri düştü! Işık sütununu izle, denizaltıyla in ve yanına git. Gölge askerleri yüzemez, burada güvendesin.' }
+    : { who: 'zeynep', t: 10, txt: 'Gökten bir ✨ Yıldız Cevheri düştü! Işık sütununa git, E ile çıkar. Dikkat: Gölge Ordusu\'nun askeri de onu almaya geliyor. Seni görürse KAÇ (Shift) ve saklan: kaya kümelerine gir ya da gemine koş!' };
+}
+function y4GemEnd() { const G = Y4GEM; G.on = false; if (G.m) G.m.visible = false; if (G.s && G.s.m) { if (G.s.on) y4Puff(G.s.x, K3_TOP, G.s.z); G.s.on = false; G.s.m.visible = false; } }
+function y4GemWin() { const G = Y4GEM, p = y4P4(), i = G.i; y4GemEnd(); p.mat[i] += 6; p.fuel += 10; p.gems = (p.gems || 0) + 1; happySound(); y4Banner('✨ YILDIZ CEVHERİ SENİN!', `+6 ${Y4_PLAN[i].mat} · +10 yakıt · Toplam cevher: ${p.gems}`); y4Save(); }
+function y4GemLost(txt) { const G = Y4GEM; y4GemEnd(); beep(200, 0.5, 'sawtooth', 0.04, -80); Y4.warn = { who: 'hasan', t: 8, txt: txt || 'Gölge askeri Yıldız Cevheri\'ni kaptı ve mor bir duman olup kayboldu! Üzülme evlat, 5 dakika sonra yenisi düşer. Bu sefer ondan önce davran!' }; void G; }
+function y4GemTake() { const G = Y4GEM, S = G.s; G.got = true; if (G.m) G.m.visible = false; y4Puff(G.x, G.y + 1, G.z, '#fff59d');
+  if (!S || !S.on) { y4GemWin(); return; }
+  S.st = 'chase'; S.aware = 1; S.chase = 0; S.lost = 0; S.lx = K3.P.x; S.lz = K3.P.z; beep(330, 0.3, 'square', 0.04);
+  Y4.warn = { who: 'zeynep', t: 8, txt: 'Cevher sende ama Gölge askeri peşinde! Ondan kurtul ki cevher senin olsun: Shift ile koş, bir saklanma kümesine gir ya da gemine kaç!' }; }
+function y4GemCaught() {
+  const G = Y4GEM, S = G.s, i = G.i, p = y4P4(); Y4.fade = 1.6; Y4V.on = false; beep(180, 0.5, 'sawtooth', 0.05, -120); S.aware = 0; S.st = 'go'; S.lost = 0;
+  setTimeout(() => { y4Tp(y4PX(i) - 2, 12, 0); p.o2 = Math.max(20, p.o2 - 15); }, 700);
+  if (G.got) { y4GemLost('Gölge askeri seni yakaladı ve Yıldız Cevheri\'ni geri aldı! Seni gemiye ışınladık. Bir dahaki sefere saklanma kümelerine gir ya da Shift ile koş!'); return; }
+  Y4.warn = { who: 'hasan', t: 8, txt: 'Gölge askeri seni yakaladı! Merak etme, seni gemiye ışınladık. Gizlice yaklaş: çömel (Ctrl), saklanma kümelerine gir, görürse Shift ile koş!' };
+}
+function y4SoldTick(dt) {
+  const G = Y4GEM, S = G.s, P = K3.P, i = G.i, PX = y4PX(i), hid = y4Hidden(), crouch = typeof y3Crouch === 'function' && y3Crouch();
+  const dx = P.x - S.x, dz = P.z - S.z, d = Math.hypot(dx, dz); let a = Math.atan2(dx, dz) - S.yaw; a = Math.atan2(Math.sin(a), Math.cos(a));
+  const range = hid ? 0 : crouch && !Y4V.on ? 6 : i === 6 ? 9 : 15, sees = !hid && Math.abs(P.y - K3_TOP) < 4 && (d < 2 || (d < range && Math.abs(a) < (S.st === 'chase' ? 1.5 : 0.85)));
+  if (S.st !== 'flee') { S.aware = sees ? Math.min(1.2, S.aware + dt * (d < 6 ? 2.6 : 1.3)) : Math.max(0, S.aware - dt * 0.35);
+    if (S.aware >= 1 && S.st !== 'chase') { S.st = 'chase'; S.chase = 0; S.lost = 0; S.stun = 0.8; S.lx = P.x; S.lz = P.z; beep(440, 0.15, 'square', 0.05); setTimeout(() => beep(440, 0.15, 'square', 0.05), 200); showMsg('⚠ Gölge askeri seni gördü! KAÇ (Shift) ve saklan!'); } }
+  let tx = S.x, tz = S.z, sp = 0;
+  if (S.st === 'chase') { S.chase += dt; if (sees) { S.lx = P.x; S.lz = P.z; S.lost = 0; } else S.lost += dt; tx = S.lx; tz = S.lz; sp = 5; if (S.stun > 0) { S.stun -= dt; sp = 0; S.yaw = Math.atan2(dx, dz); } // "!" önce şaşırır: kaçmaya zaman kalır
+    if (d < 1.3 && !hid) { y4GemCaught(); return; }
+    if (S.lost > 3 || S.chase > 20) { S.aware = 0; if (G.got) { S.st = 'flee'; S.fl = 0; y4GemWin(); return; } S.st = 'go'; showMsg(hid ? '🙈 Asker seni kaybetti! Saklanmak işe yaradı.' : '😅 Askerden kurtuldun!'); } }
+  else if (S.st === 'go') { tx = G.x; tz = G.z; sp = 3; if (Math.hypot(G.x - S.x, G.z - S.z) < 1.5) { sp = 0; S.grab = (S.grab || 0) + dt; if (S.grab > 2) { y4GemLost(); return; } } else S.grab = 0; }
+  const mx = tx - S.x, mz = tz - S.z, mdd = Math.hypot(mx, mz), moving = mdd > 0.4 && sp > 0;
+  if (moving) { const yaw = Math.atan2(mx, mz); for (const off of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]) { const nx = S.x + Math.sin(yaw + off) * sp * dt, nz = S.z + Math.cos(yaw + off) * sp * dt; if (!k3Collide(nx, K3_TOP, nz) && Math.hypot(nx - PX, nz) < 182) { S.x = nx; S.z = nz; S.yaw = yaw + off; break; } } }
+  else if (S.st === 'go' && sp === 0) S.yaw += Math.sin(Y4.t * 2) * dt; // cevheri alırken etrafa bakar
+  y3Pose(S.m, moving, Y4.t * (sp > 4 ? 1.6 : 1)); S.m.position.set(S.x, K3_TOP, S.z); S.m.rotation.y = S.yaw + Math.PI;
+}
+function y4GemTick(dt) {
+  const G = Y4GEM, p = y4P4(), i = y4Zone(), P = K3.P; if (typeof i !== 'number') return; y4GemWrap();
+  if (G.on && G.i !== i) y4GemEnd();
+  const busy = Y4.fade > 0 || Y4C.on || (typeof K3B !== 'undefined' && K3B.menu);
+  if (!G.on) { if (!busy) p.gemT = (p.gemT || 0) + dt; if (p.gemT >= Y4_GEM_T) { p.gemT = 0; y4GemStart(i); } return; }
+  if (busy) return; G.t += dt;
+  if (G.sAt > 0 && G.t >= G.sAt && !G.got) { G.sAt = -1; const S = y4GemSoldier(), a0 = Math.atan2(G.z - P.z, G.x - P.x); let sx = G.x + Math.cos(a0) * 42, sz = G.z + Math.sin(a0) * 42; const r = Math.hypot(sx - y4PX(i), sz); if (r > 170) { sx = y4PX(i) + (sx - y4PX(i)) * 170 / r; sz = sz * 170 / r; }
+    Object.assign(S, { on: true, x: sx, z: sz, yaw: Math.atan2(G.x - sx, G.z - sz), st: 'go', aware: 0, chase: 0, lost: 0, grab: 0 }); S.m.visible = true; S.m.position.set(sx, K3_TOP, sz); y4Puff(sx, K3_TOP, sz); showMsg('🟣 Gölge askeri ışınlandı! Cevhere doğru yürüyor...'); }
+  if (G.s && G.s.on) y4SoldTick(dt);
+  if (!G.on) return;
+  if (i === 1 && !G.got && Math.hypot(P.x - G.x, P.z - G.z) < 3.5 && P.y < K3_TOP - 30) y4GemTake();
+  if (!G.got && G.t > 170) { y4GemEnd(); showMsg('✨ Yıldız Cevheri söndü... 5 dakika sonra yenisi düşer.'); }
+}
+{ const old = y4PlanetTick; y4PlanetTick = function (dt) { old(dt); try { y4GemTick(dt); } catch (e) { console.warn('yıldız cevheri', e); } }; }
+{ const old = y4Travel; y4Travel = function (to) { y4GemEnd(); return old(to); }; }
+{ const old = y4SpaceUse; y4SpaceUse = function () { const G = Y4GEM, P = K3.P;
+  if (G.on && !G.got && G.i !== 1 && G.i === y4Zone() && !Y4V.on && Math.hypot(P.x - G.x, P.z - G.z) < 2.6) { G.dig++; y4Puff(G.x, G.y + 0.5, G.z, '#fff59d'); beep(900 + G.dig * 200, 0.08, 'triangle', 0.04); if (G.dig >= Y4_GEM_DIG) y4GemTake(); else showMsg(`⛏ Yıldız Cevheri'ni çıkarıyorsun... ${G.dig}/${Y4_GEM_DIG}`); return true; }
+  return old(); }; }
+function y4GemWrap() { // y4SetDest ve y4Hint hikâye dosyasında (bu dosyadan sonra yüklenir): ilk karede sarılır
+  if (Y4GEM.wrapped || typeof y4SetDest !== 'function' || typeof y4Hint !== 'function') return; Y4GEM.wrapped = true;
+  { const old = y4SetDest; y4SetDest = function () { old(); const G = Y4GEM, i = y4Zone(); if (!G.on || G.i !== i) return; const P = K3.P;
+    if (!G.got) { if (Math.hypot(P.x - G.x, P.z - G.z) > 4) K3.dest = { name: '✨ Yıldız Cevheri', x: G.x, y: G.y, z: G.z }; } else K3.dest = { name: '🚀 Gemin (güvenli)', x: y4PX(i) - 6, y: K3_TOP, z: 8 }; }; }
+  { const old = y4Hint; y4Hint = function () { const G = Y4GEM, P = K3.P, z = y4Zone(); if (G.on && G.i === z && !G.got && z !== 1 && Math.hypot(P.x - G.x, P.z - G.z) < 2.6) return `E: ✨ Yıldız Cevheri'ni çıkar (${G.dig}/${Y4_GEM_DIG})`; return old(); }; }
+}
+{ const old = y4SpaceRender; y4SpaceRender = function (G) { const r = old(G); try {
+  const z = y4Zone(), P = K3.P, now = performance.now() / 1000;
+  if (typeof z === 'number') { const dome = Y4U['dome' + z]; if (dome) { dome.position.copy(K3.cam.position); const U = dome.material.uniforms, bg = G.scene.background, alt = (z === 0 && Y4U.stormOn) || (z === 1 && P.y < K3_TOP - 0.5); if (bg && bg.isColor) U.hor.value.copy(bg); if (alt) U.top.value.copy(U.hor.value); else U.top.value.set(Y4_PLOOK[z].top); U.mK.value = alt ? 0 : 1; } }
+  y4FxTick(z);
+  const Gm = Y4GEM, here = Gm.on && Gm.i === z; if (Gm.m) { Gm.m.visible = here && !Gm.got; if (Gm.m.visible) { Gm.m.userData.c.rotation.y = now * 1.5; Gm.m.userData.c.position.y = 1.4 + Math.sin(now * 2) * 0.2; Gm.m.userData.beam.material.opacity = 0.22 + Math.sin(now * 3) * 0.1; } }
+  if (Gm.s && Gm.s.m) Gm.s.m.visible = here && !!Gm.s.on;
+} catch (e) { console.warn('gezegen çizimi', e); } return r; }; }
+K3H.update.push(() => y4GemWrap());
+K3H.hud.push(() => { try {
+  if (!Y4.built || !game || !game.y4 || Y4C.on || (typeof Y4G !== 'undefined' && Y4G.on)) return; const z = y4Zone(); if (typeof z !== 'number') return;
+  const G = Y4GEM, p = y4P4(), W = VIEW_W, H = VIEW_H, now = performance.now() / 1000;
+  if (!G.on) { const left = Math.max(0, Y4_GEM_T - (p.gemT || 0)); text(`✨ Sonraki Yıldız Cevheri: ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}${p.gems ? `   · Toplanan: ${p.gems}` : ''}`, 24, H - 160, 'bold 12px system-ui, sans-serif', '#fff59d'); }
+  else { const S = G.s, chase = S && S.on && S.st === 'chase';
+    text(chase ? '⚠ GÖLGE ASKERİ PEŞİNDE! KAÇ (Shift) · SAKLAN!' : G.got ? '✨ Cevher sende! Askerden kurtul.' : '✨ YILDIZ CEVHERİ DÜŞTÜ! Işık sütununa git', W / 2, 178, 'bold 18px system-ui, sans-serif', chase ? `rgba(255,82,82,${0.65 + Math.sin(now * 8) * 0.35})` : '#fff59d', 'center');
+    if (S && S.on && S.aware > 0.06 && S.st !== 'flee') { const q = y4Proj(S.x, K3_TOP + 2.6, S.z); if (q) { const bang = S.aware > 0.75 || S.st === 'chase'; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(q.x, q.y - 12, 16, 0, 7); ctx.fill(); ctx.strokeStyle = bang ? '#ff5252' : '#ffeb3b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q.x, q.y - 12, 16, -Math.PI / 2, -Math.PI / 2 + Math.min(1, S.aware) * Math.PI * 2); ctx.stroke(); text(bang ? '!' : '?', q.x, q.y - 4, 'bold 22px system-ui, sans-serif', bang ? '#ff5252' : '#ffeb3b', 'center'); } }
+    const hid = y4Hidden(); if (hid && S && S.on) text(hid === 'ship' ? '🛡 Gemin yanında güvendesin' : '🙈 Saklanıyorsun: asker seni göremez', W / 2, H - 130, 'bold 15px system-ui, sans-serif', '#a5d6a7', 'center'); }
+} catch (e) { /* çizim */ } });
 </script>
 <script data-dosya="kazi3d-y4hikaye.js">
 // ===================== kazi3d-y4hikaye.js =====================
