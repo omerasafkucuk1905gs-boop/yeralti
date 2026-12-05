@@ -39218,15 +39218,83 @@ function gluApply(on) {
   G.clouds.forEach(c => { c.visible = !on; });
   G.R.toneMappingExposure = on ? 0.97 : 0.92;
   G.scene.fog.near = on ? 170 : 140; G.scene.fog.far = on ? 760 : 620;
-  G.cv.style.filter = on ? 'contrast(1.07) saturate(1.12)' : '';
+  G.cv.style.filter = ''; // renk ayarı artık son işleme (GLP) gölgelendiricisinde
   if (on) glSetQuality(3); else if (G.q === 3) glSetQuality(2);
 }
 if (typeof glSetQuality === 'function') { const old = glSetQuality; glSetQuality = function (q) { // 3 = ULTRA
   if (q !== 3) return old(q); old(2); const G = GL3; G.q = 3; G.R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); G.w = 0;
   if (G.sun.shadow.mapSize.x !== 4096) { G.sun.shadow.mapSize.set(4096, 4096); if (G.sun.shadow.map) { G.sun.shadow.map.dispose(); G.sun.shadow.map = null; } }
   G.sun.shadow.radius = 3; G.grassMax = 40000; G.grassAt = null; }; }
+// ---- ULTRA son işleme: köşe/dip gölgeleri (SSAO), ışık parlaması (bloom), kenar yumuşatma (FXAA), sinema renk ayarı ----
+const GLP = { ok: null };
+const GLP_VS = 'varying vec2 vU; void main(){ vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const GLP_AO = 'uniform sampler2D tC; uniform sampler2D tD; uniform vec2 res; uniform float cn; uniform float cf; uniform float tanH; uniform float asp; uniform float aoR; uniform float thr; varying vec2 vU;\n' +
+  'float lz(vec2 uv){ float z = texture2D(tD, uv).x * 2.0 - 1.0; return 2.0 * cn * cf / (cf + cn - z * (cf - cn)); }\n' +
+  'vec3 vp(vec2 uv){ float z = lz(uv); vec2 n = uv * 2.0 - 1.0; return vec3(n.x * tanH * asp * z, n.y * tanH * z, -z); }\n' +
+  'void main(){ vec2 px = 1.0 / res; vec3 b = vec3(0.0);\n' +
+  ' for (int i = 0; i < 4; i++) { float fi = float(i); vec2 o = vec2(mod(fi, 2.0) - 0.5, floor(fi / 2.0) - 0.5) * px * 2.0; vec3 c = texture2D(tC, vU + o).rgb; b += max(c - vec3(thr), 0.0); }\n' +
+  ' b *= 0.25 / (1.0 - thr); float ao = 1.0;\n' +
+  ' if (texture2D(tD, vU).x < 0.99999) { vec3 p = vp(vU); float z = -p.z;\n' +
+  '  vec2 ex = vec2(px.x * 2.0, 0.0), ey = vec2(0.0, px.y * 2.0); vec3 pr = vp(vU + ex), pl = vp(vU - ex), pu = vp(vU + ey), pd = vp(vU - ey);\n' +
+  '  vec3 dx = abs(pr.z - p.z) < abs(p.z - pl.z) ? pr - p : p - pl; vec3 dy = abs(pu.z - p.z) < abs(p.z - pd.z) ? pu - p : p - pd; vec3 n = normalize(cross(dx, dy));\n' +
+  '  float rad = min(aoR * 0.5 / (tanH * z), 0.1); float ang = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832; float occ = 0.0;\n' +
+  '  for (int i = 0; i < 12; i++) { float fi = float(i); float r = (fi + 0.6) / 12.0; float a = ang + fi * 2.39996; vec2 su = vU + vec2(cos(a) / asp, sin(a)) * r * rad;\n' +
+  '   vec3 v = vp(su) - p; float l = length(v); occ += max(dot(n, v / (l + 0.0001)) - 0.1, 0.0) * (1.0 - smoothstep(aoR * 0.7, aoR * 1.8, l)); }\n' +
+  '  ao = clamp(1.0 - occ / 12.0 * 1.9, 0.0, 1.0); ao = mix(ao, 1.0, smoothstep(70.0, 170.0, z)); }\n' +
+  ' gl_FragColor = vec4(b, ao); }';
+const GLP_FS = 'uniform sampler2D tC; uniform sampler2D tA; uniform vec2 res; uniform float aoK; uniform float bloomK; uniform float vig; varying vec2 vU;\n' +
+  'vec3 tx(vec2 o){ return texture2D(tC, vU + o).rgb; }\n' +
+  'vec3 fxaa(){ vec2 px = 1.0 / res; vec3 L = vec3(0.299, 0.587, 0.114); vec3 m = tx(vec2(0.0));\n' +
+  ' float nw = dot(tx(vec2(-px.x, -px.y)), L), ne = dot(tx(vec2(px.x, -px.y)), L), sw = dot(tx(vec2(-px.x, px.y)), L), se = dot(tx(px), L), lm = dot(m, L);\n' +
+  ' float mn = min(lm, min(min(nw, ne), min(sw, se))), mx = max(lm, max(max(nw, ne), max(sw, se)));\n' +
+  ' vec2 dir = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se)); float red = max((nw + ne + sw + se) * 0.03125, 0.0078125);\n' +
+  ' dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), vec2(-8.0), vec2(8.0)) * px;\n' +
+  ' vec3 A = 0.5 * (tx(dir * (1.0 / 3.0 - 0.5)) + tx(dir * (2.0 / 3.0 - 0.5))); vec3 B = A * 0.5 + 0.25 * (tx(dir * -0.5) + tx(dir * 0.5));\n' +
+  ' float lb = dot(B, L); return (lb < mn || lb > mx) ? A : B; }\n' +
+  'void main(){ vec3 c = fxaa(); vec2 hp = 2.0 / res; vec4 a = vec4(0.0);\n' +
+  ' for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) a += texture2D(tA, vU + vec2(float(x), float(y)) * hp * 1.3); a /= 9.0;\n' +
+  ' vec3 bw = vec3(0.0); for (int i = 0; i < 8; i++) { float an = float(i) * 0.785398; bw += texture2D(tA, vU + vec2(cos(an), sin(an)) * hp * 6.0).rgb + texture2D(tA, vU + vec2(cos(an + 0.39), sin(an + 0.39)) * hp * 14.0).rgb; } bw /= 16.0;\n' +
+  ' c *= mix(1.0, a.a, aoK); c += (a.rgb * 0.5 + bw * 0.9) * bloomK;\n' +
+  ' float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.14); c = (c - 0.5) * 1.09 + 0.5;\n' +
+  ' c *= mix(vec3(0.96, 0.99, 1.05), vec3(1.04, 1.0, 0.95), smoothstep(0.15, 0.85, l));\n' +
+  ' vec2 q = vU - 0.5; c *= 1.0 - dot(q, q) * vig; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }';
+function glpInit(G) {
+  try {
+    if (!G.R.capabilities.isWebGL2 && !G.R.extensions.has('WEBGL_depth_texture')) return (GLP.ok = false);
+    const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
+    const rt = new THREE.WebGLRenderTarget(4, 4, lin); rt.texture.encoding = THREE.sRGBEncoding; rt.texture.generateMipmaps = false;
+    rt.depthTexture = new THREE.DepthTexture(4, 4); rt.depthTexture.type = THREE.UnsignedIntType;
+    const rtA = new THREE.WebGLRenderTarget(2, 2, Object.assign({ depthBuffer: false }, lin)); rtA.texture.generateMipmaps = false;
+    const mk = (fs, u) => { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: GLP_VS, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false }))); s.children[0].frustumCulled = false; return s; };
+    const uA = { tC: { value: rt.texture }, tD: { value: rt.depthTexture }, res: { value: new THREE.Vector2() }, cn: { value: 0.3 }, cf: { value: 1600 }, tanH: { value: 0.5 }, asp: { value: 1.7 }, aoR: { value: 1.8 }, thr: { value: 0.8 } };
+    const uC = { tC: { value: rt.texture }, tA: { value: rtA.texture }, res: { value: new THREE.Vector2() }, aoK: { value: 0.85 }, bloomK: { value: 0.3 }, vig: { value: 0.55 } };
+    Object.assign(GLP, { rt, rtA, uA, uC, sA: mk(GLP_AO, uA), sC: mk(GLP_FS, uC), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), v: new THREE.Vector2(), ok: true, frames: 0 });
+  } catch (e) { console.warn('ULTRA son işleme açılamadı', e); GLP.ok = false; }
+  return GLP.ok;
+}
+function glpFrame(G) { // sahne GLP.rt'ye çizildi: AO + parlama yarım çözünürlükte, sonra ekrana birleştir
+  const R = G.R, s = R.getDrawingBufferSize(GLP.v), w = s.x, h = s.y, nf = (typeof GLQ !== 'undefined' && GLQ.nf) || 0;
+  const c = G.cam, uA = GLP.uA, uC = GLP.uC;
+  uA.res.value.set(w, h); uC.res.value.set(w, h); uA.cn.value = c.near; uA.cf.value = c.far; uA.tanH.value = Math.tan(c.fov * Math.PI / 360); uA.asp.value = c.aspect;
+  uA.thr.value = 0.8 - nf * 0.2; uC.bloomK.value = 0.3 + nf * 0.9; uC.aoK.value = 0.85 - nf * 0.35;
+  R.setRenderTarget(GLP.rtA); R.render(GLP.sA, GLP.cam); R.setRenderTarget(null); R.render(GLP.sC, GLP.cam);
+}
 if (typeof glRender === 'function') { const old = glRender; glRender = function () {
-  const G = GL3; if (G && !G.failed) { const want = cityUltra(); if (want !== GLU.on) gluApply(want); GLU.time.value = performance.now() / 1000; }
+  const G = GL3; if (!G || G.failed) return old();
+  const want = cityUltra(); if (want !== GLU.on) gluApply(want); GLU.time.value = performance.now() / 1000;
+  let post = GLU.on && G.q === 3 && GLP.ok !== false && !(typeof settings !== 'undefined' && settings.gfxPost === false);
+  if (post) { // boyut değişecekse bu kare son işlemesiz (setSize çizim hedefini bozmasın)
+    const gc = document.getElementById('game'), rc = gc && gc.getBoundingClientRect();
+    if (!rc || rc.width !== G.w || rc.height !== G.h || G.cv.style.display === 'none') post = false;
+  }
+  if (post && (GLP.ok || glpInit(G))) {
+    const s = G.R.getDrawingBufferSize(GLP.v || new THREE.Vector2()), w = s.x, h = s.y;
+    if (GLP.rt.width !== w || GLP.rt.height !== h) { GLP.rt.setSize(w, h); GLP.rtA.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1)); }
+    const last0 = G.last; G.R.setRenderTarget(GLP.rt); let r;
+    try { r = old(); } finally { G.R.setRenderTarget(null); }
+    if (G.last !== last0) glpFrame(G);
+    return r;
+  }
   return old(); }; }
 </script>
 </body>
