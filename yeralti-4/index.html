@@ -40575,6 +40575,7 @@ if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = fun
     if (S.ch < 3) { S.ch = 3; S.seen.lab = true; } delete S.seen.launch; S.scenes.l1 = true; delete S.scenes.l2; delete S.scenes.l3;
     y4Tp(Y4BASE.pad.x, Y4BASE.pad.z + 14, 0); y4cStart('launch'); return; }
   if (c === '4004') { codeText = ''; showMsg('4004 Yeraltı 3\'te yazılır: oradan hediye kodunu al, buraya yaz!'); return; }
+  if (c === '5005') { codeText = ''; const S = y4S(), pf = S.done ? 51 : 50; if (!S.y5code || +S.y5code.slice(0, 2) !== pf) { const r = 1000 + Math.floor(Math.random() * 9000); S.y5code = String(pf) + r + String((pf * r * 7 + 13) % 97).padStart(2, '0'); } message = { text: '🎁 YERALTI 5 hediye kodun: ' + S.y5code + ' · Yeraltı 5\'te KOD\'a yaz! ' + (pf === 51 ? '(Bitirdin: büyük hediye!)' : '(Bitirirsen daha büyük hediye!)'), t: 15 }; try { y4Save(); } catch (e) { /* kayıt */ } return; }
   if (['1923', '3333', '1212'].includes(c)) { codeText = ''; showMsg('Bu kod Yeraltı 3\'ün. Yeraltı 4\'te: 4444 = hikâye turu · 2026 = sadece final'); return; }
   return old(); }; }
 
