@@ -2753,6 +2753,7 @@ function load() {
     if (!raw) return false;
     const d = JSON.parse(raw);
     const legacy = d && d.v === 4;
+    if (d && d.lite && d.game && d.game.endRoom) { const keep = game; game = Object.assign(defaultGame(), d.game); const ov = withDim('over', () => generateWorld(game.endRoom)); game = keep; d.worlds = { over: packWorld(ov), nether: null, end: null, purple: null }; } // YERALTI 5 hafif kayıt: 2B dünya kayda yazılmaz, burada yeniden üretilir
     if (!d || (d.v !== SAVE_VERSION && !legacy) || !d.game || !d.game.endRoom || !d.worlds) return false;
     const narrow = !legacy && Array.isArray(d.game.biomes) && d.game.biomes.length === PRE_WAR_COLS; // komşu ülkeden önceki kayıt
     if (!Array.isArray(d.game.biomes) || (d.game.biomes.length !== (legacy ? OLD_COLS : OVER_COLS) && !narrow)) return false;
@@ -49938,12 +49939,12 @@ y5rBlockMats = function () {
   return {
     white: M('paintedplaster017', { s: 0.5 }), stone: M('rock064', { s: 0.45 }), wood: M('planks037a', { s: 0.5 }), metal: M('metalplates006', { s: 0.5, metal: 0.85, rough: 0.9 }), dark: M('metalplates013', { s: 0.5, color: '#8a90a2', metal: 0.45 }),
     glass: new THREE.MeshStandardMaterial({ color: '#a7cbe0', roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.38, envMapIntensity: 1.6 }), ice: M('ice002', { s: 0.4, rough: 0.5 }), sand: M('ground054', { s: 0.35 }), ruin: M('bricks105', { s: 0.5 }), rock: M('rock058', { s: 0.4, color: '#b39c8c' }),
-    crystal: M('onyx006', { s: 0.6, color: '#c39bff', emissive: '#4a148c', ei: 0.6, rough: 0.45 }), mavi: M('rock064', { s: 0.45, color: '#86a6e6' }), kum: M('ground054', { s: 0.35, color: '#86adff' }), isik: M('ice002', { s: 0.5, color: '#c4ecff', emissive: '#4fc3f7', ei: 0.22 }),
+    crystal: M('onyx006', { s: 0.6, color: '#c39bff', emissive: '#4a148c', ei: 0.6, rough: 0.45 }), mavi: M('rock064', { s: 0.45, color: '#6f97ee' }), kum: M('ground054', { s: 0.35, color: '#5f93fa' }), isik: M('ice002', { s: 0.5, color: '#c4ecff', emissive: '#4fc3f7', ei: 0.22 }),
     gizli: new THREE.MeshBasicMaterial({ visible: false })
   };
 };
 // ---------- zeminler, dağlar, yol, kaldırım ----------
-const Y5X_GROUND = { tozkum: ['ground054', { s: 0.22, color: '#6a96f0' }], tozkaya: ['rock064', { s: 0.06, color: '#7f9dda', flat: 1 }], regolit: ['ground080', { s: 0.2, color: '#c2c5cc' }], cim: ['grass004', { s: 0.3 }], kaldirim: ['pavingstones138', { s: 0.45 }], asfalt: ['asphalt031', { s: 0.22, rough: 0.85 }], cati: ['concrete034', { s: 0.3 }] };
+const Y5X_GROUND = { tozkum: ['ground054', { s: 0.22, color: '#4f86f7' }], tozkaya: ['rock064', { s: 0.06, color: '#6a8fe8', flat: 1 }], regolit: ['ground080', { s: 0.2, color: '#c2c5cc' }], cim: ['grass004', { s: 0.3 }], kaldirim: ['pavingstones138', { s: 0.45 }], asfalt: ['asphalt031', { s: 0.22, rough: 0.85 }], cati: ['concrete034', { s: 0.3 }] };
 { const old = y5rGround; y5rGround = function (kind, rx, ry, extra) { const G = Y5X_GROUND[kind]; if (!G) return old(kind, rx, ry, extra); const k = 'g_' + kind + (extra && extra.flatShading ? 'f' : ''); return Y5X.mats[k] || (Y5X.mats[k] = y5xMat(G[0], Object.assign({}, G[1], extra && extra.flatShading ? { flat: 1 } : {}))); }; }
 // yol çizgileri (asfalt artık fotoğraf dokusu, çizgiler ayrı)
 { const old = Y5_BUILDERS.dun; Y5_BUILDERS.dun = r => { old(r); try { if (Y5R.city) y5xRoadLines(Y5R.city); } catch (e) { console.warn('y5 yol çizgisi', e); } }; }
@@ -49968,15 +49969,15 @@ function y5xEnv(G, z, fl) {
 }
 // ---------- fotoğraf gökyüzü (Mavi Toz: mavi tonlu; gece yıldızlı karanlığa döner) ----------
 function y5xSky() {
-  if (Y5X.sky) return Y5X.sky; const t = new THREE.TextureLoader().load('doku/gok_gunduz.jpg', undefined, undefined, () => console.warn('gökyüzü yüklenemedi'));
-  const m = new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uN: { value: 0 }, uTint: { value: new THREE.Color('#b9d0ff') }, uNight: { value: new THREE.Color('#060b22') }, uFog: { value: 0 }, uFogC: { value: new THREE.Color('#7d9fd6') } },
+  if (Y5X.sky) return Y5X.sky; const t = new THREE.Texture(); if (location.protocol !== 'file:' || window.Y5_TEST) new THREE.ImageLoader().load('doku/gok_gunduz.jpg', img => { t.image = img; t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; Y5X.skyOK = 1; }, undefined, () => console.warn('gökyüzü yüklenemedi'));
+  const m = new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uN: { value: 0 }, uTint: { value: new THREE.Color('#9fbcff') }, uNight: { value: new THREE.Color('#060b22') }, uFog: { value: 0 }, uFogC: { value: new THREE.Color('#7d9fd6') } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: 'uniform sampler2D t; uniform float uN, uFog; uniform vec3 uTint, uNight, uFogC; varying vec3 vD; void main(){ vec3 d = normalize(vD); vec2 uv = vec2(atan(d.z, d.x) / 6.2832 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1416 + 0.5); vec3 c = texture2D(t, uv).rgb * uTint; c = mix(c, uNight * (0.6 + 0.4 * smoothstep(-0.1, 0.6, -d.y + 0.5)), uN); c = mix(c, uFogC, uFog); gl_FragColor = vec4(c, 1.0); }',
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false });
   const s = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), m); s.frustumCulled = false; s.renderOrder = -10; s.userData.noCast = 1; Y5X.sky = s; return s;
 }
 function y5xSkyTick(G, z) {
-  const S = y5xSky(); if (!S.parent) G.scene.add(S); const on = z === 'toz'; S.visible = on; if (!on) return;
+  const S = y5xSky(); if (!S.parent) G.scene.add(S); const on = z === 'toz' && !!Y5X.skyOK; S.visible = on; if (!on) return;
   S.position.copy(K3.cam.position); const n = y5NightK(), u = S.material.uniforms; u.uN.value = n; u.uFog.value = Y5.storm ? 0.85 : (y5InCave() && !Y5.vision ? 1 : 0); u.uFogC.value.copy(G.scene.background);
   if (Y5U.clouds) Y5U.clouds.forEach(c => { c.visible = false; }); // fotoğraf gökyüzünde gerçek bulutlar var
 }
@@ -50125,11 +50126,29 @@ function y5xCine() {
   const C = Y5C; if (!C.built || !C.scene) return; const S = C.scene, sc = Y5_SC[C.list[C.i]], st = sc && sc.st;
   if (!C.y5x) { C.y5x = 1; S.traverse(o => { if (!o.isMesh || !o.material || !o.material.color || o.material.map) return; const k = Y5X_CINE_GROUND[o.material.color.getHexString()]; if (k) o.material = y5rGround(k, 4, 4, o.material.flatShading ? { flatShading: true } : undefined); });
     const sky = y5xSky().clone(); sky.material = sky.material.clone(); sky.material.uniforms.t.value = y5xSky().material.uniforms.t.value; sky.onBeforeRender = (r, s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); const b = s.background && s.background.isColor ? s.background : null, u = sky.material.uniforms; if (b) { const l = b.r * 0.3 + b.g * 0.55 + b.b * 0.15; u.uN.value = l < 0.25 ? 1 - l * 2 : 0; u.uNight.value.copy(b); } u.uTint.value.set(C.y5st === 'toz' || C.y5st === 'atmo' ? '#b9d0ff' : '#ffffff'); }; S.add(sky); C.y5sky = sky; }
-  if (C.y5sky) C.y5sky.visible = st === 'toz' || st === 'dunya';
+  if (C.y5sky) C.y5sky.visible = !!Y5X.skyOK && (st === 'toz' || st === 'dunya');
   const E = Y5X_CINE_ENV[st] || [null, 0], tex = E[0] ? Y5X.env[E[0]] || null : null; S.environment = tex; const sig = st + (tex ? 1 : 0);
   C.y5st = st; if (C.y5sig !== sig) { C.y5sig = sig; S.traverse(o => { if (!o.material) return; [].concat(o.material).forEach(m => { if (m.envMapIntensity === undefined) return; if (m.userData.ei0 === undefined) m.userData.ei0 = m.envMapIntensity; m.envMapIntensity = m.userData.ei0 * E[1]; }); }); }
 }
 { const old = y5cRender; y5cRender = function (G) { try { y5xCine(); } catch (e) { console.warn('y5 sinema görünüm', e); } return old(G); }; }
+// ===================== DOKU YEDEĞİ: dokular yüklenene kadar (ya da hiç yüklenemezse) gri yedek doku; asla siyah olmaz =====================
+// Bilgisayarda index.html'e çift tıklanınca (file://) tarayıcı fotoğrafları 3B'ye vermez: o zaman fotoğraf dokusu hiç denenmez.
+const Y5X_PH = {};
+function y5xPH(kind) { if (Y5X_PH[kind]) return Y5X_PH[kind]; const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); g.fillStyle = kind === 'n' || kind === 'normal' ? '#8080ff' : kind === 'r' ? '#d4d4d4' : '#a0a0a0'; g.fillRect(0, 0, 4, 4); return Y5X_PH[kind] = c; }
+y5xTex = function (name, kind) {
+  const k = name + '_' + kind; if (Y5X.tex[k]) return Y5X.tex[k]; const t = new THREE.Texture(y5xPH(kind)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (kind === 'c') t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; Y5X.tex[k] = t;
+  if (location.protocol !== 'file:' || window.Y5_TEST) new THREE.ImageLoader().load(name === 'su' ? 'doku/su_normal.jpg' : 'doku/' + k + '.jpg', img => { t.image = img; t.needsUpdate = true; }, undefined, () => console.warn('doku yüklenemedi: ' + k));
+  return t;
+};
+// ===================== HAFİF KAYIT: YERALTI 5 eski 2B dünyayı kullanmaz; kayda yazılmaz (1 MB -> ~20 KB) =====================
+// YERALTI 2-3-4-5 aynı sitede tarayıcının ~5 MB alanını paylaşır; alan dolunca kayıt yazılamıyor, hikâye baştan başlıyordu.
+save = function () {
+  if (!world || (typeof player !== 'undefined' && player && player.riding)) return; if (typeof mp !== 'undefined' && mp && !mp.host) return;
+  const data = JSON.stringify({ v: SAVE_VERSION, game, dim: 'over', px: player.x, py: player.y, worlds: null, lite: 1 });
+  try { localStorage.setItem(SAVE_KEY, data); Y5X.saveFail = 0; }
+  catch (e) { try { localStorage.removeItem(SAVE_KEY + '-yedek'); localStorage.setItem(SAVE_KEY, data); Y5X.saveFail = 0; } catch (e2) { if (!Y5X.saveFail) { Y5X.saveFail = 1; showMsg('⚠ Kayıt yapılamadı: tarayıcının depolama alanı dolu. Diğer YERALTI oyunlarının albüm fotoğraflarını silmek yer açar.'); } } }
+};
+// Yükleme tarafı: oyunun kendi load() fonksiyonuna derlemede eklenir (topla5.ps1), çünkü kayıt sayfa açılırken bu dosyadan önce okunur.
 
 // ===================== AŞAMA 4: GERÇEKÇİ İNSANLAR (iskeletli, animasyonlu modeller) =====================
 // modeller/erkek.glb: zırhlı asker (Mixamo "Vanguard", three.js örnekleri) -> Gölge askerleri, Kara Pelerin
