@@ -2634,9 +2634,9 @@ function save() {
   if (!world || player.riding) return;
   if (mp && !mp.host) return; // misafir arkadaşının dünyasını kendi kaydının üstüne yazmasın
   try {
-    const enc = {};
-    for (const d of DIM_KEYS) enc[d] = worlds[d] ? packWorld(worlds[d]) : null;
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, game, dim, px: player.x, py: player.y, worlds: enc }));
+    const y5data = JSON.stringify({ v: SAVE_VERSION, game, dim: 'over', px: player.x, py: player.y, worlds: null, lite: 1, ts: Date.now() }); // YERALTI 5: hafif kayıt (2B dünya yazılmaz)
+    try { if (typeof y5IdbPut === 'function') y5IdbPut(y5data); } catch (e2) { /* yedek depo yok */ }
+    localStorage.setItem(SAVE_KEY, y5data);
   } catch (e) {
     if (!saveFailShown) { saveFailShown = true; showMsg('Kayıt yapılamadı! Tarayıcının depolama alanı dolu olabilir.'); }
   }
@@ -2749,7 +2749,8 @@ function clearOldCloudGate(w, S) {
 
 function load() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    let raw = null; try { raw = sessionStorage.getItem(SAVE_KEY + '-y5oturum'); if (raw) { sessionStorage.removeItem(SAVE_KEY + '-y5oturum'); window.Y5_OTURUM = 1; } } catch (e) { /* yok */ } // YERALTI 5: asıl alan doluysa yedek kayıt oturum deposundan gelir
+    raw = raw || localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
     const d = JSON.parse(raw);
     const legacy = d && d.v === 4;
@@ -50142,13 +50143,27 @@ y5xTex = function (name, kind) {
 };
 // ===================== HAFİF KAYIT: YERALTI 5 eski 2B dünyayı kullanmaz; kayda yazılmaz (1 MB -> ~20 KB) =====================
 // YERALTI 2-3-4-5 aynı sitede tarayıcının ~5 MB alanını paylaşır; alan dolunca kayıt yazılamıyor, hikâye baştan başlıyordu.
-save = function () {
-  if (!world || (typeof player !== 'undefined' && player && player.riding)) return; if (typeof mp !== 'undefined' && mp && !mp.host) return;
-  const data = JSON.stringify({ v: SAVE_VERSION, game, dim: 'over', px: player.x, py: player.y, worlds: null, lite: 1 });
-  try { localStorage.setItem(SAVE_KEY, data); Y5X.saveFail = 0; }
-  catch (e) { try { localStorage.removeItem(SAVE_KEY + '-yedek'); localStorage.setItem(SAVE_KEY, data); Y5X.saveFail = 0; } catch (e2) { if (!Y5X.saveFail) { Y5X.saveFail = 1; showMsg('⚠ Kayıt yapılamadı: tarayıcının depolama alanı dolu. Diğer YERALTI oyunlarının albüm fotoğraflarını silmek yer açar.'); } } }
-};
+
 // Yükleme tarafı: oyunun kendi load() fonksiyonuna derlemede eklenir (topla5.ps1), çünkü kayıt sayfa açılırken bu dosyadan önce okunur.
+
+// ===================== YEDEK KAYIT DEPOSU (IndexedDB): tarayıcının asıl alanı dolsa bile ilerleme kaybolmaz =====================
+// Her kayıt localStorage'a ek olarak buraya da yazılır (temel save() içinden). Açılışta asıl kayıt yoksa ya da yedek daha yeniyse yedekten devam edilir.
+const Y5DB = { db: null, wait: [] };
+function y5IdbOpen(cb) {
+  if (Y5DB.db) return cb(Y5DB.db); if (Y5DB.busy) { Y5DB.wait.push(cb); return; } Y5DB.busy = 1; Y5DB.wait.push(cb);
+  const fin = db => { Y5DB.db = db; Y5DB.busy = 0; const w = Y5DB.wait; Y5DB.wait = []; w.forEach(f => f(db)); };
+  try { const r = indexedDB.open('yeralti5', 1); r.onupgradeneeded = () => { try { r.result.createObjectStore('k'); } catch (e) { /* var */ } }; r.onsuccess = () => fin(r.result); r.onerror = () => fin(null); } catch (e) { fin(null); }
+}
+function y5IdbPut(data) { y5IdbOpen(db => { if (!db) return; try { db.transaction('k', 'readwrite').objectStore('k').put(data, 'kayit'); } catch (e) { /* yok */ } }); }
+function y5IdbGet(cb) { y5IdbOpen(db => { if (!db) return cb(null); try { const q = db.transaction('k').objectStore('k').get('kayit'); q.onsuccess = () => cb(q.result || null); q.onerror = () => cb(null); } catch (e) { cb(null); } }); }
+setTimeout(() => { if (window.Y5_TEST && !window.Y5_KAYIT_TEST) return; y5IdbGet(raw => {
+  if (!raw) return; let ls = null; try { ls = localStorage.getItem(SAVE_KEY); } catch (e) { /* yok */ } const ts = s => { try { return JSON.parse(s).ts || 0; } catch (e) { return 0; } }, tr = ts(raw);
+  if (window.Y5_OTURUM) { try { sessionStorage.setItem('y5ts', String(tr)); } catch (e) { /* yok */ } showMsg('💾 Kayıt yedekten yüklendi (tarayıcının asıl kayıt alanı dolu). İlerlemen korunuyor.'); return; }
+  if (ls && ts(ls) >= tr) return; // asıl kayıt güncel
+  try { if (sessionStorage.getItem('y5ts') === String(tr)) return; } catch (e) { /* yok */ } // bu yedek zaten yüklendi (döngü olmasın)
+  try { localStorage.setItem(SAVE_KEY, raw); location.reload(); return; } catch (e) { /* asıl alan dolu */ }
+  try { sessionStorage.setItem(SAVE_KEY + '-y5oturum', raw); sessionStorage.setItem('y5ts', String(tr)); location.reload(); } catch (e) { console.warn('y5 yedek kayıt açılamadı', e); }
+}); }, 300);
 
 // ===================== AŞAMA 4: GERÇEKÇİ İNSANLAR (iskeletli, animasyonlu modeller) =====================
 // modeller/erkek.glb: zırhlı asker (Mixamo "Vanguard", three.js örnekleri) -> Gölge askerleri, Kara Pelerin
