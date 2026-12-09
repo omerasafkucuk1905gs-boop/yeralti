@@ -48938,6 +48938,7 @@ function y5Y4Gift() { // Yeraltı 4'ten gelenlere hoş geldin hediyesi (bir kez)
 if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = function () { const c = String(codeText || '').trim();
   if (c === Y5_TOUR_CODE || c === Y5_FINAL_CODE) { codeText = ''; y5Tour(c === Y5_FINAL_CODE); return; }
   if (y5GiftCodeOk(c)) { codeText = ''; y5GiftByCode(c); return; }
+  if (c === '6006') { codeText = ''; const S = y5S(), pf = S.done ? 61 : 60; if (!S.y6code || +S.y6code.slice(0, 2) !== pf) { const r = 1000 + Math.floor(Math.random() * 9000); S.y6code = String(pf) + r + String((pf * r * 7 + 13) % 97).padStart(2, '0'); } message = { text: '🎁 YERALTI 6 hediye kodun: ' + S.y6code + ' · Yeraltı 6\'da KOD\'a yaz! ' + (pf === 61 ? '(Bitirdin: büyük hediye!)' : '(Bitirirsen daha büyük hediye!)'), t: 15 }; try { save(); } catch (e) { /* kayıt */ } return; }
   if (c === '5005') { codeText = ''; showMsg('5005 Yeraltı 4\'te yazılır: oradan hediye kodunu al, buraya yaz!'); return; }
   if (['4444', '2026', '898978', '233', '4004', '1923', '3333', '1212'].includes(c)) { codeText = ''; showMsg('Bu kod eski oyunların. Yeraltı 5\'te: 5555 = hikâye turu · 2027 = sadece final'); return; }
   return old(); }; }
