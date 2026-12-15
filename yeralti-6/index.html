@@ -48930,6 +48930,7 @@ if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = fun
   if (c === Y6_TOUR_CODE || c === Y6_FINAL_CODE) { codeText = ''; y6Tour(c === Y6_FINAL_CODE); return; }
   if (y6GiftCodeOk(c)) { codeText = ''; y6GiftByCode(c); return; }
   if (c === '6006') { codeText = ''; showMsg('6006 Yeraltı 5\'te yazılır: oradan hediye kodunu al, buraya yaz!'); return; }
+  if (c === '7007') { codeText = ''; const S = y6S(), pf = S.done ? 71 : 70; if (!S.y7code || +S.y7code.slice(0, 2) !== pf) { const r = 1000 + Math.floor(Math.random() * 9000); S.y7code = String(pf) + r + String((pf * r * 7 + 13) % 97).padStart(2, '0'); } message = { text: '🎁 YERALTI 7 hediye kodun: ' + S.y7code + ' · Yeraltı 7\'de KOD\'a yaz! ' + (pf === 71 ? '(Bitirdin: büyük hediye!)' : '(Bitirirsen daha büyük hediye!)'), t: 15 }; try { save(); } catch (e) { /* kayıt */ } return; }
   if (['5555', '2027', '5005', '4444', '2026', '898978', '233', '4004', '1923', '3333', '1212'].includes(c)) { codeText = ''; showMsg('Bu kod eski oyunların. Yeraltı 6\'da: 6666 = hikâye turu · 2028 = sadece final'); return; }
   return old(); }; }
 </script>
