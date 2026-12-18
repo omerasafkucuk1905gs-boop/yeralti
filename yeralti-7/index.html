@@ -48947,6 +48947,7 @@ if (typeof redeemCode === 'function') { const old = redeemCode; redeemCode = fun
   if (c === '3434') { codeText = ''; y7Kod3434(); return; }
   if (y7GiftCodeOk(c)) { codeText = ''; y7GiftByCode(c); return; }
   if (c === '7007') { codeText = ''; showMsg('7007 Yeraltı 6\'da yazılır: oradan hediye kodunu al, buraya yaz!'); return; }
+  if (c === '8008') { codeText = ''; const S = y7S(), pf = S.done ? 81 : 80; if (!S.y8code || +S.y8code.slice(0, 2) !== pf) { const r = 1000 + Math.floor(Math.random() * 9000); S.y8code = String(pf) + r + String((pf * r * 8 + 13) % 97).padStart(2, '0'); } y7Save(); showMsg(`🎁 YERALTI 8 hediye kodun: ${S.y8code} · Yeraltı 8'de Kodlar'a yaz!${S.done ? ' (kahraman hediyesi)' : ' (oyunu bitirirsen daha büyük hediye!)'}`); try { if (message) message.t = Math.max(message.t || 0, 12); } catch (e) { /* mesaj */ } return; } // YERALTI 8 hediye kodu
   if (['6666', '2028', '6006', '5555', '2027', '5005', '4444', '2026', '898978', '233', '4004', '1923', '3333', '1212'].includes(c)) { codeText = ''; showMsg('Bu kod eski oyunların. Yeraltı 7\'de: 7777 = hikâye turu · 2029 = sadece final · 3434 = Berlin uçuşu'); return; }
   return old(); }; }
 </script>
