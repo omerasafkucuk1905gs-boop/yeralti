@@ -71,6 +71,7 @@
       <p>Kara Göl · Ada · Yolculuk · Tapınak</p>
       <button id="oyna" type="button">▶ OYNA</button>
       <div class="ipucu">Enter veya boşluk tuşuyla da başlar</div>
+      <a id="y9git" href="yeralti-9/index.html" style="color:#e1bee7;font:700 16px system-ui,sans-serif;text-decoration:none;border:2px solid #b388ff;border-radius:999px;padding:8px 22px;background:rgba(40,0,70,.55)">⛰️ YERALTI 9: Ağrı Dağı&#39;nın Sırrı ▶</a>
       <div id="bilgi" style="max-width:560px;text-align:center;font-size:14px;color:#ffe0b2;min-height:40px;text-shadow:0 2px 8px #000;transition:opacity .6s">💡 Biliyor muydun? Türkiye dünyadaki bor rezervlerinin yaklaşık %73'üne sahiptir.</div>
     </div>
     <div class="kaynak">Fotoğraflar (Wikimedia Commons):
@@ -48614,7 +48615,7 @@ function y8cTick(dt) {
   if (C.phase === 'black') { // siyah ekran, 3 sn tam sessizlik, YERALTI 5 — SON
     if (C.t > 3 && C.silence) { C.silence = false; try { const s = typeof ensureBgSong === 'function' ? ensureBgSong() : null; if (s) s.currentTime = 0; } catch (e) { /* müzik yok */ } }
     if (C.t > 7 && !C.badge) { C.badge = true; if (C.seq !== 'tour') y8Badge(); }
-    if (C.t > 11 && adv) { if (C.seq === 'tour') y8TourRestore(); C.on = false; C.phase = 'talk'; try { k3Save(); save(); } catch (e) { /* kayıt */ } location.reload(); }
+    if (C.t > 11 && adv) { const y9 = C.seq === 'son'; if (C.seq === 'tour') y8TourRestore(); C.on = false; C.phase = 'talk'; try { k3Save(); save(); } catch (e) { /* kayıt */ } if (y9) location.href = 'yeralti-9/index.html'; else location.reload(); }
     return;
   }
   const id = C.list[C.i], sc = Y8_SC[id]; if (!sc) return; const full = y3Txt(sc.txt), spd = sc.spd || (sc.slow ? 14 : C.seq === 'tour' ? 55 : 30);
@@ -48647,7 +48648,7 @@ function y8cDraw() {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const a = Math.max(0, Math.min(1, (C.t - 3) / 2)); if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 25; text('YERALTI 5 — SON', W / 2, 240, 'bold 56px system-ui, sans-serif', '#ffffff', 'center'); ctx.restore(); }
     const c = Math.max(0, Math.min(1, (C.t - 7) / 1)); if (c > 0) text(C.seq === 'tour' ? '⏩ Hikâye turu bitti · oyun kaldığın yerden devam eder' : '🌌 Gölgenin Sonu', W / 2, 320, 'bold 26px system-ui, sans-serif', `rgba(255,224,130,${c})`, 'center');
-    if (C.t > 11) text('Boşluk / tıkla: ana menü', W / 2, H - 40, '14px system-ui, sans-serif', `rgba(255,255,255,${0.5 + Math.sin(now * 4) * 0.3})`, 'center');
+    if (C.t > 11) text(C.seq === 'son' ? 'Boşluk / tıkla: YERALTI 9 başlıyor ⛰️' : 'Boşluk / tıkla: ana menü', W / 2, H - 40, '14px system-ui, sans-serif', `rgba(255,255,255,${0.5 + Math.sin(now * 4) * 0.3})`, 'center');
     return;
   }
   const sc = Y8_SC[C.list[C.i]]; if (!sc) return;
@@ -49213,7 +49214,7 @@ const Y8_WHO_NAME = { hasan: 'MADENCİ HASAN', zeynep: 'YÜZBAŞI ZEYNEP', kerem
   const C = Y8C, W = VIEW_W, H = VIEW_H, now = performance.now() / 1000;
   if (C.phase === 'black') { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); const a = Math.max(0, Math.min(1, (C.t - 3) / 2)); if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.shadowColor = '#b388ff'; ctx.shadowBlur = 25; text('YERALTI 8 — SON', W / 2, 240, 'bold 56px system-ui, sans-serif', '#ffffff', 'center'); ctx.restore(); }
     const c = Math.max(0, Math.min(1, (C.t - 7) / 1)); if (c > 0) text(C.seq === 'tour' ? '⏩ Hikâye turu bitti · oyun kaldığın yerden devam eder' : '🌊 Kara Göl', W / 2, 320, 'bold 26px system-ui, sans-serif', `rgba(225,190,231,${c})`, 'center');
-    if (C.t > 11) text('Boşluk / tıkla: ana menü', W / 2, H - 40, '14px system-ui, sans-serif', `rgba(255,255,255,${0.5 + Math.sin(now * 4) * 0.3})`, 'center'); return; }
+    if (C.t > 11) text(C.seq === 'son' ? 'Boşluk / tıkla: YERALTI 9 başlıyor ⛰️' : 'Boşluk / tıkla: ana menü', W / 2, H - 40, '14px system-ui, sans-serif', `rgba(255,255,255,${0.5 + Math.sin(now * 4) * 0.3})`, 'center'); return; }
   const sc = Y8_SC[C.list[C.i]]; if (!sc) return old(); const tt = C.t;
   if (sc.sky === 'su' || sc.sky === 'tapinak') { const g = ctx.createRadialGradient(W / 2, H * 0.3, H * 0.2, W / 2, H / 2, W * 0.7); g.addColorStop(0, 'rgba(120,200,255,0.0)'); g.addColorStop(1, 'rgba(0,30,60,0.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   if (sc.blup && tt < sc.blup) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); for (let k = 0; k < 7; k++) { const u = (tt * 0.35 + k * 0.15) % 1; ctx.save(); ctx.globalAlpha = Math.sin(u * Math.PI) * 0.8; ctx.strokeStyle = '#9fdcff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W * (0.3 + (k * 0.13) % 0.4), H * (0.75 - u * 0.5), 6 + k * 2, 0, 7); ctx.stroke(); ctx.restore(); }
