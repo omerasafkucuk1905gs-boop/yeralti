@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Çikolata fabrikası simülasyonu</title>
+<meta name="claude:search" content="Üç boyutlu bir çikolata fabrikası üretim bandı simülasyonu. İki hatta kakao silosu, kavurma tamburu, konş tankı, temperleme, kalıp dolumu, soğutma tüneli, paketleme ve robot kolla paletleme çalışır; hız, arıza ve kamera kontrol edilir. Makine modelleri GLB'ye çevrilmiş SimReady varlıklarıyla değiştirilebilir. Fabrika, endüstriyel simülasyon, dijital ikiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--pan:light-dark(rgba(255,250,244,.94),rgba(34,21,14,.92));--ink:light-dark(#2a1810,#f6ece2);--mut:light-dark(#6d5444,#c9b2a0);--acc:#ff5d73;--ln:light-dark(rgba(42,24,16,.14),rgba(246,236,226,.15));--bt:light-dark(#f1e4d6,#43291b);--bth:light-dark(#e6d2bf,#553524)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:#2a1810;overflow:hidden}
+#scene{position:fixed;inset:0}
+#scene canvas{display:block;touch-action:none}
+.labels{position:absolute;inset:0;pointer-events:none}
+.lbl{font:600 13px/1.2 Inter,sans-serif;color:#fff;background:rgba(42,24,16,.78);padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.lbl.big{font:700 15px 'Inter Tight',sans-serif;background:var(--c,#2a1810)}
+.pan{position:absolute;background:var(--pan);border:1px solid var(--ln);border-radius:14px;backdrop-filter:blur(8px);box-shadow:0 8px 30px rgba(20,10,5,.25)}
+header{left:12px;top:12px;padding:12px 16px;max-width:min(420px,calc(100% - 24px))}
+h1{font:700 26px/1.05 'Inter Tight',sans-serif;margin:0 0 4px}
+header p{margin:0;color:var(--mut);font-size:13px}
+#info{right:12px;top:12px;width:min(340px,calc(100% - 24px));max-height:calc(100% - 230px);overflow:auto;padding:14px 16px}
+#info h2{font:700 19px/1.15 'Inter Tight',sans-serif;margin:0 0 6px}
+#info h3{font:600 14px Inter,sans-serif;margin:14px 0 6px}
+#info p{margin:0 0 8px;font-size:14px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px;margin:8px 0;padding:8px 10px;background:var(--bt);border-radius:8px}
+.kv b{font-variant-numeric:tabular-nums}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.steps button{width:100%;text-align:left;display:flex;gap:10px;align-items:center}
+.steps i{font-style:normal;flex:none;width:24px;height:24px;border-radius:50%;background:#5a3420;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--bt)}
+.tag.ok{background:#1f8a5b;color:#fff}
+button,select{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--bt);border:1px solid var(--ln);border-radius:9px;min-height:40px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--bth)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.on{background:#5a3420;color:#fff;border-color:#5a3420}
+button.warn.on{background:var(--acc);border-color:var(--acc)}
+#bar{left:12px;right:12px;bottom:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp label{font-size:13px;color:var(--mut)}
+input[type=range]{width:130px;accent-color:#5a3420;height:32px}
+#spdv{font-variant-numeric:tabular-nums;width:3.2em;font-weight:600}
+.lines{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.lc{display:grid;grid-template-columns:auto repeat(4,auto);gap:2px 14px;align-items:baseline;padding:6px 12px;border-radius:10px;background:var(--bt);border-left:5px solid var(--c)}
+.lc .n{font:700 14px 'Inter Tight',sans-serif;grid-row:span 2;align-self:center;max-width:7.5em}
+.lc small{font-size:13px;color:var(--mut)}
+.lc b{font:700 19px 'Inter Tight',sans-serif;font-variant-numeric:tabular-nums}
+.st{font-size:13px;font-weight:600}
+details{margin-top:12px;border-top:1px solid var(--ln);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.sr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;font-size:13px;margin:8px 0}
+.sr code{font-size:13px;color:var(--mut)}
+#toast{left:50%;top:14px;transform:translateX(-50%);padding:10px 16px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;max-width:calc(100% - 24px);border-left:5px solid var(--acc)}
+#toast.show{opacity:1}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#2a1810;color:#f6ece2;font:600 18px Inter,sans-serif;z-index:9;text-align:center;padding:20px}
+#drop{position:fixed;inset:0;border:6px dashed var(--acc);background:rgba(42,24,16,.35);display:none;place-items:center;color:#fff;font:700 24px 'Inter Tight',sans-serif;z-index:8;pointer-events:none}
+#drop.show{display:grid}
+#tog{display:none}
+@media(max-width:760px){
+ header{padding:8px 12px}h1{font-size:20px}header p{display:none}
+ #info{top:auto;bottom:auto;top:64px;max-height:40vh}
+ #info.closed{display:none}
+ #tog{display:inline-block}
+ .lines{margin-left:0;width:100%}
+ .lc{flex:1}
+}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="load">Çikolata fabrikası kuruluyor…</div>
+<div id="scene"></div>
+
+<header class="pan">
+ <h1>Çikolata fabrikası</h1>
+ <p>İki üretim hattı · kakao silosundan palete 9 istasyon. Sürükle: döndür, sağ tık: kaydır, tekerlek: yakınlaştır. Bir makineye tıkla.</p>
+</header>
+
+<aside id="info" class="pan"></aside>
+
+<div id="toast" class="pan"></div>
+<div id="drop">GLB modelini bırak</div>
+
+<footer id="bar" class="pan">
+ <div class="grp">
+  <button id="play" class="on">Duraklat</button>
+  <label for="spd">Hız</label><input id="spd" type="range" min="0.25" max="4" step="0.25" value="1"><span id="spdv">1×</span>
+  <button id="flt" class="warn">Rastgele arızalar</button>
+  <button id="tog">Bilgi</button>
+ </div>
+ <div class="grp">
+  <label for="cam">Kamera</label>
+  <select id="cam">
+   <option value="genel">Genel görünüm</option>
+   <option value="ham">Hammadde: silo, kavurma, konş</option>
+   <option value="dolum">Temperleme ve dolum</option>
+   <option value="tunel">Soğutma tüneli</option>
+   <option value="paket">Kalıptan çıkarma ve paketleme</option>
+   <option value="robot">Paletleme robotu</option>
+   <option value="depo">Depo</option>
+  </select>
+ </div>
+ <div class="lines" id="lines"></div>
+</footer>
+<input id="file" type="file" accept=".glb,.gltf" multiple hidden>
+
+<script>setTimeout(()=>{if(!window.__ok){const l=document.getElementById('load');if(l)l.textContent='3B motor yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.'}},20000)</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {CSS2DRenderer, CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+const V3 = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
+
+/* ---------- temel sahne ---------- */
+const wrap = $('scene');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+wrap.appendChild(renderer.domElement);
+const labelR = new CSS2DRenderer();
+labelR.setSize(innerWidth, innerHeight);
+labelR.domElement.className = 'labels';
+wrap.appendChild(labelR.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd9dee1);
+scene.fog = new THREE.Fog(0xd9dee1, 80, 160);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 400);
+camera.position.set(-8, 30, 44);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(2, 0, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI*0.48;
+controls.minDistance = 3; controls.maxDistance = 120;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f94, 0.7));
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.position.set(18, 40, 16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-56, right:56, top:30, bottom:-30, near:1, far:120});
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun);
+
+/* ---------- malzemeler ---------- */
+const std = (color, metalness=0, roughness=0.6, extra={}) => new THREE.MeshStandardMaterial({color, metalness, roughness, ...extra});
+const M = {
+ steel: std(0xc9ced3, .9, .28),
+ dsteel: std(0x6c737a, .8, .4),
+ white: std(0xf1f3f4, .1, .45),
+ dark: std(0x2b2f33, .3, .6),
+ floor: std(0x8e979b, 0, .82),
+ wall: std(0xeceff0, 0, .9),
+ yellow: std(0xf2c230, 0, .6),
+ orange: std(0xf28c28, .2, .45),
+ wood: std(0xc39a68, 0, .85),
+ card: std(0xb88b58, 0, .9),
+ tape: std(0xd8b98a, 0, .5),
+ mold: std(0xd7dde2, .05, .3, {transparent:true, opacity:.92}),
+ glass: std(0xbfe3ff, .1, .05, {transparent:true, opacity:.22, side:THREE.DoubleSide, depthWrite:false}),
+ coldLight: new THREE.MeshBasicMaterial({color:0xbfe8ff}),
+ lamp: new THREE.MeshBasicMaterial({color:0xfffbf0}),
+ fire: new THREE.MeshBasicMaterial({color:0xff7a2a}),
+ rubber: std(0x1d1f21, 0, .9),
+ liquid: std(0x4a2615, .05, .12),
+ blue: std(0x2a5fa8, .3, .4),
+ curtain: std(0xdbeaf2, 0, .3, {transparent:true, opacity:.45, side:THREE.DoubleSide, depthWrite:false}),
+};
+
+function mesh(geo, mat, x=0, y=0, z=0){
+ const m = new THREE.Mesh(geo, mat);
+ m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; return m;
+}
+const box = (w,h,d,mat,x,y,z) => mesh(new THREE.BoxGeometry(w,h,d), mat, x,y,z);
+const cyl = (rt,rb,h,mat,x,y,z,seg=24) => mesh(new THREE.CylinderGeometry(rt,rb,h,seg), mat, x,y,z);
+
+function canvasTex(w, h, draw, repeat){
+ const c = document.createElement('canvas'); c.width = w; c.height = h;
+ draw(c.getContext('2d'), w, h);
+ const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+ if (repeat){ t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+ t.anisotropy = 4; return t;
+}
+const hex = n => '#' + n.toString(16).padStart(6,'0');
+function shade(n, f){ const c = new THREE.Color(n); c.multiplyScalar(f); return '#' + c.getHexString(); }
+
+/* ---------- etiketler ---------- */
+function label(text, x, y, z, cls='lbl', color){
+ const d = document.createElement('div'); d.className = cls; d.textContent = text;
+ if (color) d.style.setProperty('--c', color);
+ const o = new CSS2DObject(d); o.position.set(x,y,z); scene.add(o); return o;
+}
+
+/* ---------- bina ---------- */
+{
+ const fl = mesh(new THREE.PlaneGeometry(108, 48), M.floor); fl.rotation.x = -Math.PI/2; fl.castShadow = false; scene.add(fl);
+ const strip = (x,z,w,d) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(w,d), M.yellow); s.rotation.x = -Math.PI/2; s.position.set(x,0.012,z); s.receiveShadow = true; scene.add(s); };
+ strip(0, 2.3, 96, .14); strip(0, -2.3, 96, .14);
+ strip(0, 11.6, 96, .14); strip(0, -11.6, 96, .14);
+ const back = box(108, 13, .4, M.wall, 0, 6.5, -24); back.castShadow = false; scene.add(back);
+ for (const sx of [-54, 54]){ const w = box(.4, 13, 48, M.wall, sx, 6.5, 0); w.castShadow = false; scene.add(w); }
+ for (let x = -48; x <= 48; x += 8){
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.2), M.lamp); win.position.set(x+4, 9.5, -23.78); scene.add(win);
+ }
+ const sign = canvasTex(1024, 128, (g,w,h) => {
+  g.fillStyle = '#4a2615'; g.fillRect(0,0,w,h);
+  g.fillStyle = '#f6ece2'; g.font = '700 64px Inter Tight, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('ÇİKOLATA ÜRETİM HOLÜ', w/2, h/2+4);
+ });
+ const sg = new THREE.Mesh(new THREE.PlaneGeometry(16, 2), new THREE.MeshBasicMaterial({map:sign}));
+ sg.position.set(0, 6.4, -23.78); scene.add(sg);
+}
+
+/* ---------- SimReady yuvaları ---------- */
+const SR = [
+ ['silo','Kakao silosu','depolama tankı / silo'],
+ ['kavurma','Kavurma tamburu','döner tambur makinesi'],
+ ['tank','Konş tankı','paslanmaz karıştırma tankı'],
+ ['temper','Temperleme makinesi','endüstriyel proses kabini'],
+ ['dolum','Dolum makinesi','gıda dolum ünitesi'],
+ ['tunel','Soğutma tüneli','konveyör kabini'],
+ ['cikarma','Kalıptan çıkarma','titreşimli konveyör ünitesi'],
+ ['paket','Paketleme makinesi','flow-pack ambalaj makinesi'],
+ ['palet','Ahşap palet','SimReady palet'],
+ ['karton','Koli','SimReady karton kutu'],
+ ['raf','Depo rafı','SimReady palet rafı'],
+ ['varil','Varil','SimReady varil'],
+ ['forklift','Forklift','SimReady forklift'],
+ ['koni','Güvenlik konisi','SimReady trafik konisi'],
+];
+const SRNAME = Object.fromEntries(SR.map(s => [s[0], s[1]]));
+const props = {};          // anahtar -> grup listesi
+const models = {};         // anahtar -> yüklenen model (şablon)
+const selectable = [];
+
+function register(g, key, sel){
+ g.userData.key = key; g.userData.sel = sel;
+ (props[key] ||= []).push(g);
+ selectable.push(g);
+ g.updateMatrixWorld(true);
+ const b = new THREE.Box3().setFromObject(g);
+ b.applyMatrix4(g.matrixWorld.clone().invert());
+ g.userData.box = b;
+ if (models[key]) applyModel(g, models[key]);
+}
+
+function fitModel(src, size){
+ const m = src.clone(true);
+ m.updateMatrixWorld(true);
+ const b = new THREE.Box3().setFromObject(m), s = b.getSize(V3());
+ const k = Math.min(size.x/(s.x||1), size.y/(s.y||1), size.z/(s.z||1));
+ m.scale.multiplyScalar(k); m.updateMatrixWorld(true);
+ const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(V3());
+ m.position.x -= c.x; m.position.z -= c.z; m.position.y -= b2.min.y;
+ m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } });
+ const w = new THREE.Group(); w.add(m); return w;
+}
+function applyModel(g, src){
+ if (!g.userData.proc) g.userData.proc = g.children.slice();
+ g.userData.proc.forEach(c => c.visible = false);
+ if (g.userData.model) g.remove(g.userData.model);
+ const b = g.userData.box, size = b.getSize(V3()), c = b.getCenter(V3());
+ const w = fitModel(src, size); w.position.set(c.x, b.min.y, c.z);
+ g.add(w); g.userData.model = w;
+}
+function setModel(key, src){
+ models[key] = src;
+ (props[key] || []).forEach(g => applyModel(g, src));
+ renderSR();
+}
+
+/* ---------- yardımcı yapılar ---------- */
+const belts = [];
+function conveyor(x0, x1, z, y, width, line, legs=true){
+ const len = x1 - x0, g = new THREE.Group(); g.position.set((x0+x1)/2, 0, z);
+ const tex = canvasTex(64, 64, (c,w,h) => { c.fillStyle = '#2b2f33'; c.fillRect(0,0,w,h); c.fillStyle = '#454c53'; for (let i=0;i<w;i+=16) c.fillRect(i,0,5,h); }, true);
+ tex.repeat.set(len/0.5, 1);
+ const belt = box(len, .06, width, std(0xffffff, 0, .8, {map:tex}), 0, y-.03, 0);
+ g.add(belt);
+ for (const s of [-1,1]) g.add(box(len, .14, .06, M.steel, 0, y+.01, s*(width/2+.04)));
+ g.add(box(len, .12, width, M.dsteel, 0, y-.13, 0));
+ if (legs) for (let x = -len/2+.3; x <= len/2-.2; x += 2.4){
+  for (const s of [-1,1]) g.add(box(.08, y-.18, .08, M.steel, x, (y-.18)/2, s*(width/2+.02)));
+  g.add(box(.06, .06, width, M.steel, x, .15, 0));
+ }
+ scene.add(g);
+ belts.push({tex, line, rate: 1/0.5});
+ return g;
+}
+function pipe(pts, r, mat, parent){
+ const g = new THREE.Group();
+ for (let i = 0; i < pts.length-1; i++){
+  const a = V3(...pts[i]), b = V3(...pts[i+1]), d = b.clone().sub(a), L = d.length();
+  const c = mesh(new THREE.CylinderGeometry(r, r, L, 14), mat);
+  c.position.copy(a).add(b).multiplyScalar(.5);
+  c.quaternion.setFromUnitVectors(V3(0,1,0), d.normalize());
+  g.add(c);
+  if (i > 0) g.add(mesh(new THREE.SphereGeometry(r*1.25, 12, 8), mat, ...pts[i]));
+ }
+ (parent || scene).add(g); return g;
+}
+
+/* ---------- hatlar ---------- */
+const LINES = [
+ {id:'A', name:'Hat A · Sütlü', short:'Sütlü', z:-6, side:-1, accent:0xd2453a, foil:0xc21f32, choc:0x7a4426, word:'SÜTLÜ', kakao:32, kons:18, temper:30.1},
+ {id:'B', name:'Hat B · Bitter', short:'Bitter', z:6, side:1, accent:0x2f6fb5, foil:0x1d3f8c, choc:0x3d1f12, word:'BİTTER', kakao:70, kons:36, temper:31.6},
+];
+const V0 = 1.6, SPAWN = 1.3, PACK = 6, PER_PALLET = 12;
+const G = 0.35, L1 = 1.6, L2 = 1.5, B0 = 1.0;
+const STN = {
+ silo:{x:-36, n:'Kakao silosu', key:'silo'},
+ kavurma:{x:-26, n:'Kavurma tamburu', key:'kavurma'},
+ kons:{x:-18, n:'Konş tankı', key:'tank'},
+ temper:{x:-10, n:'Temperleme', key:'temper'},
+ dolum:{x:-2, n:'Kalıp dolumu', key:'dolum'},
+ tunel:{x:9, n:'Soğutma tüneli', key:'tunel'},
+ cikarma:{x:17, n:'Kalıptan çıkarma', key:'cikarma'},
+ paket:{x:22, n:'Paketleme', key:'paket'},
+ robot:{x:30.2, n:'Paletleme robotu', key:null},
+};
+const ORDER = Object.keys(STN);
+
+const geo = {
+ mold: new THREE.BoxGeometry(1.2, .12, .7).translate(0,.06,0),
+ fill: new THREE.BoxGeometry(.95, .06, .5).translate(0,.03,0),
+ bar: new THREE.BoxGeometry(.95, .1, .5).translate(0,.05,0),
+ wrap: new THREE.BoxGeometry(1.05, .12, .56).translate(0,.06,0),
+ bean: new THREE.SphereGeometry(.07, 6, 5),
+};
+
+function buildLine(L){
+ const z = L.z, side = L.side, acc = std(L.accent, .2, .45);
+ L.mAcc = acc;
+ L.mLiquid = std(L.choc, .05, .1);
+ L.mSolid = std(L.choc, 0, .55);
+ L.mBar = std(0xffffff, 0, .5, {map: canvasTex(128, 64, (g,w,h) => {
+  g.fillStyle = hex(L.choc); g.fillRect(0,0,w,h);
+  g.strokeStyle = shade(L.choc,.6); g.lineWidth = 4;
+  for (let i=1;i<4;i++){ g.beginPath(); g.moveTo(i*w/4,0); g.lineTo(i*w/4,h); g.stroke(); }
+  g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2); g.stroke();
+  g.strokeStyle = shade(L.choc,1.4); g.lineWidth = 2;
+  for (let i=0;i<4;i++) for (let j=0;j<2;j++) g.strokeRect(i*w/4+5, j*h/2+5, w/4-10, h/2-10);
+ })});
+ L.mFoil = std(0xffffff, .55, .35, {map: canvasTex(256, 128, (g,w,h) => {
+  g.fillStyle = hex(L.foil); g.fillRect(0,0,w,h);
+  g.fillStyle = '#f6ece2'; g.fillRect(0, h*.38, w, h*.24);
+  g.fillStyle = hex(L.foil); g.font = '700 26px Inter Tight, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(L.word + ' %' + L.kakao, w/2, h/2+1);
+ })});
+
+ L.st = {};
+ const mk = (id, build) => {
+  const g = new THREE.Group(); g.position.set(STN[id].x, 0, z); scene.add(g);
+  build(g);
+  L.st[id] = g;
+  if (STN[id].key) register(g, STN[id].key, {kind:'st', id, line:L});
+  else { g.userData.sel = {kind:'st', id, line:L}; selectable.push(g); }
+  return g;
+ };
+
+ // 1 silo
+ mk('silo', g => {
+  for (const a of [[1,1],[1,-1],[-1,1],[-1,-1]]) g.add(box(.16, 3.0, .16, M.steel, a[0]*1.1, 1.5, a[1]*1.1));
+  const cone = mesh(new THREE.ConeGeometry(1.6, 1.4, 28), M.white, 0, 2.3, 0); cone.rotation.x = Math.PI; g.add(cone);
+  g.add(cyl(1.6, 1.6, 5, M.white, 0, 5.5, 0, 32));
+  g.add(cyl(1.62, 1.62, .3, acc, 0, 7.4, 0, 32));
+  g.add(mesh(new THREE.ConeGeometry(1.65, .6, 28), M.steel, 0, 8.3, 0));
+  g.add(cyl(.12, .12, .8, M.steel, 0, 1.25, 0));
+  for (let y = 3.2; y < 8; y += .4) g.add(box(.04, .04, .4, M.steel, 1.72, y, 0));
+ });
+ // fasulye eğik bandı
+ {
+  const x0 = -35.6, y0 = 1.0, x1 = -28.2, y1 = 2.9, len = Math.hypot(x1-x0, y1-y0);
+  const g = new THREE.Group(); g.position.set((x0+x1)/2, (y0+y1)/2, z); g.rotation.z = Math.atan2(y1-y0, x1-x0); scene.add(g);
+  const tex = canvasTex(64, 64, (c,w,h) => { c.fillStyle = '#2b2f33'; c.fillRect(0,0,w,h); c.fillStyle = '#4a5157'; for (let i=0;i<w;i+=16) c.fillRect(i,0,4,h); }, true);
+  tex.repeat.set(len/0.5, 1);
+  g.add(box(len, .05, .6, std(0xffffff,0,.8,{map:tex}), 0, 0, 0));
+  for (const s of [-1,1]) g.add(box(len, .18, .04, M.steel, 0, .06, s*.32));
+  belts.push({tex, line:null, rate:2, up:true});
+  const beans = new THREE.InstancedMesh(geo.bean, std(0x5b3420,0,.7), 46); beans.castShadow = true;
+  g.add(beans); L.beans = {m:beans, len, off:0, zz:Array.from({length:46}, (_,i) => ((i*0.618)%1)*.44-.22)};
+  for (const t of [.15, .55, .9]){ const lx = x0 + (x1-x0)*t, ly = y0 + (y1-y0)*t; scene.add(box(.1, ly, .5, M.steel, lx, ly/2, z)); }
+ }
+ // 2 kavurma
+ mk('kavurma', g => {
+  for (const x of [-1.3, 1.3]){ g.add(box(.2, 2.0, 1.6, M.dsteel, x, 1.0, 0)); }
+  const drum = new THREE.Group(); drum.position.set(0, 2.4, 0); g.add(drum);
+  const d = mesh(new THREE.CylinderGeometry(1.1, 1.1, 3.2, 32), M.steel); d.rotation.z = Math.PI/2; drum.add(d);
+  for (let i = 0; i < 8; i++){ const a = i/8*Math.PI*2; drum.add(box(3.2, .1, .14, M.dsteel, 0, Math.cos(a)*1.12, Math.sin(a)*1.12)); }
+  for (const x of [-1.45, 1.45]){ const r = mesh(new THREE.TorusGeometry(1.14, .07, 8, 32), acc, x, 0, 0); r.rotation.y = Math.PI/2; drum.add(r); }
+  L.drum = drum;
+  g.add(box(2.6, .5, 1.4, M.dark, 0, .7, 0));
+  const f = new THREE.Mesh(new THREE.BoxGeometry(2.2, .08, 1.0), M.fire); f.position.set(0, .98, 0); g.add(f); L.fire = f;
+  g.add(cyl(.18, .18, 6, M.steel, 1.0, 6.4, -.6));
+  g.add(box(.9, .6, .9, M.steel, -1.6, 3.1, 0));
+ });
+ // 3 konş tankı
+ mk('kons', g => {
+  for (const a of [[1,1],[1,-1],[-1,1],[-1,-1]]) g.add(box(.14, 1.05, .14, M.steel, a[0]*.95, .52, a[1]*.95));
+  g.add(mesh(new THREE.CylinderGeometry(1.4, 1.4, 2.4, 36, 1, true), new THREE.MeshStandardMaterial({color:0xc9ced3, metalness:.9, roughness:.28, side:THREE.DoubleSide}), 0, 2.2, 0));
+  g.add(cyl(1.4, 1.2, .2, M.steel, 0, 1.0, 0, 36));
+  const r = mesh(new THREE.TorusGeometry(1.4, .07, 8, 40), M.steel, 0, 3.4, 0); r.rotation.x = Math.PI/2; g.add(r);
+  const r2 = mesh(new THREE.TorusGeometry(1.42, .05, 8, 40), acc, 0, 1.6, 0); r2.rotation.x = Math.PI/2; g.add(r2);
+  const sw = canvasTex(256, 256, (c,w,h) => {
+   c.fillStyle = hex(L.choc); c.fillRect(0,0,w,h);
+   c.strokeStyle = shade(L.choc, 1.6); c.lineWidth = 5; c.globalAlpha = .6;
+   for (let k = 0; k < 5; k++){ c.beginPath(); for (let a = 0; a < Math.PI*5; a += .08){ const rr = a/(Math.PI*5)*124; c.lineTo(128+Math.cos(a+k*1.26)*rr, 128+Math.sin(a+k*1.26)*rr); } c.stroke(); }
+  });
+  const surf = new THREE.Mesh(new THREE.CircleGeometry(1.36, 40), std(0xffffff, .05, .12, {map:sw}));
+  surf.rotation.x = -Math.PI/2; surf.position.y = 3.0; g.add(surf); L.swirl = surf;
+  g.add(box(3.1, .2, .3, M.dsteel, 0, 3.65, 0));
+  g.add(cyl(.32, .32, .6, acc, 0, 4.05, 0));
+  const pad = new THREE.Group(); pad.position.y = 3.05; g.add(pad);
+  pad.add(cyl(.06, .06, 1.6, M.steel, 0, -.2, 0, 10));
+  for (const a of [0, Math.PI/2]){ const p = box(2.3, .07, .2, M.steel, 0, 0, 0); p.rotation.y = a; pad.add(p); }
+  L.pad = pad;
+  g.add(box(1.0, .7, .5, M.white, 1.9, .9, 0));
+ });
+ // 4 temperleme
+ mk('temper', g => {
+  g.add(box(2.2, 2.4, 1.8, M.white, 0, 1.2, 0));
+  g.add(box(2.24, .18, 1.84, acc, 0, 1.9, 0));
+  g.add(box(2.24, .1, 1.84, M.dark, 0, .05, 0));
+  const ct = document.createElement('canvas'); ct.width = 256; ct.height = 128;
+  const tt = new THREE.CanvasTexture(ct); tt.colorSpace = THREE.SRGBColorSpace;
+  const sc = new THREE.Mesh(new THREE.PlaneGeometry(.95, .48), new THREE.MeshBasicMaterial({map:tt}));
+  sc.position.set(0, 1.35, -side*.91); sc.rotation.y = side > 0 ? Math.PI : 0; g.add(sc);
+  L.screen = {c:ct, t:tt};
+  for (const x of [-.6, .6]) g.add(cyl(.2, .2, .4, M.steel, x, 2.6, 0, 16));
+ });
+ // borular
+ pipe([[-24.4,2.4,z],[-23.6,2.4,z],[-23.6,4.6,z],[-17.3,4.6,z],[-17.3,3.4,z]], .12, M.steel);
+ pipe([[-16.5,1.3,z],[-14.6,1.3,z],[-14.6,4.6,z],[-10.6,4.6,z],[-10.6,2.8,z]], .1, M.steel);
+ pipe([[-9.4,2.8,z],[-9.4,4.6,z],[-2,4.6,z],[-2,3.8,z]], .1, M.steel);
+ scene.add(box(.6,.5,.5, acc, -14.6, .6, z));
+ for (const x of [-21, -12.5, -6]){ scene.add(box(.08, 4.6, .08, M.dsteel, x, 2.3, z - side*.4)); }
+
+ // ana konveyör ve dönüş bandı
+ conveyor(-7, 26, z, .9, 1.0, L);
+ conveyor(-6.4, 18.6, z, .42, .9, L, false);
+ belts[belts.length-1].rev = true;
+ L.ret = new THREE.InstancedMesh(geo.mold, M.mold, 14); L.ret.castShadow = true; scene.add(L.ret); L.retOff = 0;
+ scene.add(box(.9, .5, 1.0, M.steel, -6.9, .65, z));
+
+ // 5 dolum
+ mk('dolum', g => {
+  for (const a of [[1,1],[1,-1],[-1,1],[-1,-1]]) g.add(box(.12, 3.2, .12, M.steel, a[0]*.8, 1.6, a[1]*.75));
+  g.add(box(1.8, .15, 1.7, M.steel, 0, 3.15, 0));
+  g.add(box(1.4, .6, 1.0, M.white, 0, 3.52, 0));
+  g.add(box(1.42, .12, 1.02, acc, 0, 3.3, 0));
+  const head = new THREE.Group(); head.position.y = 1.8; g.add(head);
+  head.add(box(1.3, .22, .6, M.white, 0, 0, 0));
+  head.add(box(.2, 1.2, .2, M.steel, 0, .7, 0));
+  const streams = [];
+  for (const nx of [-.3, .3]) for (const nz of [-.13, .13]){
+   head.add(cyl(.05, .03, .2, M.steel, nx, -.2, nz, 10));
+   const s = mesh(new THREE.CylinderGeometry(.025, .025, 1, 8).translate(0,-.5,0), L.mLiquid, nx, -.3, nz);
+   s.visible = false; head.add(s); streams.push(s);
+  }
+  L.dep = {head, streams, ph:0};
+ });
+ // 6 tünel
+ mk('tunel', g => {
+  g.add(box(10, .15, 1.7, M.white, 0, 2.08, 0));
+  for (const s of [-1,1]){
+   g.add(box(10, .55, .05, M.white, 0, .58, s*.78));
+   const gl = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.15), M.glass); gl.position.set(0, 1.45, s*.78); g.add(gl);
+  }
+  for (let x = -5; x <= 5; x += 2) for (const s of [-1,1]) g.add(box(.1, 1.9, .1, M.steel, x, 1.1, s*.8));
+  const cl = new THREE.Mesh(new THREE.BoxGeometry(9.8, .03, .3), M.coldLight); cl.position.y = 1.99; g.add(cl);
+  L.fans = [];
+  for (const x of [-3.3, 0, 3.3]){
+   g.add(box(1.6, .5, 1.2, M.white, x, 2.4, 0));
+   const fan = new THREE.Group(); fan.position.set(x, 2.67, 0); g.add(fan);
+   for (let i = 0; i < 3; i++){ const b = box(.75, .02, .14, M.dsteel, 0, 0, 0); b.rotation.y = i*Math.PI/3; fan.add(b); }
+   g.add(mesh(new THREE.CylinderGeometry(.42, .42, .02, 20, 1, true), M.steel, x, 2.66, 0));
+   L.fans.push(fan);
+  }
+  for (const ex of [-5, 5]) for (let i = 0; i < 6; i++){
+   const c = new THREE.Mesh(new THREE.PlaneGeometry(.24, 1.0), M.curtain); c.position.set(ex, 1.5, -.62+i*.25); c.rotation.y = Math.PI/2; g.add(c);
+  }
+ });
+ // 7 kalıptan çıkarma
+ mk('cikarma', g => {
+  for (const a of [[1,1],[1,-1],[-1,1],[-1,-1]]) g.add(box(.12, 2.2, .12, M.steel, a[0]*.7, 1.1, a[1]*.75));
+  g.add(box(1.6, .15, 1.7, M.steel, 0, 2.15, 0));
+  const ham = new THREE.Group(); ham.position.y = 1.5; g.add(ham);
+  ham.add(box(1.1, .3, .9, M.white, 0, 0, 0)); ham.add(box(1.12, .08, .92, acc, 0, -.12, 0));
+  L.ham = ham;
+  g.add(box(.6, .4, .5, M.dark, 0, 2.45, 0));
+ });
+ // 8 paketleme
+ mk('paket', g => {
+  for (const s of [-1,1]) g.add(box(2.4, 1.9, .5, M.white, 0, .95, s*.85));
+  g.add(box(2.4, .6, 2.2, M.white, 0, 2.2, 0));
+  g.add(box(2.42, .14, 2.22, acc, 0, 1.95, 0));
+  const reel = new THREE.Group(); reel.position.set(-.3, 2.95, 0); g.add(reel);
+  const rr = mesh(new THREE.CylinderGeometry(.45, .45, .7, 28), L.mFoil); rr.rotation.x = Math.PI/2; reel.add(rr);
+  reel.add(box(.12, .9, .06, M.steel, 0, 0, .38));
+  L.reel = reel;
+  g.add(box(.9, .5, .06, M.dark, .5, 1.3, -side*1.11));
+ });
+ // masa
+ scene.add(box(1.6, .9, 1.2, M.steel, 27.6, .45, z));
+ scene.add(box(1.7, .05, 1.3, M.dsteel, 27.6, .92, z));
+ // 9 robot
+ mk('robot', g => {
+  const R = {};
+  g.add(box(1.4, .1, 1.4, M.yellow, 0, .05, 0));
+  g.add(cyl(.5, .6, .6, M.dark, 0, .3, 0, 24));
+  const turret = new THREE.Group(); turret.position.y = .6; g.add(turret); R.turret = turret;
+  turret.add(cyl(.42, .48, .4, M.orange, 0, .2, 0, 24));
+  const sh = new THREE.Group(); sh.position.y = .4; turret.add(sh); R.shoulder = sh;
+  const j1 = mesh(new THREE.CylinderGeometry(.28,.28,.5,20), M.dark); j1.rotation.x = Math.PI/2; sh.add(j1);
+  sh.add(box(L1, .3, .3, M.orange, L1/2, 0, 0));
+  const el = new THREE.Group(); el.position.x = L1; sh.add(el); R.elbow = el;
+  const j2 = mesh(new THREE.CylinderGeometry(.22,.22,.42,20), M.dark); j2.rotation.x = Math.PI/2; el.add(j2);
+  el.add(box(L2, .22, .22, M.orange, L2/2, 0, 0));
+  const wr = new THREE.Group(); wr.position.x = L2; el.add(wr); R.wrist = wr;
+  const grip = new THREE.Group(); wr.add(grip); R.grip = grip;
+  grip.add(cyl(.12, .12, .2, M.dark, 0, -.1, 0, 14));
+  grip.add(box(.5, .08, .5, M.dsteel, 0, -.26, 0));
+  for (const s of [[1,1],[1,-1],[-1,1],[-1,-1]]) grip.add(cyl(.06, .06, .06, M.rubber, s[0]*.17, -.32, s[1]*.17, 10));
+  L.R = R;
+ });
+ // palet
+ {
+  const pg = makePallet(); pg.position.set(30.2, 0, z + side*2.4); scene.add(pg);
+  register(pg, 'palet', {kind:'prop', key:'palet'});
+  L.palletPos = pg.position.clone();
+ }
+ // ışık kulesi
+ {
+  const x = -7.6, zz = z - side*1.0;
+  scene.add(cyl(.05, .05, 2.0, M.steel, x, 1.0, zz, 10));
+  L.lights = [0x22c55e, 0xf2c230, 0xe8251a].map((c,i) => {
+   const m = new THREE.MeshStandardMaterial({color:c, emissive:c, emissiveIntensity:0, roughness:.4});
+   scene.add(mesh(new THREE.CylinderGeometry(.11,.11,.22,16), m, x, 2.1+i*.24, zz)); return m;
+  });
+ }
+ label(L.name, -40.5, 2.6, z, 'lbl big', hex(L.accent));
+
+ // durum
+ Object.assign(L, {items:[], pool:[], spawn:.2, on:true, fault:false, faultT:0, faultMsg:'', up:0, total:0,
+  bars:0, boxes:0, pallets:0, pack:0, queue:0, table:null, pallet:[], shipT:0,
+  rb:{phase:'idle', path:null, seg:0, t:0, carry:null}, tick:0});
+ L.R && ik(L, -1.0, 2.4, side*1.0);
+}
+
+function makePallet(){
+ const g = new THREE.Group();
+ for (let i = 0; i < 7; i++) g.add(box(1.2, .04, .12, M.wood, 0, .13, -.45+i*.15));
+ for (const zz of [-.43, 0, .43]) g.add(box(1.2, .07, .14, M.wood, 0, .075, zz));
+ for (const x of [-.5, 0, .5]) for (const zz of [-.43, 0, .43]) g.add(box(.14, .05, .14, M.wood, x, .025, zz));
+ return g;
+}
+function procCarton(L){
+ const g = new THREE.Group();
+ g.add(box(.5, .35, .5, M.card, 0, .175, 0));
+ g.add(box(.08, .006, .51, M.tape, 0, .352, 0));
+ if (L) for (const s of [-1,1]) g.add(box(.3, .12, .006, L.mAcc, 0, .2, s*.253));
+ return g;
+}
+function makeCarton(L){
+ if (models.karton){ const w = fitModel(models.karton, V3(.5,.35,.5)); return w; }
+ return procCarton(L);
+}
+
+/* ---------- robot ters kinematik ---------- */
+function ik(L, tx, ty, tz){
+ const R = L.R, yaw = Math.atan2(-tz, tx), r = Math.hypot(tx, tz), dy = ty - B0;
+ let D = Math.hypot(r, dy);
+ D = Math.min(Math.max(D, Math.abs(L1-L2)+.001), L1+L2-.001);
+ const e = Math.acos(Math.max(-1, Math.min(1, (D*D-L1*L1-L2*L2)/(2*L1*L2))));
+ const sh = Math.atan2(dy, r) + Math.atan2(L2*Math.sin(e), L1+L2*Math.cos(e));
+ R.turret.rotation.y = yaw; R.shoulder.rotation.z = sh; R.elbow.rotation.z = -e;
+ R.wrist.rotation.z = -(sh - e); R.grip.rotation.y = -yaw;
+}
+const toCyl = v => ({a: Math.atan2(-v.z, v.x), r: Math.hypot(v.x, v.z), y: v.y});
+function slotPos(L, i){
+ const layer = Math.floor(i/4), k = i % 4;
+ return V3(L.palletPos.x + (k%2 ? .27 : -.27), .15 + layer*.355, L.palletPos.z + (k<2 ? -.26 : .26));
+}
+function startRobot(L){
+ const base = V3(STN.robot.x, 0, L.z), up = .75;
+ const pick = V3(27.6 - base.x, .945 + .35 + G, 0);
+ const sp = slotPos(L, L.pallet.length), place = V3(sp.x - base.x, sp.y + .35 + G, sp.z - base.z);
+ const home = V3(-1.0, 2.4, L.side*1.0);
+ const pts = [home, pick.clone().setY(pick.y+up), pick, pick.clone().setY(pick.y+up), place.clone().setY(Math.max(place.y+up, 2.2)), place, place.clone().setY(place.y+up), home];
+ const dur = [.8, .45, .45, .9, .55, .45, .7];
+ L.rb = {phase:'run', pts:pts.map(toCyl), dur, seg:0, t:0, carry:null};
+}
+function updRobot(L, dt){
+ const rb = L.rb;
+ if (rb.phase === 'idle'){
+  if (L.table && L.table.userData.pop >= 1 && L.pallet.length < PER_PALLET && L.shipT <= 0) startRobot(L);
+  return;
+ }
+ rb.t += dt / rb.dur[rb.seg];
+ while (rb.t >= 1){
+  rb.t -= 1; rb.seg++;
+  if (rb.seg === 2){ // al
+   const c = L.table; L.table = null; rb.carry = c;
+   L.R.grip.attach(c); c.position.set(0, -G-.35, 0); c.rotation.set(0,0,0);
+  }
+  if (rb.seg === 5 && rb.carry){ // bırak
+   const c = rb.carry; rb.carry = null; scene.attach(c);
+   c.position.copy(slotPos(L, L.pallet.length)); c.rotation.set(0,0,0);
+   L.pallet.push(c); L.boxes++;
+   if (L.pallet.length >= PER_PALLET) L.shipT = 2.5;
+  }
+  if (rb.seg >= rb.pts.length-1){ rb.phase = 'idle'; ik(L, -1.0, 2.4, L.side*1.0); return; }
+ }
+ const a = rb.pts[rb.seg], b = rb.pts[rb.seg+1], s = rb.t*rb.t*(3-2*rb.t);
+ let da = b.a - a.a; while (da > Math.PI) da -= Math.PI*2; while (da < -Math.PI) da += Math.PI*2;
+ const an = a.a + da*s, r = a.r + (b.r-a.r)*s, y = a.y + (b.y-a.y)*s;
+ ik(L, r*Math.cos(an), y, -r*Math.sin(an));
+}
+
+/* ---------- ürünler ---------- */
+function spawnItem(L){
+ let it = L.pool.pop();
+ if (!it){
+  const g = new THREE.Group();
+  const mold = mesh(geo.mold, M.mold), fill = mesh(geo.fill, L.mLiquid, 0, .07, 0), bar = mesh(geo.bar, L.mBar), wrp = mesh(geo.wrap, L.mFoil);
+  g.add(mold, fill, bar, wrp); scene.add(g);
+  it = {g, mold, fill, bar, wrap:wrp};
+ }
+ it.x = -6.6; it.stage = 0; it.g.visible = true; it.g.position.set(it.x, .9, L.z);
+ it.mold.visible = true; it.fill.visible = false; it.fill.scale.y = .01; it.fill.material = L.mLiquid;
+ it.bar.visible = false; it.wrap.visible = false;
+ L.items.push(it);
+}
+function updItems(L, dt){
+ for (let i = L.items.length-1; i >= 0; i--){
+  const it = L.items[i]; it.x += V0*dt; const x = it.x;
+  it.g.position.x = x;
+  it.g.position.y = .9 + (x > 16.5 && x < 17.5 ? Math.abs(Math.sin(x*40))*.03 : 0);
+  if (x > -2.5 && it.stage === 0){ it.fill.visible = true; it.fill.scale.y = Math.min(1, Math.max(.02, x+2.5)); }
+  if (it.stage < 1 && x > 9){ it.fill.material = L.mSolid; it.stage = 1; }
+  if (it.stage < 2 && x > 17){ it.mold.visible = it.fill.visible = false; it.bar.visible = true; it.stage = 2; }
+  if (it.stage < 3 && x > 22){ it.bar.visible = false; it.wrap.visible = true; it.stage = 3; }
+  if (x >= 26){
+   it.g.visible = false; L.items.splice(i,1); L.pool.push(it);
+   L.bars++; L.pack++;
+   if (L.pack >= PACK){ L.pack -= PACK; L.queue++; }
+  }
+ }
+ // dolum akışı
+ const near = L.items.find(it => Math.abs(it.x + 2) < .45);
+ L.dep.streams.forEach(s => { s.visible = !!near && dt > 0; if (near) s.scale.y = .45 + Math.sin(performance.now()/60)*.02; });
+}
+
+LINES.forEach(buildLine);
+
+/* ---------- dekor: depo, variller, forklift, koniler ---------- */
+for (let i = 0; i < 6; i++){
+ const z = [-11.5,-8.4,-5.3,5.3,8.4,11.5][i], x = 47;
+ const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+ for (const a of [[-.6,-1.45],[.6,-1.45],[-.6,1.45],[.6,1.45]]) g.add(box(.1, 4.6, .1, M.blue, a[0], 2.3, a[1]));
+ for (const y of [.2, 1.7, 3.2]) for (const s of [-.6,.6]) g.add(box(.1, .14, 2.9, M.orange, s, y, 0));
+ register(g, 'raf', {kind:'prop', key:'raf'});
+ for (const y of [.27, 1.77, 3.27]) for (const zz of [-.7, .7]){
+  const p = makePallet(); p.position.set(x, y, z+zz); p.rotation.y = Math.PI/2; scene.add(p);
+  register(p, 'palet', {kind:'prop', key:'palet'});
+  if ((i+y+zz) % 3 > .4) for (let k = 0; k < 4; k++){
+   const c = procCarton(LINES[(i+k)%2]); c.position.set(x + (k%2?.26:-.26), y+.15, z+zz+(k<2?-.27:.27)); scene.add(c);
+   register(c, 'karton', {kind:'prop', key:'karton'});
+  }
+ }
+}
+for (let i = 0; i < 6; i++){
+ const g = new THREE.Group(); g.position.set(-44 + (i%2)*.8, 0, -1.2 + Math.floor(i/2)*.8); scene.add(g);
+ g.add(cyl(.32, .32, .9, M.blue, 0, .45, 0, 20));
+ for (const y of [.25, .65]) g.add(cyl(.335, .335, .05, M.dsteel, 0, y, 0, 20));
+ register(g, 'varil', {kind:'prop', key:'varil'});
+}
+label('Kakao yağı', -43.6, 1.6, 0);
+{
+ const g = new THREE.Group(); g.position.set(39, 0, 0); g.rotation.y = Math.PI; scene.add(g);
+ g.add(box(1.8, .9, 1.1, M.yellow, 0, .75, 0));
+ g.add(box(.6, .5, 1.1, M.dark, .8, .95, 0));
+ for (const a of [[-1,-1],[-1,1],[1,-1],[1,1]]) g.add(box(.06, 1.3, .06, M.dark, a[0]*.55-.1, 1.85, a[1]*.5));
+ g.add(box(1.3, .06, 1.1, M.dark, -.1, 2.5, 0));
+ g.add(box(.6, .1, .6, M.dark, -.1, 1.25, 0));
+ for (const zz of [-.35,.35]) g.add(box(.08, 2.6, .08, M.dsteel, -1.0, 1.3, zz));
+ for (const zz of [-.3,.3]) g.add(box(1.1, .05, .12, M.dsteel, -1.6, .1, zz));
+ for (const a of [[-.6,-.6],[-.6,.6],[.6,-.6],[.6,.6]]){ const w = mesh(new THREE.CylinderGeometry(.3,.3,.22,18), M.rubber, a[0], .3, a[1]*.95); w.rotation.x = Math.PI/2; g.add(w); }
+ register(g, 'forklift', {kind:'prop', key:'forklift'});
+}
+for (const p of [[27,2.6],[27,-2.6],[-40,2.6],[-40,-2.6],[35,1],[35,-1]]){
+ const g = new THREE.Group(); g.position.set(p[0], 0, p[1]); scene.add(g);
+ g.add(box(.4, .04, .4, M.orange, 0, .02, 0));
+ g.add(mesh(new THREE.ConeGeometry(.15, .6, 16), M.orange, 0, .34, 0));
+ g.add(cyl(.11, .125, .08, M.white, 0, .36, 0, 16));
+ register(g, 'koni', {kind:'prop', key:'koni'});
+}
+
+for (const id of ORDER){ const s = STN[id]; label((ORDER.indexOf(id)+1) + '. ' + s.n, s.x, id==='silo' ? 9.4 : 5.4, 0); }
+label('Depo', 47, 5.4, 0);
+
+/* ---------- arayüz ---------- */
+let speed = 1, paused = false, faultsOn = false, sel = null, helper = null;
+const DESC = {
+ silo:'Ham kakao çekirdekleri burada bekler ve eğik bantla kavurma tamburuna akar.',
+ kavurma:'Döner tambur çekirdekleri eşit ısıtır; kakao aroması bu adımda ortaya çıkar. Sonra kabuk ayrılır ve çekirdek ezilerek kakao kitlesine dönüşür.',
+ kons:'Kakao kitlesi, şeker, kakao yağı (ve sütlüde süt tozu) saatlerce karıştırılır. Bu konşlama çikolatayı pürüzsüz yapar, acılığı azaltır.',
+ temper:'Çikolata eritilir, soğutulur ve hafifçe yeniden ısıtılır. Böylece kakao yağı doğru kristallere dizilir: tablet parlak olur ve "çıt" diye kırılır.',
+ dolum:'Depozitör nozulları her kalıba aynı miktarda sıvı çikolata döker.',
+ tunel:'Kalıplar soğuk hava tünelinden geçer, çikolata katılaşır ve kalıptan ayrılacak kadar büzülür.',
+ cikarma:'Titreşimli başlık kalıbı vurur, tabletler banda düşer; boş kalıplar alttaki dönüş bandıyla başa döner.',
+ paket:'Flow-pack makinesi her tableti folyoya sarar ve kapatır. Altı tablet bir koli olur.',
+ robot:'Robot kol kolileri masadan alıp palete 2×2 dizilimle, 3 kat istifler. Palet dolunca sevk edilir.',
+};
+const SRHINT = {silo:'depolama tankı', kavurma:'döner tambur', kons:'karıştırma tankı', temper:'proses kabini', dolum:'dolum ünitesi', tunel:'konveyör kabini', cikarma:'titreşimli ünite', paket:'ambalaj makinesi', robot:'robot kol (UR10 benzeri)'};
+const jit = (a, b=.3) => (a + Math.sin(performance.now()/900 + a)*b).toFixed(1);
+
+function params(id, L){
+ const rate = Math.round(60/SPAWN*speed);
+ switch(id){
+  case 'silo': return [['Doluluk', (60 + 30*Math.cos(performance.now()/40000)).toFixed(0) + ' %'], ['Ürün', 'Kakao çekirdeği']];
+  case 'kavurma': return [['Sıcaklık', jit(132, 1.5) + ' °C'], ['Tambur', '6 dev/dk']];
+  case 'kons': return [['Sıcaklık', jit(L.id==='A'?62:76) + ' °C'], ['Konşlama', L.kons + ' saat'], ['Kakao oranı', '%' + L.kakao]];
+  case 'temper': return [['Eritme', '45 °C'], ['Soğutma', '27 °C'], ['Çıkış', jit(L.temper, .15) + ' °C']];
+  case 'dolum': return [['Dolum', '100 g / tablet'], ['Kalıp', rate + ' / dk']];
+  case 'tunel': return [['Hava', jit(9, .4) + ' °C'], ['Kalış süresi', (10/(V0*speed)).toFixed(1) + ' sn (benzetim)']];
+  case 'cikarma': return [['Titreşim', '50 Hz'], ['Tablet', rate + ' / dk']];
+  case 'paket': return [['Ambalaj', 'Folyo'], ['Koli', PACK + ' tablet']];
+  case 'robot': return [['Palet', L.pallet.length + ' / ' + PER_PALLET + ' koli'], ['Bekleyen koli', String(L.queue + (L.table ? 1 : 0))], ['Durum', L.rb.phase==='idle' ? 'bekliyor' : 'taşıyor']];
+ }
+ return [];
+}
+const kv = rows => '<div class="kv">' + rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('') + '</div>';
+
+function srTag(key){
+ if (!key) return '<span class="tag">IK animasyonu için prosedürel</span>';
+ return models[key] ? '<span class="tag ok">SimReady modeli</span>' : '<span class="tag">Prosedürel model</span>';
+}
+function renderInfo(){
+ const el = $('info');
+ if (!sel){
+  el.innerHTML = `<h2>Üretim akışı</h2><p>Kakao çekirdeğinden palete giden 9 adım. Birine bas, kamera oraya gitsin.</p>
+  <ol class="steps">${ORDER.map((id,i) => `<li><button data-go="${id}"><i>${i+1}</i>${STN[id].n}</button></li>`).join('')}</ol>
+  ${srPanel()}`;
+ } else if (sel.kind === 'st'){
+  const L = sel.line, s = STN[sel.id];
+  el.innerHTML = `<h2>${s.n}</h2><p><span class="tag" style="background:${hex(L.accent)};color:#fff">${L.name}</span> ${srTag(s.key)}</p>
+  <p>${DESC[sel.id]}</p>${kv(params(sel.id, L))}
+  <p style="font-size:13px;color:var(--mut)">SimReady karşılığı: ${SRHINT[sel.id]}${s.key ? '. Bu makineyi değiştirmek için bir .glb dosyasını sahneye sürükle.' : '.'}</p>
+  <button id="back">Tüm adımlar</button>${srPanel()}`;
+ } else {
+  el.innerHTML = `<h2>${SRNAME[sel.key]}</h2><p>${srTag(sel.key)}</p><p>Depo ve saha eşyası. Sahneye bir .glb bırakırsan bu türün hepsi o modelle değişir.</p><button id="back">Tüm adımlar</button>${srPanel()}`;
+ }
+}
+function srPanel(){
+ return `<details id="srd" ${srOpen ? 'open' : ''}><summary>SimReady varlıkları</summary>
+ <p style="font-size:13px">NVIDIA SimReady varlıkları USD biçimindedir, tarayıcı doğrudan açamaz. Omniverse USD Composer'da ya da Blender'da açıp <b>.glb</b> olarak dışa aktar. Sonra dosyayı sahneye sürükle: adı aşağıdakilerden biriyse (ör. <code>palet.glb</code>) yerine kendisi oturur, değilse seçili makinenin yerini alır. Dosyaları sayfanın yanındaki <code>simready/</code> klasörüne koyarsan açılışta otomatik yüklenir.</p>
+ <div class="sr">${SR.map(s => `<span>${s[1]} <code>${s[0]}.glb</code></span>${models[s[0]] ? '<span class="tag ok">yüklü</span>' : '<span class="tag">prosedürel</span>'}`).join('')}</div>
+ <button id="pick">GLB dosyası seç</button> <button id="reset">Prosedürele dön</button></details>`;
+}
+let srOpen = false;
+$('info').addEventListener('toggle', e => { if (e.target.id === 'srd') srOpen = e.target.open; }, true);
+const renderSR = () => renderInfo();
+
+$('info').addEventListener('click', e => {
+ const b = e.target.closest('button'); if (!b) return;
+ if (b.dataset.go) select({kind:'st', id:b.dataset.go, line:LINES[1]}, true);
+ if (b.id === 'back') select(null);
+ if (b.id === 'pick') $('file').click();
+ if (b.id === 'reset'){
+  for (const k in models) delete models[k];
+  for (const k in props) props[k].forEach(g => { if (g.userData.model){ g.remove(g.userData.model); g.userData.model = null; } (g.userData.proc||[]).forEach(c => c.visible = true); });
+  toast('Tüm modeller prosedürel hâline döndü'); renderInfo();
+ }
+});
+
+function groupOf(s){
+ if (!s) return null;
+ if (s.kind === 'st') return s.line.st[s.id];
+ return s.group;
+}
+function select(s, fly){
+ sel = s;
+ if (helper){ scene.remove(helper); helper = null; }
+ const g = groupOf(s);
+ if (g){ helper = new THREE.BoxHelper(g, 0xff5d73); scene.add(helper); }
+ if (fly && g){
+  const c = new THREE.Box3().setFromObject(g).getCenter(V3());
+  flyTo(c.clone().add(V3(3, 5, s.line ? -s.line.side*8 : 9)), c);
+ }
+ renderInfo();
+ if (innerWidth <= 760 && s) $('info').classList.remove('closed');
+}
+
+// tıklama
+const ray = new THREE.Raycaster(), mp = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+ if (!down || Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 5) return;
+ const r = renderer.domElement.getBoundingClientRect();
+ mp.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
+ ray.setFromCamera(mp, camera);
+ const hit = ray.intersectObjects(selectable, true).find(h => h.object.visible);
+ if (!hit){ select(null); return; }
+ let o = hit.object; while (o && !o.userData.sel) o = o.parent;
+ if (!o) return;
+ const s = o.userData.sel;
+ select(s.kind === 'st' ? s : {kind:'prop', key:s.key, group:o});
+});
+
+// kamera
+const CAM = {
+ genel:[[-8,30,44],[2,0,0]], ham:[[-34,10,18],[-24,2,4]], dolum:[[-9,6,15],[-5,1.6,6]],
+ tunel:[[6,6,15],[9,1.2,6]], paket:[[17,5.5,13],[20,1.2,6]], robot:[[35,6,15],[29.5,1.4,7]], depo:[[34,11,16],[46,2,0]],
+};
+let tween = null;
+function flyTo(p, t){ tween = {p0:camera.position.clone(), t0:controls.target.clone(), p1:V3(...(p.isVector3 ? p.toArray() : p)), t1:V3(...(t.isVector3 ? t.toArray() : t)), k:0}; }
+$('cam').addEventListener('change', e => { const c = CAM[e.target.value]; flyTo(c[0], c[1]); });
+
+// kontroller
+$('play').onclick = () => { paused = !paused; $('play').textContent = paused ? 'Başlat' : 'Duraklat'; $('play').classList.toggle('on', !paused); };
+$('spd').oninput = e => { speed = +e.target.value; $('spdv').textContent = speed + '×'; };
+$('flt').onclick = () => { faultsOn = !faultsOn; $('flt').classList.toggle('on', faultsOn); toast(faultsOn ? 'Rastgele arızalar açık: hatlar ara sıra duracak' : 'Rastgele arızalar kapalı'); };
+$('tog').onclick = () => $('info').classList.toggle('closed');
+if (innerWidth <= 760) $('info').classList.add('closed');
+
+$('lines').innerHTML = LINES.map(L => `<div class="lc" style="--c:${hex(L.accent)}">
+ <span class="n">${L.name}<br><button data-line="${L.id}" style="min-height:32px;margin-top:4px;padding:2px 10px">Hattı durdur</button></span>
+ <small>Tablet</small><small>Koli</small><small>Palet</small><small>Çalışma</small>
+ <b id="b${L.id}">0</b><b id="k${L.id}">0</b><b id="p${L.id}">0</b><b id="u${L.id}">100%</b>
+ <span></span><span class="st" id="s${L.id}" style="grid-column:2/-1">Çalışıyor</span></div>`).join('');
+$('lines').addEventListener('click', e => {
+ const b = e.target.closest('button[data-line]'); if (!b) return;
+ const L = LINES.find(l => l.id === b.dataset.line); L.on = !L.on;
+ b.textContent = L.on ? 'Hattı durdur' : 'Hattı başlat';
+});
+
+let toastT = 0;
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3200); }
+
+const FAULTS = ['Dolum nozulu tıkandı', 'Kalıp banttan kaydı', 'Soğutma tüneli sıcaklığı yükseldi', 'Folyo bobini bitti', 'Koli sensörü okuma hatası'];
+
+/* ---------- GLB yükleme ---------- */
+const loader = new GLTFLoader();
+function loadBuffer(buf, name){
+ const base = name.toLowerCase().replace(/\.(glb|gltf)$/, '');
+ const key = SR.find(s => s[0] === base)?.[0] || (sel ? (sel.kind === 'st' ? STN[sel.id].key : sel.key) : null);
+ if (!key){ toast(sel && sel.id === 'robot' ? 'Robot kol animasyonlu, model değiştirilemez' : 'Önce değiştirmek istediğin makineye tıkla ya da dosyayı palet.glb gibi adlandır'); return; }
+ loader.parse(buf, '', g => { setModel(key, g.scene); toast(SRNAME[key] + ': ' + name + ' yüklendi'); }, err => toast('Model okunamadı: ' + name));
+}
+function loadFiles(files){ for (const f of files) f.arrayBuffer().then(b => loadBuffer(b, f.name)); }
+$('file').onchange = e => { loadFiles(e.target.files); e.target.value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('show'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('show'); });
+addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('show'); loadFiles(e.dataTransfer.files); });
+for (const s of SR){ loader.load('simready/' + s[0] + '.glb', g => { setModel(s[0], g.scene); }, undefined, () => {}); }
+
+/* ---------- kayıt (yenilemede sayaçlar korunur) ---------- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({speed, lines: LINES.map(L => ({bars:L.bars, boxes:L.boxes, pallets:L.pallets}))}));
+const restore = d => {
+ if (!d || !d.lines) return;
+ d.lines.forEach((s,i) => Object.assign(LINES[i], {bars:s.bars|0, boxes:s.boxes|0, pallets:s.pallets|0}));
+ if (d.speed){ speed = d.speed; $('spd').value = speed; $('spdv').textContent = speed + '×'; }
+};
+hot?.ready ? hot.ready(restore) : restore(hot?.data);
+
+/* ---------- döngü ---------- */
+const dummy = new THREE.Object3D();
+let last = performance.now(), uiT = 0, scrT = 0, blink = 0;
+function frame(now){
+ const rdt = Math.max(0, Math.min(.05, (now-last)/1000)); last = now;
+ const dt = paused ? 0 : rdt*speed;
+ blink += rdt;
+ for (const L of LINES){
+  const run = L.on && !L.fault, ldt = run ? dt : 0;
+  L.total += dt; if (run) L.up += dt;
+  L.spawn -= ldt; if (L.spawn <= 0){ L.spawn += SPAWN; spawnItem(L); }
+  updItems(L, ldt);
+  // dönüş bandı kalıpları
+  L.retOff = (L.retOff + V0*ldt) % 1.75;
+  for (let i = 0; i < 14; i++){ dummy.position.set(18 - ((i*1.75 + L.retOff) % 24.5), .42, L.z); dummy.updateMatrix(); L.ret.setMatrixAt(i, dummy.matrix); }
+  L.ret.instanceMatrix.needsUpdate = true;
+  // yukarı akış
+  L.drum.rotation.x += dt*.9; L.pad.rotation.y += dt*1.6; L.swirl.rotation.z -= dt*.8;
+  L.fire.scale.x = 1 + Math.sin(now/90)*.04;
+  const bn = L.beans; bn.off = (bn.off + dt*.1) % 1;
+  for (let i = 0; i < 46; i++){ const u = (i/46 + bn.off) % 1; dummy.position.set(-bn.len/2 + u*bn.len, .08, bn.zz[i]); dummy.updateMatrix(); bn.m.setMatrixAt(i, dummy.matrix); }
+  bn.m.instanceMatrix.needsUpdate = true;
+  L.dep.ph += ldt*4; L.dep.head.position.y = 1.8 + Math.sin(L.dep.ph)*.06;
+  L.ham.position.y = 1.5 + (ldt ? Math.sin(now/22)*.025 : 0);
+  L.reel.rotation.z -= ldt*3;
+  L.fans.forEach(f => f.rotation.y += ldt*12);
+  // koli
+  if (!L.table && L.queue > 0){ L.queue--; const c = makeCarton(L); c.position.set(27.6, .945, L.z); c.userData.pop = 0; c.scale.setScalar(.01); scene.add(c); L.table = c; }
+  if (L.table && L.table.userData.pop < 1){ L.table.userData.pop = Math.min(1, L.table.userData.pop + dt*2.5); L.table.scale.setScalar(Math.max(.01, L.table.userData.pop)); }
+  updRobot(L, dt);
+  if (L.shipT > 0 && L.rb.phase === 'idle'){
+   L.shipT -= dt;
+   if (L.shipT <= 0){ L.pallet.forEach(c => scene.remove(c)); L.pallet = []; L.pallets++; toast(L.name + ': palet doldu, depoya sevk edildi'); }
+  }
+  // arıza
+  if (faultsOn && run && Math.random() < dt*.012){ L.fault = true; L.faultT = 6; L.faultMsg = FAULTS[Math.floor(Math.random()*FAULTS.length)]; toast(L.name + ': ' + L.faultMsg + '. Bakım ekibi yolda.'); }
+  if (L.fault){ L.faultT -= dt; if (L.faultT <= 0){ L.fault = false; toast(L.name + ': arıza giderildi, hat yeniden çalışıyor'); } }
+  const [g, y, r] = L.lights;
+  g.emissiveIntensity = run && !paused ? 2.2 : 0;
+  y.emissiveIntensity = !L.on || paused ? 2.2 : 0;
+  r.emissiveIntensity = L.fault ? (Math.sin(blink*10) > 0 ? 3 : 0) : 0;
+ }
+ for (const b of belts){
+  const run = b.line ? (b.line.on && !b.line.fault) : true;
+  if (run) b.tex.offset.x += (b.rev ? 1 : -1) * V0*dt*b.rate * (b.up ? .3 : 1);
+ }
+ // ekran
+ scrT -= rdt;
+ if (scrT <= 0){
+  scrT = .5;
+  for (const L of LINES){
+   const g = L.screen.c.getContext('2d');
+   g.fillStyle = '#0c1a24'; g.fillRect(0,0,256,128);
+   g.fillStyle = '#7fd8ff'; g.font = '600 20px Inter, sans-serif'; g.fillText('TEMPER · ' + L.word, 14, 30);
+   g.font = '700 54px Inter Tight, sans-serif'; g.fillStyle = L.fault ? '#ff6b6b' : '#e8f7ff'; g.fillText(jit(L.temper, .15) + '°C', 14, 96);
+   L.screen.t.needsUpdate = true;
+  }
+ }
+ // arayüz
+ uiT -= rdt;
+ if (uiT <= 0){
+  uiT = .4;
+  for (const L of LINES){
+   $('b'+L.id).textContent = L.bars.toLocaleString('tr-TR');
+   $('k'+L.id).textContent = L.boxes.toLocaleString('tr-TR');
+   $('p'+L.id).textContent = L.pallets.toLocaleString('tr-TR');
+   $('u'+L.id).textContent = (L.total > 0 ? Math.round(L.up/L.total*100) : 100) + '%';
+   const st = $('s'+L.id);
+   st.textContent = L.fault ? 'Arıza: ' + L.faultMsg : !L.on ? 'Durduruldu' : paused ? 'Duraklatıldı' : 'Çalışıyor · ' + Math.round(60/SPAWN*speed) + ' tablet/dk';
+   st.style.color = L.fault ? '#e8251a' : '';
+  }
+  if (sel && sel.kind === 'st'){ const k = $('info').querySelector('.kv'); if (k) k.outerHTML = kv(params(sel.id, sel.line)); }
+ }
+ if (helper) helper.update();
+ if (tween){
+  tween.k = Math.min(1, tween.k + rdt/1.2); const s = tween.k*tween.k*(3-2*tween.k);
+  camera.position.lerpVectors(tween.p0, tween.p1, s); controls.target.lerpVectors(tween.t0, tween.t1, s);
+  if (tween.k >= 1) tween = null;
+ }
+ controls.update();
+ renderer.render(scene, camera);
+ labelR.render(scene, camera);
+ requestAnimationFrame(frame);
+}
+
+addEventListener('resize', () => {
+ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth, innerHeight); labelR.setSize(innerWidth, innerHeight);
+});
+
+renderInfo();
+window.__ok = true;
+$('load').remove();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
