@@ -72,6 +72,7 @@
       <button id="oyna" type="button">▶ OYNA</button>
       <div class="ipucu">Enter veya boşluk tuşuyla da başlar</div>
       <a id="y8don" href="yeralti-8/index.html" style="color:#ffe0b2;font:700 15px system-ui,sans-serif;text-decoration:none;border:2px solid #ffb300;border-radius:999px;padding:7px 20px;background:rgba(40,20,0,.55)">◀ YERALTI 9</a>
+      <a id="y10git" href="yeralti-10/index.html" style="color:#b3e5fc;font:700 16px system-ui,sans-serif;text-decoration:none;border:2px solid #4fc3f7;border-radius:999px;padding:8px 22px;background:rgba(0,40,70,.55)">⚔ YERALTI 10: Zırh ▶</a>
       <div id="bilgi" style="max-width:560px;text-align:center;font-size:14px;color:#ffe0b2;min-height:40px;text-shadow:0 2px 8px #000;transition:opacity .6s">💡 Biliyor muydun? Türkiye dünyadaki bor rezervlerinin yaklaşık %73'üne sahiptir.</div>
     </div>
     <div class="kaynak">Fotoğraflar (Wikimedia Commons):
@@ -52025,8 +52026,8 @@ function y9EndNew() { let ok = false; try { ok = window.confirm('Yeni oyun başl
 function y9EndDraw() { const W = VIEW_W, H = VIEW_H, t = Y9E.t, now = performance.now() / 1000; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const a1 = Math.max(0, Math.min(1, (t - 1.2) / 1.5)) * (t < 7 ? 1 : Math.max(0, 1 - (t - 7) / 1)); if (a1 > 0) { ctx.save(); ctx.globalAlpha = a1; text('Kara Komutan hâlâ bir yerlerde...', W / 2, H / 2 - 30, 'italic 30px Georgia, serif', '#eceff1', 'center'); if (t > 3.6) { ctx.globalAlpha = a1 * Math.min(1, (t - 3.6) / 1.2); text('...ve son parça onda.', W / 2, H / 2 + 20, 'italic 30px Georgia, serif', '#ce93d8', 'center'); } ctx.restore(); }
   const a2 = Math.max(0, Math.min(1, (t - 8.4) / 1.6)); if (a2 > 0) { ctx.save(); ctx.globalAlpha = a2; ctx.shadowColor = '#b040ff'; ctx.shadowBlur = 30; text('YERALTI 10 – ???', W / 2, H / 2, '900 62px system-ui, sans-serif', '#ffffff', 'center'); ctx.restore(); }
-  if (t > 11.5) { const b = Math.min(1, (t - 11.5) / 0.8); ctx.save(); ctx.globalAlpha = b; uiButton(W / 2 - 230, H / 2 + 80, 210, 54, '▶ DEVAM', () => y9EndContinue(), { bg: '#2e7d32', font: 'bold 20px system-ui, sans-serif' }); uiButton(W / 2 + 20, H / 2 + 80, 210, 54, '↺ YENİ OYUN', () => y9EndNew(), { bg: '#6a1b9a', font: 'bold 20px system-ui, sans-serif' }); ctx.restore();
-    text('DEVAM: serbest oyun, dost askerlerin görevleri · Enter', W / 2, H / 2 + 166, '14px system-ui, sans-serif', `rgba(255,255,255,${0.45 + Math.sin(now * 3) * 0.2})`, 'center'); } }
+  if (t > 11.5) { const b = Math.min(1, (t - 11.5) / 0.8); ctx.save(); ctx.globalAlpha = b; uiButton(W / 2 - 230, H / 2 + 80, 210, 54, '▶ DEVAM', () => y9EndContinue(), { bg: '#2e7d32', font: 'bold 20px system-ui, sans-serif' }); uiButton(W / 2 + 20, H / 2 + 80, 210, 54, '↺ YENİ OYUN', () => y9EndNew(), { bg: '#6a1b9a', font: 'bold 20px system-ui, sans-serif' }); uiButton(W / 2 - 130, H / 2 + 148, 260, 46, '⚔ YERALTI 10 ▶', () => { location.href = 'yeralti-10/index.html'; }, { bg: '#1565c0', font: 'bold 18px system-ui, sans-serif' }); ctx.restore();
+    text('DEVAM: serbest oyun, dost askerlerin görevleri · Enter', W / 2, H / 2 + 218, '14px system-ui, sans-serif', `rgba(255,255,255,${0.45 + Math.sin(now * 3) * 0.2})`, 'center'); } }
 if (typeof k3Update === 'function') { const old = k3Update; k3Update = function (dt) { if (Y9E.on) { K3.on = true; Y9E.t += Math.min(0.1, dt || 0.016); return; } return old(dt); }; }
 if (typeof k3Hud === 'function') { const old = k3Hud; k3Hud = function () { if (Y9E.on) { y9EndDraw(); return; } return old(); }; }
 if (typeof k3Render === 'function') { const old = k3Render; k3Render = function () { if (Y9E.on) { try { K3.R.setClearColor('#000000', 1); K3.R.clear(); } catch (e) { /* çizim */ } return; } return old(); }; }
