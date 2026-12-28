@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Çikolata fabrikası simülasyonu</title>
-<meta name="claude:search" content="Üç boyutlu bir çikolata fabrikası üretim bandı simülasyonu. İki hatta kakao silosu, kavurma tamburu, konş tankı, temperleme, kalıp dolumu, soğutma tüneli, paketleme ve robot kolla paletleme çalışır; hız, arıza ve kamera kontrol edilir. Makine modelleri GLB'ye çevrilmiş SimReady varlıklarıyla değiştirilebilir. Fabrika, endüstriyel simülasyon, dijital ikiz.">
+<meta name="claude:search" content="Üç boyutlu çikolata fabrikası yönetim oyunu ve üretim bandı simülasyonu. Süt ve fındık fabrikalarından fiyatı değişen malzeme toptan alınır, iki hatta çikolata üretilir, kamyonla markete satılır; kazanılan parayla makineler, depo, kamyon filosu, ev ve araba yükseltilir. Fabrika tycoon, ekonomi oyunu, dijital ikiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -23,7 +23,35 @@ body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);backgro
 header{left:12px;top:12px;padding:12px 16px;max-width:min(420px,calc(100% - 24px))}
 h1{font:700 26px/1.05 'Inter Tight',sans-serif;margin:0 0 4px}
 header p{margin:0;color:var(--mut);font-size:13px}
-#info{right:12px;top:12px;width:min(340px,calc(100% - 24px));max-height:calc(100% - 230px);overflow:auto;padding:14px 16px}
+#info{right:12px;top:12px;width:min(340px,calc(100% - 24px));max-height:calc(100% - 24px - var(--bh,180px));overflow:auto;padding:14px 16px}
+#eco{left:12px;top:var(--ht,110px);width:min(350px,calc(100% - 24px));max-height:calc(100% - var(--ht,110px) - var(--bh,180px));overflow:auto;padding:0 12px 10px}
+.tabs{display:flex;gap:4px;position:sticky;top:0;background:var(--pan);padding:10px 0 8px;z-index:1}
+.tabs button{flex:1;padding:6px 4px}
+.card{background:var(--bt);border-radius:10px;padding:10px 12px;margin:0 0 8px}
+.card h3{font:700 15px 'Inter Tight',sans-serif;margin:0 0 6px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.row b{font-variant-numeric:tabular-nums;text-align:right}
+.pu{color:#d2453a}.pd{color:#1f8a5b}
+.buy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.buy button{display:flex;flex-direction:column;align-items:flex-start;padding:6px 10px;line-height:1.25;background:var(--pan)}
+.buy small{font-size:13px;color:var(--mut)}
+.buy em{font-style:normal;color:#1f8a5b;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.note{font-size:13px;color:var(--mut);margin:4px 0 8px}
+.bigb{width:100%;background:#5a3420;color:#fff;font-weight:600;margin-bottom:8px}
+.bigb:hover{background:#6e4029}
+.upg{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.upg h3{justify-content:flex-start}
+.upg p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.upg button{flex:none;background:var(--pan)}
+.meter{height:10px;border-radius:5px;background:var(--ln);overflow:hidden;margin:6px 0}
+.meter i{display:block;height:100%;background:#1f8a5b}
+#hud{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:6px}
+#hud span{display:grid}
+#hud small{font-size:13px;color:var(--mut)}
+#hud b{font:700 18px/1.2 'Inter Tight',sans-serif;font-variant-numeric:tabular-nums}
+#hm{color:#1f8a5b}
+#hm.neg{color:#d2453a}
 #info h2{font:700 19px/1.15 'Inter Tight',sans-serif;margin:0 0 6px}
 #info h3{font:600 14px Inter,sans-serif;margin:14px 0 6px}
 #info p{margin:0 0 8px;font-size:14px}
@@ -59,12 +87,12 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#2a1810;color:#f6ece2;font:600 18px Inter,sans-serif;z-index:9;text-align:center;padding:20px}
 #drop{position:fixed;inset:0;border:6px dashed var(--acc);background:rgba(42,24,16,.35);display:none;place-items:center;color:#fff;font:700 24px 'Inter Tight',sans-serif;z-index:8;pointer-events:none}
 #drop.show{display:grid}
-#tog{display:none}
+#tog,#togE{display:none}
 @media(max-width:760px){
- header{padding:8px 12px}h1{font-size:20px}header p{display:none}
- #info{top:auto;bottom:auto;top:64px;max-height:40vh}
- #info.closed{display:none}
- #tog{display:inline-block}
+ header{padding:8px 12px}h1{font-size:20px}#hud b{font-size:16px}
+ #info,#eco{top:var(--ht,110px);max-height:calc(100% - var(--ht,110px) - var(--bh,180px))}
+ #info.closed,#eco.closed{display:none}
+ #tog,#togE{display:inline-block}
  .lines{margin-left:0;width:100%}
  .lc{flex:1}
 }
@@ -77,8 +105,21 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <header class="pan">
  <h1>Çikolata fabrikası</h1>
- <p>İki üretim hattı · kakao silosundan palete 9 istasyon. Sürükle: döndür, sağ tık: kaydır, tekerlek: yakınlaştır. Bir makineye tıkla.</p>
+ <div id="hud">
+  <span><small>Para</small><b id="hm">6.000 ₺</b></span>
+  <span><small>Gün</small><b id="hd">1</b></span>
+  <span><small>Süt</small><b id="hs">150</b></span>
+  <span><small>Fındık</small><b id="hf">150</b></span>
+  <span><small>Depo</small><b id="hp">0/8</b></span>
+ </div>
 </header>
+
+<aside id="eco" class="pan">
+ <div class="tabs">
+  <button data-tab="al" class="on">Satın al</button><button data-tab="sat">Sat</button><button data-tab="yuk">Yükselt</button><button data-tab="hayat">Hayat</button>
+ </div>
+ <div id="ecob"></div>
+</aside>
 
 <aside id="info" class="pan"></aside>
 
@@ -90,12 +131,17 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
   <button id="play" class="on">Duraklat</button>
   <label for="spd">Hız</label><input id="spd" type="range" min="0.25" max="4" step="0.25" value="1"><span id="spdv">1×</span>
   <button id="flt" class="warn">Rastgele arızalar</button>
+  <button id="togE">Şirket</button>
   <button id="tog">Bilgi</button>
  </div>
  <div class="grp">
   <label for="cam">Kamera</label>
   <select id="cam">
-   <option value="genel">Genel görünüm</option>
+   <option value="genel">Fabrika</option>
+   <option value="sehir">Şehir</option>
+   <option value="sut">Süt ve fındık fabrikaları</option>
+   <option value="market">Market</option>
+   <option value="ev">Evin</option>
    <option value="ham">Hammadde: silo, kavurma, konş</option>
    <option value="dolum">Temperleme ve dolum</option>
    <option value="tunel">Soğutma tüneli</option>
@@ -136,8 +182,8 @@ labelR.domElement.className = 'labels';
 wrap.appendChild(labelR.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd9dee1);
-scene.fog = new THREE.Fog(0xd9dee1, 80, 160);
+scene.background = new THREE.Color(0xcfe2ee);
+scene.fog = new THREE.Fog(0xcfe2ee, 140, 330);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
@@ -147,7 +193,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(2, 0, 0);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI*0.48;
-controls.minDistance = 3; controls.maxDistance = 120;
+controls.minDistance = 3; controls.maxDistance = 200;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f94, 0.7));
 const sun = new THREE.DirectionalLight(0xffffff, 1.7);
@@ -204,7 +250,11 @@ function shade(n, f){ const c = new THREE.Color(n); c.multiplyScalar(f); return 
 function label(text, x, y, z, cls='lbl', color){
  const d = document.createElement('div'); d.className = cls; d.textContent = text;
  if (color) d.style.setProperty('--c', color);
- const o = new CSS2DObject(d); o.position.set(x,y,z); scene.add(o); return o;
+ const o = new CSS2DObject(d); o.position.set(x,y,z); scene.add(o); LBL.push(o); return o;
+}
+const LBL = [], _lv = new THREE.Vector3();
+function cullLabels(){
+ for (const o of LBL){ _lv.copy(o.position).project(camera); o.visible = _lv.z < 1 && Math.abs(_lv.x) < 1.1 && Math.abs(_lv.y) < 1.1 && camera.position.distanceTo(o.position) < 170; }
 }
 
 /* ---------- bina ---------- */
@@ -319,7 +369,7 @@ function pipe(pts, r, mat, parent){
 /* ---------- hatlar ---------- */
 const LINES = [
  {id:'A', name:'Hat A · Sütlü', short:'Sütlü', z:-6, side:-1, accent:0xd2453a, foil:0xc21f32, choc:0x7a4426, word:'SÜTLÜ', kakao:32, kons:18, temper:30.1},
- {id:'B', name:'Hat B · Bitter', short:'Bitter', z:6, side:1, accent:0x2f6fb5, foil:0x1d3f8c, choc:0x3d1f12, word:'BİTTER', kakao:70, kons:36, temper:31.6},
+ {id:'B', name:'Hat B · Fındıklı', short:'Fındıklı', z:6, side:1, accent:0x2f6fb5, foil:0x1d3f8c, choc:0x3d1f12, word:'FINDIKLI', kakao:55, kons:24, temper:31.2},
 ];
 const V0 = 1.6, SPAWN = 1.3, PACK = 6, PER_PALLET = 12;
 const G = 0.35, L1 = 1.6, L2 = 1.5, B0 = 1.0;
@@ -732,7 +782,7 @@ const SRHINT = {silo:'depolama tankı', kavurma:'döner tambur', kons:'karışt�
 const jit = (a, b=.3) => (a + Math.sin(performance.now()/900 + a)*b).toFixed(1);
 
 function params(id, L){
- const rate = Math.round(60/SPAWN*speed);
+ const rate = Math.round(60/SPAWN*speed*L.spd);
  switch(id){
   case 'silo': return [['Doluluk', (60 + 30*Math.cos(performance.now()/40000)).toFixed(0) + ' %'], ['Ürün', 'Kakao çekirdeği']];
   case 'kavurma': return [['Sıcaklık', jit(132, 1.5) + ' °C'], ['Tambur', '6 dev/dk']];
@@ -755,7 +805,7 @@ function srTag(key){
 function renderInfo(){
  const el = $('info');
  if (!sel){
-  el.innerHTML = `<h2>Üretim akışı</h2><p>Kakao çekirdeğinden palete giden 9 adım. Birine bas, kamera oraya gitsin.</p>
+  el.innerHTML = `<h2>Üretim akışı</h2><p>Malzeme al, çikolata üret, kamyonla markete sat, parayla fabrikayı ve hayatını büyüt: soldaki Şirket paneli. Sürükle: döndür, sağ tık: kaydır, tekerlek: yakınlaştır.</p><p>Kakao çekirdeğinden palete giden 9 adım. Birine bas, kamera oraya gitsin.</p>
   <ol class="steps">${ORDER.map((id,i) => `<li><button data-go="${id}"><i>${i+1}</i>${STN[id].n}</button></li>`).join('')}</ol>
   ${srPanel()}`;
  } else if (sel.kind === 'st'){
@@ -816,11 +866,13 @@ renderer.domElement.addEventListener('pointerup', e => {
  const r = renderer.domElement.getBoundingClientRect();
  mp.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
  ray.setFromCamera(mp, camera);
- const hit = ray.intersectObjects(selectable, true).find(h => h.object.visible);
+ const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+ const hit = ray.intersectObjects(selectable, true).find(h => shown(h.object));
  if (!hit){ select(null); return; }
  let o = hit.object; while (o && !o.userData.sel) o = o.parent;
  if (!o) return;
  const s = o.userData.sel;
+ if (s.kind === 'bina'){ openTab(s.tab); const c = CAM[s.cam]; flyTo(c[0], c[1]); return; }
  select(s.kind === 'st' ? s : {kind:'prop', key:s.key, group:o});
 });
 
@@ -828,6 +880,7 @@ renderer.domElement.addEventListener('pointerup', e => {
 const CAM = {
  genel:[[-8,30,44],[2,0,0]], ham:[[-34,10,18],[-24,2,4]], dolum:[[-9,6,15],[-5,1.6,6]],
  tunel:[[6,6,15],[9,1.2,6]], paket:[[17,5.5,13],[20,1.2,6]], robot:[[35,6,15],[29.5,1.4,7]], depo:[[34,11,16],[46,2,0]],
+ sehir:[[0,85,120],[0,0,8]], sut:[[-52,22,40],[-86,3,-4]], market:[[60,14,34],[90,3,6]], ev:[[62,12,6],[90,3,-17]],
 };
 let tween = null;
 function flyTo(p, t){ tween = {p0:camera.position.clone(), t0:controls.target.clone(), p1:V3(...(p.isVector3 ? p.toArray() : p)), t1:V3(...(t.isVector3 ? t.toArray() : t)), k:0}; }
@@ -837,8 +890,9 @@ $('cam').addEventListener('change', e => { const c = CAM[e.target.value]; flyTo(
 $('play').onclick = () => { paused = !paused; $('play').textContent = paused ? 'Başlat' : 'Duraklat'; $('play').classList.toggle('on', !paused); };
 $('spd').oninput = e => { speed = +e.target.value; $('spdv').textContent = speed + '×'; };
 $('flt').onclick = () => { faultsOn = !faultsOn; $('flt').classList.toggle('on', faultsOn); toast(faultsOn ? 'Rastgele arızalar açık: hatlar ara sıra duracak' : 'Rastgele arızalar kapalı'); };
-$('tog').onclick = () => $('info').classList.toggle('closed');
-if (innerWidth <= 760) $('info').classList.add('closed');
+$('tog').onclick = () => { $('info').classList.toggle('closed'); $('eco').classList.add('closed'); };
+$('togE').onclick = () => { $('eco').classList.toggle('closed'); $('info').classList.add('closed'); };
+if (innerWidth <= 760){ $('info').classList.add('closed'); $('eco').classList.add('closed'); }
 
 $('lines').innerHTML = LINES.map(L => `<div class="lc" style="--c:${hex(L.accent)}">
  <span class="n">${L.name}<br><button data-line="${L.id}" style="min-height:32px;margin-top:4px;padding:2px 10px">Hattı durdur</button></span>
@@ -871,15 +925,371 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.r
 addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('show'); loadFiles(e.dataTransfer.files); });
 for (const s of SR){ loader.load('simready/' + s[0] + '.glb', g => { setModel(s[0], g.scene); }, undefined, () => {}); }
 
-/* ---------- kayıt (yenilemede sayaçlar korunur) ---------- */
-const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({speed, lines: LINES.map(L => ({bars:L.bars, boxes:L.boxes, pallets:L.pallets}))}));
-const restore = d => {
- if (!d || !d.lines) return;
- d.lines.forEach((s,i) => Object.assign(LINES[i], {bars:s.bars|0, boxes:s.boxes|0, pallets:s.pallets|0}));
- if (d.speed){ speed = d.speed; $('spd').value = speed; $('spdv').textContent = speed + '×'; }
+/* ---------- şehir: zemin, yollar, binalar ---------- */
+{
+ const gr = mesh(new THREE.PlaneGeometry(700, 600), std(0x93b56f, 0, .95), 0, -.03, 0); gr.rotation.x = -Math.PI/2; gr.castShadow = false; scene.add(gr);
+ const yard = mesh(new THREE.PlaneGeometry(108, 6), std(0x7a8085, 0, .9), 0, .004, 27); yard.rotation.x = -Math.PI/2; yard.castShadow = false; scene.add(yard);
+}
+function road(x0, z0, x1, z1, w){
+ const len = Math.hypot(x1-x0, z1-z0), vert = x0 === x1;
+ const t = canvasTex(64, 64, (g,W,H) => { g.fillStyle = '#4a4f55'; g.fillRect(0,0,W,H); g.fillStyle = '#e9e4d0'; g.fillRect(0, H/2-2, W*.55, 4); }, true);
+ t.repeat.set(len/4, 1);
+ const m = mesh(new THREE.PlaneGeometry(len, w), std(0xffffff, 0, .9, {map:t}), (x0+x1)/2, .01, (z0+z1)/2);
+ m.rotation.set(-Math.PI/2, 0, vert ? Math.PI/2 : 0); m.castShadow = false; scene.add(m);
+}
+road(-104, 34, 104, 34, 8);
+road(-72, -24, -72, 30, 6); road(72, -24, 72, 30, 6);
+road(-80, 8, -75, 8, 5); road(-80, -16, -75, -16, 5); road(75, 8, 85, 8, 5); road(75, -16, 84, -16, 4);
+function signTex(text, bg, fg){ return canvasTex(512, 128, (g,w,h) => { g.fillStyle = bg; g.fillRect(0,0,w,h); g.fillStyle = fg; g.font = '700 58px Inter Tight, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w/2, h/2+3); }); }
+function sign(par, text, bg, fg, w, h, x, y, z, ry){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:signTex(text,bg,fg)})); m.position.set(x,y,z); m.rotation.y = ry; par.add(m); return m; }
+function tree(x, z, s=1){
+ scene.add(cyl(.2*s, .28*s, 2*s, std(0x6b4a2e,0,.9), x, s, z, 8));
+ scene.add(mesh(new THREE.IcosahedronGeometry(1.5*s, 0), std(0x4f8a3a, 0, .9), x, 2.7*s, z));
+}
+for (let x = -100; x <= 100; x += 10) if (Math.abs(x) > 6) tree(x + (x%20 ? 2 : 0), 42 + (x%30 ? 1.5 : 0), .9 + (Math.abs(x)%3)*.15);
+[[-62,-30],[-62,-5],[-62,20],[62,-30],[62,20],[105,-25],[105,0],[105,25],[-105,-25],[-105,0],[-105,25],[0,-32],[20,-32],[-20,-32]].forEach(p => tree(p[0], p[1], 1.2));
+
+const bina = (x, z, tab, cam) => { const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); g.userData.sel = {kind:'bina', tab, cam}; selectable.push(g); return g; };
+// süt fabrikası
+{
+ const g = bina(-88, 8, 'al', 'sut'), blue = std(0x2a5fa8, .2, .5);
+ g.add(box(16, 7, 12, M.white, 0, 3.5, 0)); g.add(box(16.4, .5, 12.4, blue, 0, 7.25, 0));
+ for (const x of [-5, 0]){ g.add(cyl(2, 2, 11, M.white, x, 5.5, -8.6, 28)); g.add(mesh(new THREE.ConeGeometry(2.05, 1.2, 28), blue, x, 11.6, -8.6)); g.add(cyl(2.02, 2.02, .4, blue, x, 8, -8.6, 28)); }
+ g.add(box(.2, 3.5, 5, M.dsteel, 8.05, 1.75, 0));
+ sign(g, 'SÜT FABRİKASI', '#2a5fa8', '#ffffff', 9, 2.2, 8.12, 5.4, 0, Math.PI/2);
+ label('Süt fabrikası', -88, 13.5, 8, 'lbl big', '#2a5fa8');
+}
+// fındık fabrikası
+{
+ const g = bina(-88, -16, 'al', 'sut'), brick = std(0xb5652e, 0, .85), dk = std(0x5a3420, 0, .7);
+ g.add(box(16, 6, 12, brick, 0, 3, 0)); g.add(box(16.4, .5, 12.4, dk, 0, 6.25, 0));
+ g.add(cyl(.5, .6, 5, dk, -5, 8.5, -3, 12));
+ g.add(mesh(new THREE.SphereGeometry(1.4, 20, 14), std(0x9a5b2e, .1, .5), 2, 7.9, 0));
+ g.add(mesh(new THREE.ConeGeometry(1.1, .8, 20), std(0x6e3f1d, 0, .7), 2, 9.4, 0));
+ g.add(box(.2, 3.5, 5, M.dsteel, 8.05, 1.75, 0));
+ const sack = std(0xd8c59a, 0, .95);
+ for (let i = 0; i < 9; i++) g.add(box(.9, .5, .6, sack, 9.2 + (i%3)*.95, .25 + Math.floor(i/3)*.5, 3.8 + ((i*7)%3)*.1));
+ sign(g, 'FINDIK FABRİKASI', '#5a3420', '#f6ece2', 9, 2.2, 8.12, 4.6, 0, Math.PI/2);
+ label('Fındık fabrikası', -88, 11.5, -16, 'lbl big', '#8a5a2b');
+}
+// market
+{
+ const g = bina(92, 8, 'sat', 'market'), red = std(0xd2453a, .1, .5);
+ g.add(box(14, 6, 16, M.white, 0, 3, 0));
+ g.add(box(.1, 3.2, 11, std(0x9fd0ef, .3, .1, {transparent:true, opacity:.6}), -7.02, 1.8, 0));
+ g.add(box(1.6, .15, 16, red, -7.8, 4.1, 0));
+ for (let z = -7; z <= 7; z += 2) g.add(box(1.62, .16, 1, M.white, -7.8, 4.11, z));
+ sign(g, 'MARKET', '#d2453a', '#ffffff', 8, 1.8, -7.12, 5.1, 0, -Math.PI/2);
+ const bar = box(7, .5, 3, LINES[0].mBar, 0, 6.6, 0); g.add(bar);
+ label('Market', 92, 10, 8, 'lbl big', '#d2453a');
+}
+// evler ve arabalar
+const EVG = bina(92, -16, 'hayat', 'ev');
+const houses = [];
+{
+ const wt = canvasTex(64, 64, (g,w,h) => { g.fillStyle = '#e4d3b5'; g.fillRect(0,0,w,h); g.fillStyle = '#5d7f99'; g.fillRect(14,12,36,32); }, true); wt.repeat.set(3, 5);
+ const a = new THREE.Group(); a.add(box(9, 14, 9, std(0xffffff, 0, .9, {map:wt}), 0, 7, 0)); a.add(box(9.3, .4, 9.3, M.dsteel, 0, 14.2, 0)); a.add(box(.1, 2.2, 1.6, M.dark, -4.52, 1.1, 0)); houses.push(a);
+ const b = new THREE.Group(); b.add(box(8, 3.6, 7, std(0xf1e6d0, 0, .9), 0, 1.8, 0));
+ const roof = mesh(new THREE.ConeGeometry(6.2, 3, 4), std(0xb4442e, 0, .8), 0, 5.1, 0); roof.rotation.y = Math.PI/4; roof.scale.z = .9; b.add(roof);
+ b.add(box(.1, 2.1, 1.2, std(0x6b4a2e), -4.02, 1.05, 0)); for (const z of [-2.2, 2.2]) b.add(box(.1, 1.1, 1.3, std(0x9fd0ef,.3,.1), -4.02, 2.1, z));
+ b.add(box(.8, 2, .8, std(0x8a3a28), 2, 6, 1.6)); houses.push(b);
+ const c = new THREE.Group(), wh = std(0xfafafa, 0, .6), gl = std(0x7fb8dc, .4, .1);
+ c.add(box(14, 3.5, 10, wh, 0, 1.75, 0)); c.add(box(9, 3.2, 8, wh, 2, 5.1, 0)); c.add(box(14.4, .25, 10.4, M.dsteel, 0, 3.6, 0)); c.add(box(9.4, .25, 8.4, M.dsteel, 2, 6.8, 0));
+ c.add(box(.1, 2.6, 7, gl, -7.02, 1.6, 0)); c.add(box(.1, 2.4, 5, gl, -2.52, 5, 0));
+ const pool = mesh(new THREE.BoxGeometry(6, .1, 3), std(0x3fb6e0, .1, .05), -2, .05, -7.5); c.add(pool); c.add(box(6.6, .12, 3.6, M.white, -2, .02, -7.5));
+ houses.push(c);
+ houses.forEach(h => EVG.add(h));
+ label('Evin', 92, 16, -16, 'lbl big', '#1f8a5b');
+}
+const cars = [];
+{
+ const car = (col, b, cb, cx, y, spoiler) => {
+  const g = new THREE.Group();
+  g.add(box(...b, std(col, .5, .3), 0, y, 0)); g.add(box(...cb, std(0x1b2630, .6, .15), cx, y + b[1]/2 + cb[1]/2, 0));
+  for (const x of [-b[0]*.32, b[0]*.32]) for (const s of [-1,1]){ const w = mesh(new THREE.CylinderGeometry(.38,.38,.28,16), M.rubber, x, .38, s*b[2]*.47); w.rotation.x = Math.PI/2; g.add(w); }
+  if (spoiler) g.add(box(.3, .08, 1.8, M.dark, -b[0]/2+.1, y + .6, 0));
+  return g;
+ };
+ const bike = new THREE.Group(), bc = std(0x2f6fb5, .3, .4);
+ for (const x of [-.55, .55]) bike.add(mesh(new THREE.TorusGeometry(.33, .04, 8, 20), M.dark, x, .37, 0));
+ bike.add(box(1.1, .05, .05, bc, 0, .62, 0)); bike.add(box(.05, .5, .05, bc, -.15, .55, 0)); bike.add(box(.3, .05, .14, M.dark, -.15, .84, 0)); bike.add(box(.05, .05, .5, M.dark, .5, .92, 0));
+ cars.push(bike, car(0x2a5fa8, [4, .8, 1.8], [2.2, .7, 1.6], -.2, .75), car(0x24303a, [4.6, 1.1, 2], [2.8, .9, 1.9], -.3, .9), car(0xd2202f, [4.4, .55, 1.9], [1.8, .5, 1.6], -.4, .6, true));
+ cars.forEach(c => { c.position.set(-13, 0, 2.6); EVG.add(c); });
+}
+
+/* ---------- ekonomi ---------- */
+const ING = {sut:{n:'Süt', fab:'Süt fabrikası', base:3, q:'sutq'}, findik:{n:'Fındık', fab:'Fındık fabrikası', base:5, q:'finq'}};
+LINES[0].ing = 'sut'; LINES[1].ing = 'findik';
+const SELL = {A:13, B:16}, KAKAO = 2, TPAL = PACK*PER_PALLET, DAY = 120, RENT = 250;
+const QBUY = [1, 1.3, 1.7], QSELL = [1, 1.3, 1.75];
+const TIERS = [[50,0],[200,.1],[500,.2],[1000,.3]];
+const UPG = {
+ motor:{n:'Bant motoru', d:'Hatlar daha hızlı üretir', costs:[2500,6000,14000,30000], eff:l => 'hız ×' + (1+.25*l).toFixed(2).replace('.',',')},
+ robot:{n:'Robot kol', d:'Koliler daha hızlı istiflenir', costs:[3000,7000,15000], eff:l => '×' + (1+.4*l).toFixed(1).replace('.',',')},
+ bakim:{n:'Bakım ekibi', d:'Arızalar daha seyrek ve kısa', costs:[2000,5000,12000], eff:l => '%' + Math.round(25*l) + ' daha az'},
+ depo:{n:'Depo', d:'Palet kapasitesi', costs:[4000,10000], eff:l => [8,16,32][l] + ' palet'},
+ filo:{n:'Kamyon filosu', d:'Aynı anda giden kamyon ve kapasite', costs:[5000,12000], eff:l => (l+1) + ' kamyon, ' + [2,3,4][l] + ' palet'},
+ oto:{n:'Otomatik sevkiyat', d:'Depoda yeterli palet olunca kamyon kendisi tutulur', costs:[8000], eff:l => l ? 'açık' : 'kapalı'},
+ gunes:{n:'Güneş paneli', d:'Elektrik masrafı %60 azalır', costs:[10000], eff:l => l ? 'kurulu' : 'yok'},
+ sutq:{n:'Süt kalitesi', d:'Pahalı ama sütlü çikolata daha çok para eder', costs:[4000,12000], names:['Normal','Tam yağlı','Organik']},
+ finq:{n:'Fındık kalitesi', d:'Pahalı ama fındıklı çikolata daha çok para eder', costs:[4000,12000], names:['Normal','Kavrulmuş','Giresun birinci sınıf']},
 };
-hot?.ready ? hot.ready(restore) : restore(hot?.data);
+const EVLER = [{n:'Kiralık daire', cost:0, rent:300, puan:0}, {n:'Müstakil ev', cost:40000, rent:0, puan:30}, {n:'Villa', cost:150000, rent:150, puan:80}];
+const ARABALAR = [{n:'Bisiklet', cost:0, puan:0}, {n:'Otomobil', cost:20000, puan:15}, {n:'SUV', cost:60000, puan:30}, {n:'Spor araba', cost:200000, puan:60}];
+const EVENTS = [
+ ['findik', 1.45, 'Karadeniz\'de kuraklık: fındık pahalandı'], ['findik', .7, 'Fındık hasadı bol geçti: fındık ucuzladı'],
+ ['sut', 1.4, 'Yem fiyatları arttı: süt pahalandı'], ['sut', .7, 'Süt bolluğu: süt ucuzladı'],
+ ['market', 1.35, 'Bayram geliyor: marketler çok çikolata istiyor'], ['market', .78, 'Rakip marka indirim yaptı: çikolata fiyatı düştü'],
+];
+const fresh = () => ({money:6000, t:0, day:1, stock:{sut:150, findik:150}, f:{sut:1, findik:1, market:1}, pf:{sut:1, findik:1, market:1},
+ lv:{motor:0, robot:0, bakim:0, depo:0, filo:0, oto:0, gunes:0, sutq:0, finq:0}, depo:{A:{n:0,q:0}, B:{n:0,q:0}},
+ ev:0, araba:0, kazanc:0, harcama:0, satilan:0, nextPrice:8, pending:[], done:false});
+let E = fresh();
+const fmt = n => (n < 0 ? '-' : '') + Math.round(Math.abs(n)).toLocaleString('tr-TR') + ' ₺';
+const fmt2 = n => n.toFixed(2).replace('.', ',') + ' ₺';
+const price = k => ING[k].base * E.f[k] * QBUY[E.lv[ING[k].q]];
+const sellPrice = id => SELL[id] * E.f.market;
+const depotN = () => E.depo.A.n + E.depo.B.n;
+const depotCap = () => [8,16,32][E.lv.depo];
+const fleet = () => E.lv.filo + 1, truckCap = () => [2,3,4][E.lv.filo];
+const robotMul = () => 1 + .4*E.lv.robot, faultMul = () => 1 - .25*E.lv.bakim;
+const spend = x => { E.money -= x; E.harcama += x; }, earn = x => { E.money += x; E.kazanc += x; };
+const saleTrucks = () => trucks.filter(t => t.kind === 'kargo' && !t.back).length;
+
+function consume(L){
+ if (E.stock[L.ing] < 1) return false;
+ E.stock[L.ing] -= 1; spend(KAKAO); return true;
+}
+
+// depo görseli
+const depoVis = [];
+for (let i = 0; i < 32; i++){
+ const g = new THREE.Group(); g.position.set(34.3 + (i%6)*1.45, 0, 13.4 + Math.floor(i/6)*1.4);
+ g.add(makePallet()); g.add(box(1.0, 1.05, .92, M.card, 0, .675, 0));
+ const band = box(1.02, .16, .94, M.tape, 0, .95, 0); g.add(band); g.userData.band = band;
+ g.visible = false; scene.add(g); depoVis.push(g);
+}
+label('Sevkiyat alanı', 38, 2.6, 17);
+function updateDepotVis(){
+ let n = 0;
+ for (const [t, i] of [['A',0],['B',1]]) for (let k = 0; k < E.depo[t].n && n < 32; k++, n++){ depoVis[n].visible = true; depoVis[n].userData.band.material = LINES[i].mAcc; }
+ for (; n < 32; n++) depoVis[n].visible = false;
+}
+function addDepot(L){
+ E.depo[L.id].n++; E.depo[L.id].q += QSELL[E.lv[ING[L.ing].q]];
+ updateDepotVis();
+ if (E.lv.oto && depotN() >= truckCap() && saleTrucks() < fleet()) sendTruck(true);
+}
+
+// kamyonlar
+const trucks = [];
+const PATHS = {
+ sut: [[-78,8],[-72,8],[-72,34],[-40,34],[-40,27.5]],
+ findik: [[-78,-16],[-72,-16],[-72,34],[-40,34],[-40,27.5]],
+ kargo: [[42,27.5],[42,34],[72,34],[72,8],[79,8]],
+};
+function makeTruck(kind){
+ const g = new THREE.Group(), cab = std(kind === 'sut' ? 0x2a5fa8 : kind === 'findik' ? 0x8a5a2b : 0x5a3420, .3, .4);
+ g.add(box(5.2, .3, 1.9, M.dark, 1.1, .55, 0));
+ g.add(box(1.6, 1.7, 2.0, cab, 3.0, 1.45, 0));
+ g.add(box(.05, .7, 1.7, std(0x1b2630, .6, .1), 3.82, 1.85, 0));
+ if (kind === 'sut'){ const t = mesh(new THREE.CylinderGeometry(.95, .95, 3.6, 20), M.white, .4, 1.65, 0); t.rotation.z = Math.PI/2; g.add(t); g.add(box(3.62, .25, 1.96, std(0x2a5fa8), .4, 1.65, 0)); }
+ else if (kind === 'findik') g.add(box(3.6, 1.8, 2.0, std(0xc9a26b, 0, .9), .4, 1.6, 0));
+ else { g.add(box(3.6, 2.1, 2.1, std(0xf6ece2, 0, .7), .4, 1.75, 0)); for (const s of [-1,1]) sign(g, 'ÇİKOLATA', '#5a3420', '#f6ece2', 3.2, .8, .4, 1.9, s*1.06, s > 0 ? 0 : Math.PI); }
+ for (const x of [-.9, .5, 3.0]) for (const s of [-1,1]){ const w = mesh(new THREE.CylinderGeometry(.45,.45,.32,14), M.rubber, x, .45, s*.95); w.rotation.x = Math.PI/2; g.add(w); }
+ return g;
+}
+function spawnTruck(kind, order){
+ const g = makeTruck(kind), pts = PATHS[kind].map(p => V3(p[0], 0, p[1]));
+ g.position.copy(pts[0]); scene.add(g);
+ trucks.push({g, pts, i:0, s:0, kind, order, back:false, wait:0});
+}
+function arrive(o, quiet){
+ const i = E.pending.indexOf(o); if (i >= 0) E.pending.splice(i, 1);
+ if (o.type === 'ing'){ E.stock[o.k] += o.qty; if (!quiet) toast(o.qty + ' birim ' + ING[o.k].n.toLowerCase() + ' fabrikaya ulaştı'); }
+ else {
+  const r = Math.round(o.list.reduce((s, p) => s + TPAL*sellPrice(p.t)*p.q, 0));
+  earn(r); E.satilan += o.list.length;
+  if (!quiet) toast('Markete ' + o.list.length + ' palet satıldı: +' + fmt(r));
+ }
+}
+function updTrucks(dt){
+ for (let j = trucks.length-1; j >= 0; j--){
+  const tr = trucks[j];
+  if (tr.wait > 0){ tr.wait -= dt; continue; }
+  let move = 9*dt;
+  while (move > 0 && tr.i < tr.pts.length-1){
+   const L = tr.pts[tr.i].distanceTo(tr.pts[tr.i+1]), rem = L - tr.s;
+   if (move < rem){ tr.s += move; move = 0; } else { move -= rem; tr.i++; tr.s = 0; }
+  }
+  if (tr.i >= tr.pts.length-1){
+   tr.g.position.copy(tr.pts[tr.pts.length-1]);
+   if (!tr.back){ arrive(tr.order); tr.back = true; tr.pts = tr.pts.slice().reverse(); tr.i = 0; tr.s = 0; tr.wait = 2; }
+   else { scene.remove(tr.g); trucks.splice(j, 1); }
+   continue;
+  }
+  const a = tr.pts[tr.i], b = tr.pts[tr.i+1];
+  tr.g.position.lerpVectors(a, b, tr.s / a.distanceTo(b));
+  tr.g.rotation.y = Math.atan2(-(b.z-a.z), b.x-a.x);
+ }
+}
+
+// işlemler
+function buy(k, qty){
+ const d = TIERS.find(t => t[0] === qty)[1], c = Math.round(qty*price(k)*(1-d));
+ if (E.money < c){ toast('Paran yetmiyor'); return; }
+ spend(c); const o = {type:'ing', k, qty}; E.pending.push(o); spawnTruck(k, o);
+ toast(ING[k].fab + ': ' + qty + ' birim alındı, kamyon yolda (-' + fmt(c) + ')');
+}
+function sendTruck(auto){
+ if (!depotN()){ toast('Depoda satılacak palet yok'); return; }
+ if (saleTrucks() >= fleet()){ toast('Bütün kamyonlar yolda. Kamyon filosunu yükselt.'); return; }
+ spend(RENT);
+ const list = [];
+ for (let i = 0; i < truckCap() && depotN(); i++){
+  const t = E.depo.A.n >= E.depo.B.n ? 'A' : 'B', D = E.depo[t], q = D.q / D.n;
+  D.n--; D.q -= q; list.push({t, q});
+ }
+ updateDepotVis();
+ const o = {type:'sale', list}; E.pending.push(o); spawnTruck('kargo', o);
+ toast((auto ? 'Otomatik sevkiyat: ' : 'Kamyon tutuldu: ') + list.length + ' palet markete gidiyor');
+}
+function upgrade(k){
+ const u = UPG[k], c = u.costs[E.lv[k]];
+ if (c === undefined) return;
+ if (E.money < c){ toast('Paran yetmiyor'); return; }
+ spend(c); E.lv[k]++; applyAll(); toast(u.n + ' yükseltildi: ' + (u.names ? u.names[E.lv[k]] : u.eff(E.lv[k])));
+}
+function buyLife(kind, i){
+ const L = kind === 'ev' ? EVLER : ARABALAR, item = L[i];
+ if (i <= E[kind]) return;
+ if (E.money < item.cost){ toast('Paran yetmiyor'); return; }
+ spend(item.cost); E[kind] = i; applyAll(); toast('Tebrikler! Artık bir ' + item.n.toLowerCase() + ' sahibisin');
+}
+function applyAll(){
+ LINES.forEach(L => L.spd = 1 + .25*E.lv.motor);
+ houses.forEach((h, i) => h.visible = i === E.ev);
+ cars.forEach((c, i) => c.visible = i === E.araba);
+ updateDepotVis();
+}
+const maxed = () => Object.keys(UPG).every(k => E.lv[k] >= UPG[k].costs.length);
+const puan = () => EVLER[E.ev].puan + ARABALAR[E.araba].puan + Object.values(E.lv).reduce((a,b) => a+b, 0)*3;
+
+function ecoTick(dt){
+ if (!dt) return;
+ E.t += dt;
+ const running = LINES.filter(L => L.on && !L.fault && !L.starve).length;
+ spend(running * 15/60 * dt * (E.lv.gunes ? .4 : 1));
+ const d = Math.floor(E.t / DAY) + 1;
+ if (d > E.day){
+  E.day = d; const c = 200 + EVLER[E.ev].rent; spend(c);
+  toast('Gün ' + d + ': yemek, fatura' + (EVLER[E.ev].rent ? ' ve kira' : '') + ' -' + fmt(c));
+ }
+ E.nextPrice -= dt;
+ if (E.nextPrice <= 0){
+  E.nextPrice = 8;
+  for (const k of ['sut','findik','market']){ E.pf[k] = E.f[k]; E.f[k] += (Math.random()-.5)*.14 + (1-E.f[k])*.06; }
+  if (Math.random() < .08){ const ev = EVENTS[Math.floor(Math.random()*EVENTS.length)]; E.f[ev[0]] *= ev[1]; toast(ev[2]); }
+  for (const k of ['sut','findik','market']) E.f[k] = Math.min(1.9, Math.max(.6, E.f[k]));
+ }
+ updTrucks(dt);
+ if (!E.done && E.ev === 2 && E.araba === 3 && maxed()){ E.done = true; toast('Çikolata patronu oldun! Villa, spor araba ve tam donanımlı fabrika senin.'); }
+}
+
+/* ---------- şirket paneli ---------- */
+let tab = 'al', lastHtml = '', hold = false, resetAsk = false;
+const arrow = (k, bad) => { const up = E.f[k] > E.pf[k] + 1e-6, dn = E.f[k] < E.pf[k] - 1e-6; return up ? `<b class="${bad ? 'pu' : 'pd'}">▲</b>` : dn ? `<b class="${bad ? 'pd' : 'pu'}">▼</b>` : ''; };
+const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
+function pendingHtml(type){
+ const p = E.pending.filter(o => o.type === type);
+ if (!p.length) return '';
+ return `<div class="card"><h3>Yolda</h3>${p.map(o => type === 'ing' ? row(ING[o.k].n + ' kamyonu', o.qty + ' birim') : row('Market kamyonu', o.list.length + ' palet')).join('')}</div>`;
+}
+function tabHtml(){
+ if (tab === 'al') return Object.keys(ING).map(k => {
+  const I = ING[k], p = price(k), q = UPG[I.q].names[E.lv[I.q]];
+  return `<div class="card"><h3>${I.fab}</h3>${row('Stok', Math.floor(E.stock[k]) + ' birim')}${row('Fiyat (' + q + ')', fmt2(p) + ' ' + arrow(k, true))}
+  <div class="buy">${TIERS.map(([n, d]) => { const c = Math.round(n*p*(1-d)); return `<button data-act="buy:${k}:${n}" ${E.money < c ? 'disabled' : ''}>${n} birim${d ? ` <em>-%${d*100}</em>` : ''}<small>${fmt(c)}</small></button>`; }).join('')}</div></div>`;
+ }).join('') + `<p class="note">Toptan alırsan birim fiyat düşer. Fiyatlar birkaç saniyede bir değişir: ucuzken stok yap. Her tablet 1 birim kullanır, sütlü hat süt, fındıklı hat fındık. Kakao ve şeker tablet başına ${KAKAO} ₺.</p>` + pendingHtml('ing');
+ if (tab === 'sat') return `<div class="card"><h3>Depo</h3>${row('Sütlü', E.depo.A.n + ' palet')}${row('Fındıklı', E.depo.B.n + ' palet')}${row('Kapasite', depotN() + ' / ' + depotCap())}</div>
+  <div class="card"><h3>Market fiyatı ${arrow('market', false)}</h3>${row('Sütlü tablet', fmt2(sellPrice('A')))}${row('Fındıklı tablet', fmt2(sellPrice('B')))}${row('Bir palet', TPAL + ' tablet')}${row('Bir sütlü palet', '≈ ' + fmt(TPAL*sellPrice('A')*(E.depo.A.n ? E.depo.A.q/E.depo.A.n : 1)))}</div>
+  <button class="bigb" data-act="sell" ${!depotN() || saleTrucks() >= fleet() ? 'disabled' : ''}>Kamyon tut ve markete gönder · ${fmt(RENT)}</button>
+  <p class="note">Bir kamyon ${truckCap()} palet taşır. Yolda ${saleTrucks()} / ${fleet()} kamyon. Kaliteli malzemeyle yapılan paletler daha pahalı satılır.</p>
+  ${pendingHtml('sale')}<div class="card"><h3>Toplam</h3>${row('Satılan palet', E.satilan)}${row('Kazanç', fmt(E.kazanc))}${row('Harcama', fmt(E.harcama))}</div>`;
+ if (tab === 'yuk') return Object.keys(UPG).map(k => {
+  const u = UPG[k], l = E.lv[k], c = u.costs[l], max = u.costs.length;
+  return `<div class="card upg"><div><h3>${u.n} <span class="tag">${l}/${max}</span></h3><p>${u.d} · şu an: ${u.names ? u.names[l] : u.eff(l)}</p></div>
+  ${c !== undefined ? `<button data-act="up:${k}" ${E.money < c ? 'disabled' : ''}>Yükselt<br><small>${fmt(c)}</small></button>` : '<span class="tag ok">En üst</span>'}</div>`;
+ }).join('');
+ const life = (kind, list) => list.map((it, i) => `<div class="row" style="align-items:center;margin:4px 0"><span>${it.n}${it.rent ? ' <small>(günlük ' + fmt(it.rent) + ')</small>' : ''}</span>${i === E[kind] ? '<span class="tag ok">Senin</span>' : i < E[kind] ? '<span class="tag">Geçtin</span>' : `<button data-act="${kind}:${i}" ${E.money < it.cost ? 'disabled' : ''}>${fmt(it.cost)}</button>`}</div>`).join('');
+ const goal = [E.ev === 2, E.araba === 3, maxed()].filter(Boolean).length;
+ const hp = Math.round((Math.min(1, E.ev/2) + Math.min(1, E.araba/3) + Object.keys(UPG).reduce((s,k) => s + E.lv[k]/UPG[k].costs.length, 0)/Object.keys(UPG).length)/3*100);
+ return `${E.money < -3000 ? `<div class="card" style="border-left:5px solid #d2453a"><h3>Borç çok arttı</h3><p class="note">Malzeme al, çikolata sat ya da baştan başla.</p></div>` : ''}
+  <div class="card"><h3>Hedef: çikolata patronu</h3><p class="note" style="margin:0">Villa, spor araba ve bütün yükseltmeler.</p><div class="meter"><i style="width:${hp}%"></i></div>${row('İlerleme', '%' + hp + (E.done ? ' · başardın!' : ''))}${row('Yaşam puanı', puan())}</div>
+  <div class="card"><h3>Ev</h3>${life('ev', EVLER)}</div><div class="card"><h3>Araba</h3>${life('araba', ARABALAR)}</div>
+  <div class="card"><h3>Günlük masraf</h3>${row('Yemek ve fatura', fmt(200))}${row('Kira / bakım', fmt(EVLER[E.ev].rent))}${row('Elektrik (dakikada, hat başına)', fmt(15*(E.lv.gunes ? .4 : 1)))}<p class="note">Bir gün oyunda ${DAY / 60} dakika sürer.</p></div>
+  <button data-act="reset" style="width:100%">${resetAsk ? 'Emin misin? Her şey silinir: tekrar bas' : 'Yeni oyun'}</button>`;
+}
+function renderEco(force){
+ const h = tabHtml();
+ if (force || (h !== lastHtml && !hold)){ $('ecob').innerHTML = h; lastHtml = h; }
+}
+function openTab(t){
+ tab = t; resetAsk = false;
+ document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+ if (innerWidth <= 760){ $('eco').classList.remove('closed'); $('info').classList.add('closed'); }
+ renderEco(true);
+}
+function ecoUI(){
+ const m = $('hm'); m.textContent = fmt(E.money); m.classList.toggle('neg', E.money < 0);
+ $('hd').textContent = E.day; $('hs').textContent = Math.floor(E.stock.sut); $('hf').textContent = Math.floor(E.stock.findik);
+ $('hp').textContent = depotN() + '/' + depotCap();
+ renderEco();
+ save();
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) openTab(b.dataset.tab); });
+$('ecob').addEventListener('pointerdown', () => hold = true);
+addEventListener('pointerup', () => hold = false); addEventListener('pointercancel', () => hold = false);
+$('ecob').addEventListener('click', e => {
+ const b = e.target.closest('button[data-act]'); if (!b) return;
+ const [a, x, y] = b.dataset.act.split(':');
+ if (a === 'buy') buy(x, +y);
+ if (a === 'sell') sendTruck();
+ if (a === 'up') upgrade(x);
+ if (a === 'ev' || a === 'araba') buyLife(a, +x);
+ if (a === 'reset'){
+  if (!resetAsk){ resetAsk = true; }
+  else { resetAsk = false; trucks.forEach(t => scene.remove(t.g)); trucks.length = 0; E = fresh(); LINES.forEach(L => { L.bars = L.boxes = L.pallets = 0; }); applyAll(); toast('Yeni oyun başladı'); }
+ }
+ renderEco(true);
+});
+function layout(){
+ document.documentElement.style.setProperty('--ht', (document.querySelector('header').offsetHeight + 24) + 'px');
+ document.documentElement.style.setProperty('--bh', ($('bar').offsetHeight + 24) + 'px');
+}
+addEventListener('resize', layout);
+
+/* ---------- kayıt: oyun tarayıcıda saklanır ---------- */
+const KEY = 'cikolata-fabrikasi-oyun-1';
+const getState = () => ({E, speed, lines: LINES.map(L => ({bars:L.bars, boxes:L.boxes, pallets:L.pallets}))});
+let saveT = 0;
+function save(){ if (performance.now() - saveT < 4000) return; saveT = performance.now(); try { localStorage.setItem(KEY, JSON.stringify(getState())); } catch(e){} }
+function restore(d){
+ if (!d) return;
+ if (d.E){
+  const f = fresh();
+  E = Object.assign(f, d.E, {lv:Object.assign(f.lv, d.E.lv), stock:Object.assign(f.stock, d.E.stock), depo:Object.assign(f.depo, d.E.depo), f:Object.assign(f.f, d.E.f), pf:Object.assign(f.pf, d.E.pf)});
+  const p = E.pending || []; E.pending = []; p.forEach(o => { E.pending.push(o); arrive(o, true); });
+ }
+ if (d.lines) d.lines.forEach((s,i) => Object.assign(LINES[i], {bars:s.bars|0, boxes:s.boxes|0, pallets:s.pallets|0}));
+ if (d.speed){ speed = d.speed; $('spd').value = speed; $('spdv').textContent = speed + '×'; }
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(getState);
+let stored = null; try { stored = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){}
+const boot = d => { restore(d && d.E ? d : stored); applyAll(); renderEco(true); };
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+applyAll();
 
 /* ---------- döngü ---------- */
 const dummy = new THREE.Object3D();
@@ -889,9 +1299,13 @@ function frame(now){
  const dt = paused ? 0 : rdt*speed;
  blink += rdt;
  for (const L of LINES){
-  const run = L.on && !L.fault, ldt = run ? dt : 0;
+  const run = L.on && !L.fault, ldt = run ? dt*L.spd : 0;
   L.total += dt; if (run) L.up += dt;
-  L.spawn -= ldt; if (L.spawn <= 0){ L.spawn += SPAWN; spawnItem(L); }
+  L.spawn -= ldt;
+  if (L.spawn <= 0){
+   if (consume(L)){ L.spawn += SPAWN; spawnItem(L); L.starve = false; }
+   else { L.spawn = 0; L.starve = true; }
+  }
   updItems(L, ldt);
   // dönüş bandı kalıpları
   L.retOff = (L.retOff + V0*ldt) % 1.75;
@@ -910,23 +1324,27 @@ function frame(now){
   // koli
   if (!L.table && L.queue > 0){ L.queue--; const c = makeCarton(L); c.position.set(27.6, .945, L.z); c.userData.pop = 0; c.scale.setScalar(.01); scene.add(c); L.table = c; }
   if (L.table && L.table.userData.pop < 1){ L.table.userData.pop = Math.min(1, L.table.userData.pop + dt*2.5); L.table.scale.setScalar(Math.max(.01, L.table.userData.pop)); }
-  updRobot(L, dt);
+  updRobot(L, dt*robotMul());
   if (L.shipT > 0 && L.rb.phase === 'idle'){
    L.shipT -= dt;
-   if (L.shipT <= 0){ L.pallet.forEach(c => scene.remove(c)); L.pallet = []; L.pallets++; toast(L.name + ': palet doldu, depoya sevk edildi'); }
+   if (L.shipT <= 0){
+    if (depotN() >= depotCap()){ L.shipT = .5; L.full = true; }
+    else { L.full = false; L.pallet.forEach(c => scene.remove(c)); L.pallet = []; L.pallets++; addDepot(L); }
+   }
   }
   // arıza
-  if (faultsOn && run && Math.random() < dt*.012){ L.fault = true; L.faultT = 6; L.faultMsg = FAULTS[Math.floor(Math.random()*FAULTS.length)]; toast(L.name + ': ' + L.faultMsg + '. Bakım ekibi yolda.'); }
+  if (faultsOn && run && Math.random() < dt*.012*faultMul()){ L.fault = true; L.faultT = 6*faultMul(); L.faultMsg = FAULTS[Math.floor(Math.random()*FAULTS.length)]; toast(L.name + ': ' + L.faultMsg + '. Bakım ekibi yolda.'); }
   if (L.fault){ L.faultT -= dt; if (L.faultT <= 0){ L.fault = false; toast(L.name + ': arıza giderildi, hat yeniden çalışıyor'); } }
   const [g, y, r] = L.lights;
   g.emissiveIntensity = run && !paused ? 2.2 : 0;
-  y.emissiveIntensity = !L.on || paused ? 2.2 : 0;
+  y.emissiveIntensity = !L.on || paused || L.starve || L.full ? 2.2 : 0;
   r.emissiveIntensity = L.fault ? (Math.sin(blink*10) > 0 ? 3 : 0) : 0;
  }
  for (const b of belts){
   const run = b.line ? (b.line.on && !b.line.fault) : true;
-  if (run) b.tex.offset.x += (b.rev ? 1 : -1) * V0*dt*b.rate * (b.up ? .3 : 1);
+  if (run) b.tex.offset.x += (b.rev ? 1 : -1) * V0*dt*b.rate * (b.up ? .3 : 1) * (b.line ? b.line.spd : 1);
  }
+ ecoTick(dt);
  // ekran
  scrT -= rdt;
  if (scrT <= 0){
@@ -949,9 +1367,12 @@ function frame(now){
    $('p'+L.id).textContent = L.pallets.toLocaleString('tr-TR');
    $('u'+L.id).textContent = (L.total > 0 ? Math.round(L.up/L.total*100) : 100) + '%';
    const st = $('s'+L.id);
-   st.textContent = L.fault ? 'Arıza: ' + L.faultMsg : !L.on ? 'Durduruldu' : paused ? 'Duraklatıldı' : 'Çalışıyor · ' + Math.round(60/SPAWN*speed) + ' tablet/dk';
-   st.style.color = L.fault ? '#e8251a' : '';
+   st.textContent = L.fault ? 'Arıza: ' + L.faultMsg : !L.on ? 'Durduruldu' : paused ? 'Duraklatıldı'
+    : L.starve ? ING[L.ing].n + ' bitti: satın al' : L.full ? 'Depo dolu: kamyon tut'
+    : 'Çalışıyor · ' + Math.round(60/SPAWN*speed*L.spd) + ' tablet/dk';
+   st.style.color = L.fault || L.starve || L.full ? '#e8251a' : '';
   }
+  ecoUI();
   if (sel && sel.kind === 'st'){ const k = $('info').querySelector('.kv'); if (k) k.outerHTML = kv(params(sel.id, sel.line)); }
  }
  if (helper) helper.update();
@@ -962,6 +1383,7 @@ function frame(now){
  }
  controls.update();
  renderer.render(scene, camera);
+ cullLabels();
  labelR.render(scene, camera);
  requestAnimationFrame(frame);
 }
@@ -972,6 +1394,7 @@ addEventListener('resize', () => {
 });
 
 renderInfo();
+layout();
 window.__ok = true;
 $('load').remove();
 requestAnimationFrame(frame);
