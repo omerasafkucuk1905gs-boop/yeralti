@@ -1,8 +1,7 @@
-/* Ekranlar, oda bağlantısı (PeerJS) ve sesler */
+/* Ekranlar, oda yönetimi ve sesler */
 'use strict';
 const $ = id => document.getElementById(id);
 const SITE = 'https://omerasafkucuk1905gs-boop.github.io/yeralti/meyve-vampir/';
-const ON_EK = 'meyvekoyu-vampir-v1-';
 const LINK = location.protocol.startsWith('http') && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname : SITE;
 const ROL_YAZI = {
   vampir: 'Her gece bir kişi seç ve evine gir. Gündüz kimseye belli etme. Bastonlu o kapıyı tutuyorsa içeri giremezsin.',
@@ -10,7 +9,7 @@ const ROL_YAZI = {
   bastonlu: 'Her gece bir evin kapısını bastonunla tut. Vampir o eve gelirse kimse ölmez. Kendi evini de tutabilirsin.',
   koylu: 'Her gece bir eve misafir ol ya da evinde uyu. Gündüz söylenenleri dinle ve yalancıyı bul.'
 };
-let V = null, motor = null, peer = null, oda = null, baglanti = null, benId = null, meyvem = 'cilek', kalanBitis = 0;
+let V = null, motor = null, oda = null, baglanti = null, benId = null, meyvem = 'cilek', kalanBitis = 0;
 let sonMesaj = 0, sonFaz = '', sonEl = -1, panelAnahtar = '', listeAnahtar = '', kapali = false, sonKapandi = false, denemeler = 0;
 
 /* ---------- SES ---------- */
@@ -49,8 +48,12 @@ let kirli = false;
 function motorKur(k) {
   motor = new Oyun({ degisti: () => { kirli = true; } });
   window.motor = motor; benId = motor.ekle({ ad: k.ad, meyve: k.meyve, kurucu: true }).id;
-  setInterval(() => { motor.tik(); dagit(); }, 200);
-  setInterval(() => { const t = Date.now(); for (const [c, m] of misafirler) { if (t - m.son > 20000) misafirKoptu(c); else yolla(c, { t: 'nabiz' }); } }, 4000);
+  saat(() => { motor.tik(); dagit(); }, 200);
+  let once = Date.now();
+  saat(() => {
+    const t = Date.now(); if (t - once > 10000) for (const m of misafirler.values()) m.son = t; once = t; // sayfa uykudaydıysa misafirleri atma
+    for (const [c, m] of misafirler) { if (t - m.son > 45000) misafirKoptu(c); else if (m.id) yolla(c, { t: 'durum', v: motor.gorunum(m.id) }); }
+  }, 4000);
 }
 function yolla(c, m) { try { if (c.open) c.send(m); } catch (e) { } }
 function dagit() {
@@ -74,34 +77,30 @@ function misafirGeldi(c) {
   });
   c.on('close', () => misafirKoptu(c)); c.on('error', () => misafirKoptu(c));
 }
-function odaKur() {
-  const k = kimlik(); if (!k) return; mesgul(true); durum('Oda kuruluyor…'); let deneme = 0;
-  const dene = () => {
-    const no = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000), p = new Peer(ON_EK + no); let acildi = false;
-    const sure = setTimeout(() => { if (!acildi) { p.destroy(); mesgul(false); durum('İnternete bağlanılamadı. Tekrar dene ya da botlarla oyna.'); } }, 15000);
-    p.on('open', () => { clearTimeout(sure); if (acildi) return; acildi = true; peer = p; oda = no; motorKur(k); });
-    p.on('connection', c => misafirGeldi(c));
-    p.on('disconnected', () => { if (acildi && !p.destroyed) setTimeout(() => { try { if (p.disconnected && !p.destroyed) p.reconnect(); } catch (e) { } }, 3000); });
-    p.on('error', e => { if (acildi) return; clearTimeout(sure); p.destroy(); if (e.type === 'unavailable-id' && ++deneme < 6) dene(); else { mesgul(false); durum('Oda kurulamadı. İnternetini kontrol et.'); } });
-  }; dene();
+async function odaKur() {
+  const k = kimlik(); if (!k) return; mesgul(true); durum('Oda kuruluyor…');
+  try { const o = await odaAc(c => { if (motor) misafirGeldi(c); }); oda = o.no; motorKur(k); dagit(); }
+  catch (e) { mesgul(false); durum(e.message === 'numara' ? 'Boş oda bulunamadı. Tekrar dene.' : 'Oda kurulamadı. İnternetini kontrol et.'); }
 }
 function odayaGir() {
   const no = $('odaNo').value.replace(/\D/g, ''); if (no.length !== 4) { durum('4 haneli oda numarasını yaz.'); $('odaNo').focus(); return; }
   const k = kimlik(); if (!k) return; mesgul(true); durum('Odaya bağlanılıyor…'); oda = no; baglan(k);
 }
-function baglan(k) {
-  const p = peer = new Peer(); let bitti = false;
-  const olmadi = y => { if (bitti) return; bitti = true; clearTimeout(sure); clearInterval(nabiz); p.destroy(); if (kapali) return; if (V && denemeler < 6) { denemeler++; $('fazAd').textContent = 'Bağlantı koptu, deneniyor…'; setTimeout(() => baglan(k), 2500); } else if (V) { kapali = true; menuyeDon('Odayla bağlantı koptu. Odayı kuran kişi çıkmış olabilir.'); } else { mesgul(false); durum(y); } };
-  const sure = setTimeout(() => olmadi('Bağlanılamadı. Farklı bir internet ağıyla tekrar dene.'), 20000); let nabiz = 0, son = Date.now();
-  p.on('open', () => {
-    const c = baglanti = p.connect(ON_EK + no4(), { reliable: true });
-    c.on('open', () => { son = Date.now(); yolla(c, { t: 'selam', ad: k.ad, meyve: k.meyve, anahtar: anahtar() }); nabiz = setInterval(() => { yolla(c, { t: 'nabiz' }); if (Date.now() - son > 20000) olmadi('Bağlantı koptu.'); }, 4000); });
-    c.on('data', d => { son = Date.now(); if (d.t === 'durum') { clearTimeout(sure); denemeler = 0; geldi(d.v); } else if (d.t === 'red') { V = null; olmadi(d.yazi); } });
-    c.on('close', () => olmadi('Odayla bağlantı kesildi.')); c.on('error', () => olmadi('Odaya bağlanılamadı.'));
-  });
-  p.on('error', e => { if (e.type === 'peer-unavailable') olmadi('Bu numarada açık bir oda yok.'); else if (!baglanti || !baglanti.open) olmadi('Bağlanılamadı. İnternetini kontrol et.'); });
+async function baglan(k) {
+  let bag, bitti = false, dur = () => { };
+  const olmadi = y => {
+    if (bitti) return; bitti = true; dur(); if (bag) { bag.kanal.open = false; bag.santral.kapat(); } if (kapali) return;
+    if (V && denemeler < 6) { denemeler++; $('fazAd').textContent = 'Bağlantı koptu, deneniyor…'; setTimeout(() => baglan(k), 1000); }
+    else if (V) { kapali = true; menuyeDon('Odayla bağlantı koptu. Odayı kuran kişi çıkmış olabilir.'); } else { mesgul(false); durum(y); }
+  };
+  try { bag = await odayaBaglan(oda, 20000); }
+  catch (e) { return olmadi(e.message === 'ag' ? 'Oyun sunucusuna ulaşılamadı. İnternetini kontrol et.' : 'Bu oda cevap vermiyor. Numarayı kontrol et. Odayı kuranın oyun sayfası açık ve ekranda olmalı.'); }
+  const c = baglanti = bag.kanal; let son = Date.now(), once = son, geldiMi = false;
+  const selam = () => yolla(c, { t: 'selam', ad: k.ad, meyve: k.meyve, anahtar: anahtar() });
+  c.on('data', d => { son = Date.now(); if (!d || bitti) return; if (d.t === 'durum') { geldiMi = true; denemeler = 0; if (V) $('fazAd').textContent = fazYazi(d.v); geldi(d.v); } else if (d.t === 'red') { V = null; olmadi(d.yazi); } });
+  selam();
+  dur = saat(() => { const t = Date.now(); if (t - once > 10000) son = t; once = t; if (geldiMi) yolla(c, { t: 'nabiz' }); else selam(); if (t - son > 25000) olmadi('Odayla bağlantı kesildi.'); }, 3000);
 }
-const no4 = () => oda;
 function menuyeDon(y) { try { sessionStorage.setItem('mv-not', y || ''); } catch (e) { } window.onbeforeunload = null; location.href = location.pathname; }
 function cik() {
   if (V && !['lobi', 'bitti'].includes(V.faz) && !confirm(motor && oda ? 'Çıkarsan oda kapanır. Çıkılsın mı?' : 'Oyundan çıkılsın mı?')) return;
@@ -126,8 +125,9 @@ function mesajYaz(m) {
   d.append(m.yazi); const s = $('sohbet'), dipte = s.scrollHeight - s.scrollTop - s.clientHeight < 60; s.append(d); if (dipte || s.childElementCount < 3) s.scrollTop = s.scrollHeight;
 }
 const FAZ = { lobi: 'Lobi', rol: 'Roller dağıtıldı', gece: 'gece', safak: 'Güneş doğuyor', gunduz: 'gündüz', oylama: 'Oylama', sonuc: 'Oylama bitti', bitti: 'Oyun bitti' };
+const fazYazi = v => v.faz === 'gece' || v.faz === 'gunduz' ? v.gece + '. ' + FAZ[v.faz] : FAZ[v.faz];
 function fazDegisti() {
-  const f = V.faz; $('fazAd').textContent = f === 'gece' || f === 'gunduz' ? V.gece + '. ' + FAZ[f] : FAZ[f];
+  const f = V.faz; $('fazAd').textContent = fazYazi(V);
   $('lobi').hidden = f !== 'lobi'; $('rolPerde').hidden = f !== 'rol'; $('son').hidden = f !== 'bitti'; sonKapandi = false; Sahne.olay = null;
   if (f === 'rol') { kucukMeyve($('rolResim'), kisi(V.ben).meyve, { rol: V.rolum === 'koylu' ? null : V.rolum, mutlu: V.rolum === 'koylu' }, 380); $('rolAd').textContent = ROL_AD[V.rolum]; $('rolYazi').textContent = ROL_YAZI[V.rolum]; }
   if (f === 'gece') Ses.cal('gece'); if (f === 'gunduz') Ses.cal('sabah'); if (f === 'oylama') Ses.cal('oy');
