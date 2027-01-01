@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meyve Köyü: Gece Vampiri</title>
+<meta name="description" content="Oda numarasını gir, arkadaşlarınla meyve köyündeki vampiri bul.">
+<style>
+:root{--gece:#1d1533;--kart:#2b2048;--kart2:#3a2c5e;--cizgi:#55437f;--yazi:#fff6e6;--soluk:#c5b6e0;--sari:#ffc94a;--kirmizi:#f2495c;--yesil:#6fd06a;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--gece);color:var(--yazi);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;font-size:16px;line-height:1.4}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;background:var(--kart2);padding:11px 16px;font-weight:700;min-height:44px;transition:transform .1s,filter .15s}
+button:hover:not(:disabled){filter:brightness(1.15)}button:active:not(:disabled){transform:translateY(2px)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sari);outline-offset:2px}
+.ana{background:var(--sari);color:#3a2000}
+[hidden]{display:none!important}
+#oyun{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);height:100vh;height:100dvh}
+#sahneKutu{position:relative;min-width:0;min-height:0;overflow:hidden}
+#sahne{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#ust{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
+#ust>*{pointer-events:auto}
+.hap{background:#170f2bd9;border-radius:12px;padding:7px 13px;font-weight:700;white-space:nowrap}
+#sure{font-variant-numeric:tabular-nums;min-width:52px;text-align:center}#sure.az{background:var(--kirmizi)}
+#ust .bos{flex:1}
+#ses,#cik{min-height:38px;padding:6px 12px;background:#170f2bd9}
+#panel{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(680px,calc(100% - 20px));background:#211739f2;border-radius:18px;padding:13px 15px;text-align:center}
+#panel h2{font-size:18px;text-wrap:balance}#panel p{color:var(--soluk);font-size:14px;margin-top:2px}
+.secim{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:10px}
+.secim button{display:flex;align-items:center;gap:6px;padding:4px 12px 4px 5px;font-size:14px}
+.secim canvas{width:36px;height:36px}
+.secim button.duz{padding:8px 14px}
+#yan{background:var(--kart);display:flex;flex-direction:column;min-height:0}
+#sekme{display:flex;gap:6px;padding:10px 10px 0}#sekme button{flex:1;background:transparent;color:var(--soluk);min-height:40px;padding:6px}
+#sekme button.acik{background:var(--kart2);color:var(--yazi)}
+#sohbet,#defter{flex:1;overflow:auto;padding:12px;min-height:0;overflow-wrap:anywhere}
+.m{margin-bottom:8px;font-size:15px}.m b{margin-right:5px}
+.m.sistem{color:var(--sari);font-weight:700;font-size:14px}.m.hayalet{opacity:.65;font-style:italic}
+.m.ilan{background:#1f5a7a;border-radius:10px;padding:7px 10px}.m.suphe{background:#6b2340;border-radius:10px;padding:7px 10px}.m.beyan{color:var(--soluk)}
+#yaz{display:flex;gap:6px;padding:10px}#yaz input{flex:1;min-width:0}
+input{background:#170f2b;border:2px solid var(--cizgi);border-radius:12px;padding:9px 12px;min-height:44px}
+#defter h3{font-size:15px;margin:12px 0 4px;color:var(--sari)}#defter h3:first-child{margin-top:0}
+#defter table{width:100%;border-collapse:collapse;font-size:14px}#defter td{padding:3px 0;border-bottom:1px solid #43346a}#defter td:last-child{text-align:right;color:var(--soluk)}
+#defter .ip{font-size:14px;color:var(--soluk);margin-top:12px}
+.perde{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:16px;z-index:5;background:#140c26b8}
+#menu{background:#140c2670}
+.kutu{width:min(460px,100%);background:#211739f7;border-radius:24px;padding:22px;text-align:center}
+.kutu.genis{width:min(600px,100%)}
+h1{font-size:clamp(30px,8vw,42px);line-height:1;letter-spacing:-.02em;text-wrap:balance}h1 span{display:block;color:var(--sari)}
+.kutu label{display:block;text-align:left;font-weight:700;font-size:14px;margin:14px 0 5px}
+.kutu input{width:100%}
+#meyveler{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#meyveler button,.lm button{padding:2px;background:transparent;border:3px solid transparent;border-radius:14px}
+#meyveler button.acik{border-color:var(--sari);background:var(--kart2)}
+#meyveler canvas{width:100%;max-width:62px;display:block;margin:auto}
+.sira{display:flex;gap:8px;margin-top:10px}.sira>*{flex:1}
+#odaNo{font-size:24px;font-weight:700;letter-spacing:.2em;text-align:center}
+.ayrac{border-top:1px solid var(--cizgi);margin:18px 0 0}
+#durum{min-height:22px;margin-top:10px;color:var(--sari);font-weight:700;font-size:15px}
+.link{background:none;color:var(--soluk);text-decoration:underline;margin-top:6px}
+.numara{font-size:58px;font-weight:700;letter-spacing:.14em;margin-right:-.14em;color:var(--sari);line-height:1.1;font-variant-numeric:tabular-nums}
+#lobiListe{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin:14px 0}
+.kisi{background:var(--kart2);border-radius:14px;padding:6px;font-weight:700;font-size:14px}.kisi small{display:block;color:var(--soluk);font-weight:400}.kisi canvas{width:64px;height:64px}
+.kisi.bosluk{background:transparent;border:2px dashed var(--cizgi);color:var(--soluk);font-weight:400;display:grid;place-items:center;min-height:110px}
+#rolKart canvas{width:190px;height:190px}#rolKart h2{font-size:32px;line-height:1.1}#rolKart p{margin-top:8px}
+.kurallar{text-align:left}.kurallar li{margin:8px 0}.kurallar h2{margin-bottom:8px}
+#sonOzet{text-align:left;max-height:30vh;overflow:auto;font-size:14px;margin:12px 0;color:var(--soluk)}#sonOzet li{margin:5px 0}
+@media(max-width:820px){
+ #oyun{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 34dvh}
+ #ust{left:8px;right:8px;gap:5px}.hap{padding:6px 9px;font-size:14px}#ses,#cik{padding:6px 9px;font-size:14px}
+ #panel{bottom:6px;padding:9px 8px;border-radius:14px}#panel h2{font-size:16px}#panel p{font-size:13px}
+ .secim{gap:5px;margin-top:7px}.secim button{font-size:13px;padding:2px 9px 2px 3px}.secim canvas{width:30px;height:30px}
+ #sekme{padding:6px 6px 0}#sohbet,#defter{padding:8px 10px}#yaz{padding:6px}
+ .kutu{padding:18px 15px}
+}
+@media(max-height:560px) and (min-width:600px){#oyun{grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="oyun">
+  <div id="sahneKutu">
+    <canvas id="sahne" aria-label="Meyve köyü"></canvas>
+    <div id="ust" hidden><div class="hap" id="fazAd"></div><div class="hap" id="sure"></div><div class="bos"></div><div class="hap" id="odaHap"></div><button id="ses">Ses açık</button><button id="cik">Çık</button></div>
+    <div id="panel" hidden aria-live="polite"></div>
+  </div>
+  <aside id="yan">
+    <div id="sekme"><button data-s="sohbet" class="acik">Sohbet</button><button data-s="defter">Defter</button></div>
+    <div id="sohbet" aria-live="polite"></div><div id="defter" hidden></div>
+    <form id="yaz"><input id="yazi" maxlength="120" autocomplete="off" placeholder="Mesaj yaz" aria-label="Mesaj"><button class="ana">Gönder</button></form>
+  </aside>
+</div>
+
+<div class="perde" id="menu"><div class="kutu">
+  <h1>Meyve Köyü <span>Gece Vampiri</span></h1>
+  <label for="ad">Adın</label><input id="ad" maxlength="10" autocomplete="off" placeholder="Takma ad yaz">
+  <label>Meyveni seç</label><div id="meyveler"></div>
+  <div class="ayrac"></div>
+  <label for="odaNo">Oda numarası</label>
+  <div class="sira" style="margin-top:0"><input id="odaNo" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"><button class="ana" id="katil">Odaya gir</button></div>
+  <div class="sira"><button id="kur">Yeni oda kur</button><button id="tek">Botlarla oyna</button></div>
+  <div id="durum" role="status"></div>
+  <button class="link" id="nasil">Nasıl oynanır?</button>
+</div></div>
+
+<div class="perde" id="lobi" hidden><div class="kutu genis">
+  <div id="lobiOda"><p>Oda numarası</p><div class="numara" id="lobiNo"></div><button id="kopyala">Linki ve numarayı kopyala</button></div>
+  <div id="lobiListe"></div>
+  <button class="ana" id="basla" style="width:100%">Oyunu başlat</button>
+  <p id="lobiBekle">Odayı kuran kişinin başlatması bekleniyor.</p>
+  <button class="link" id="lobiCik">Odadan çık</button>
+</div></div>
+
+<div class="perde" id="rolPerde" hidden><div class="kutu" id="rolKart"><p>Senin rolün</p><canvas id="rolResim"></canvas><h2 id="rolAd"></h2><p id="rolYazi"></p></div></div>
+
+<div class="perde" id="son" hidden><div class="kutu genis">
+  <h1 id="sonBaslik"></h1><p id="sonYazi" style="margin-top:8px"></p><div id="sonListe" class="secim"></div><ol id="sonOzet"></ol>
+  <button class="ana" id="tekrar" style="width:100%">Tekrar oyna</button><p id="sonBekle">Odayı kuran kişi yeni oyunu başlatabilir.</p>
+  <button class="link" id="sonKapat">Köye bak</button>
+</div></div>
+
+<div class="perde" id="kural" hidden><div class="kutu genis kurallar"><h2>Nasıl oynanır?</h2><ul>
+  <li>4 bot ve en fazla 3 arkadaş oynar. Kaç oyuncu varsa o kadar ev vardır.</li>
+  <li><b>Vampir</b> her gece bir kişi seçer ve evine girer.</li>
+  <li><b>Bastonlu</b> her gece bir evin kapısını tutar. Vampir o eve giderse kimse ölmez.</li>
+  <li><b>Dedektif</b> bir ev seçer ve o eve kaç kişinin girdiğini görür. Kim olduklarını görmez.</li>
+  <li><b>Köylüler</b> bir eve misafir olur ya da evinde uyur. Misafirler de sayıya eklenir.</li>
+  <li>Gündüz herkes gece nerede olduğunu söyler. Köylüler doğruyu söyler, vampir yalan söyleyebilir. Söylenenler dedektifin sayısıyla tutmuyorsa biri yalancıdır!</li>
+  <li>Sonra oylama olur. Vampir gönderilirse köy kazanır. Vampirle tek kişi kalırsa vampir kazanır.</li>
+</ul><button class="ana" id="kuralKapat" style="width:100%;margin-top:10px">Anladım</button></div></div>
+
+<script src="peerjs.min.js"></script>
+<script src="oyun.js"></script>
+<script src="cizim.js"></script>
+<script src="arayuz.js"></script>
+</body>
+</html>
