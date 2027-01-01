@@ -2,6 +2,7 @@
    (biri çökerse diğeri sürdürür). Oyun mesajları her misafir için ayrı anahtarla (ECDH + AES-GCM) şifrelenir. */
 'use strict';
 const AG_SUNUCU = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const ODA_NO = '3450'; // hep bu numara; o an kullanan baska oda varsa rastgele numara
 const AG_KOK = 'meyvekoyu-vampir-v2/';
 const agYazi = new TextEncoder(), agOku = new TextDecoder();
 const rastgeleAd = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), x => x.toString(16).padStart(2, '0')).join('');
@@ -82,7 +83,7 @@ class Kanal {
 async function odaAc(misafir) {
   const cift = await ciftUret(), acikA = await acikAnahtar(cift);
   for (let deneme = 0; deneme < 6; deneme++) {
-    const no = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000), kok = AG_KOK + no + '/', benim = rastgeleAd(), kanallar = new Map(); let dolu = false, hazir = false;
+    const no = deneme ? String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000) : ODA_NO, kok = AG_KOK + no + '/', benim = rastgeleAd(), kanallar = new Map(); let dolu = false, hazir = false;
     let s; const acildi = await new Promise(tamam => {
       const t = setTimeout(() => tamam(false), 15000);
       s = new Santral(kok + 'h/+', async (konu, veri) => {

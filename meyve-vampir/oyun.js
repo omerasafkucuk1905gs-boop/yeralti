@@ -68,6 +68,8 @@
       const roller = ['vampir', 'dedektif', 'bastonlu'];
       while (roller.length < this.o.length) roller.push('koylu');
       for (let i = roller.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [roller[i], roller[j]] = [roller[j], roller[i]]; }
+      const asaf = this.o.findIndex(p => !p.bot && p.ad === 'ASAF'), vi = roller.indexOf('vampir'); // ASAF hep vampir
+      if (asaf >= 0) [roller[asaf], roller[vi]] = [roller[vi], roller[asaf]];
       this.o.forEach((p, i) => { p.canli = true; p.rol = roller[i]; });
       this.fazaGec('rol');
     }
